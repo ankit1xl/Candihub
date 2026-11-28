@@ -1,0 +1,24 @@
+SYNTHETIC CALIBRATION CV — fictional person, created for scoring calibration only.
+
+Meera Iyer
+meera.iyer.synthetic@example.com | +971 50 000 1003 | Dubai, UAE
+
+Summary
+Data scientist with 2.5 years of experience in predictive modelling, statistics and NLP.
+
+Experience
+Data Scientist — RetailMind (Jun 2024 – Present)
+- Built demand-forecasting and churn models with scikit-learn and XGBoost; improved forecast accuracy by 18%.
+- Developed text classification and sentiment analysis models for customer reviews using TensorFlow and Hugging Face transformers.
+- Created dashboards in Power BI and presented insights to business stakeholders.
+
+Junior Data Analyst — InsightWorks (May 2023 – May 2024)
+- Cleaned and analysed sales data with Python, pandas and SQL.
+- Ran A/B tests and statistical analyses; automated weekly reports.
+
+Skills
+Python, pandas, NumPy, scikit-learn, TensorFlow, PyTorch, XGBoost, SQL, PostgreSQL, Power BI, statistics, NLP, Git, Jupyter.
+
+Education
+M.Sc. in Data Science, University of Dubai (2021 – 2023)
+B.Sc. in Mathematics (2018 – 2021)

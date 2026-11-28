@@ -1,0 +1,462 @@
+"""Dashboard, processing centre, settings and audit log endpoints."""
+
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import Text, cast, func, or_, select, text
+
+from app.api.listing import LIKE_ESCAPE, csv_values, like, period_start, search_text
+from app.config import get_settings
+from app.matching import config as MC
+from app.models import (
+    AuditLog,
+    Candidate,
+    CandidateDocument,
+    IdentityMatch,
+    JobDescription,
+    MatchRun,
+    ProcessingJob,
+    User,
+)
+from app.security import DB, CurrentUser, Recruiter, SuperAdmin
+from app.services import ai_credentials, settings_service
+from app.services.audit import audit
+from app.worker import queue
+
+router = APIRouter(tags=["admin"])
+
+
+@router.get("/dashboard")
+def dashboard(_: CurrentUser, db: DB):
+    doc_counts = dict(db.execute(select(CandidateDocument.status, func.count()).group_by(CandidateDocument.status)).all())
+    pending = sum(doc_counts.get(s, 0) for s in ("uploaded", "queued", "extracting_text", "processing_ai", "generating_embeddings"))
+    recent_uploads = db.execute(
+        select(CandidateDocument, Candidate.full_name).outerjoin(Candidate, Candidate.id == CandidateDocument.candidate_id)
+        .order_by(CandidateDocument.id.desc()).limit(8)
+    ).all()
+    recent_runs = db.execute(
+        select(MatchRun, JobDescription.title, User.full_name).join(JobDescription, JobDescription.id == MatchRun.job_id)
+        .outerjoin(User, User.id == MatchRun.created_by).order_by(MatchRun.created_at.desc()).limit(8)
+    ).all()
+    top_skills = db.execute(text(
+        "SELECT s.name, COUNT(*) AS n FROM candidate_skills cs JOIN skills s ON s.id = cs.skill_id "
+        "JOIN candidates c ON c.id = cs.candidate_id AND c.status = 'active' "
+        "GROUP BY s.name ORDER BY n DESC, s.name LIMIT 12")).all()
+    exp_buckets = db.execute(text(
+        """
+        SELECT bucket, COUNT(*) FROM (
+          SELECT CASE WHEN total_experience_months IS NULL THEN 'Unknown'
+                      WHEN total_experience_months < 24 THEN '0–2 yrs'
+                      WHEN total_experience_months < 60 THEN '2–5 yrs'
+                      WHEN total_experience_months < 120 THEN '5–10 yrs'
+                      ELSE '10+ yrs' END AS bucket
+          FROM candidates WHERE status = 'active') x GROUP BY bucket
+        """)).all()
+    job_matches = db.execute(text(
+        """
+        SELECT j.id, j.title,
+               COUNT(s.id) AS scored,
+               COUNT(s.id) FILTER (WHERE s.final_score >= 80) AS strong,
+               COUNT(s.id) FILTER (WHERE s.final_score >= 65 AND s.final_score < 80) AS good,
+               (ARRAY_AGG(c.full_name ORDER BY s.final_score DESC, c.id) FILTER (WHERE s.id IS NOT NULL))[1] AS top_name,
+               MAX(s.final_score) AS top_score,
+               COUNT(s.id) FILTER (WHERE s.final_score >= 50 AND s.final_score < 65) AS partial,
+               COUNT(s.id) FILTER (WHERE s.final_score < 50) AS weak
+        FROM job_descriptions j
+        LEFT JOIN candidate_job_scores s ON s.job_id = j.id AND s.spec_hash = j.score_spec_hash
+        LEFT JOIN candidates c ON c.id = s.candidate_id
+        WHERE j.status = 'ready' AND (s.id IS NULL OR c.status = 'active')
+        GROUP BY j.id, j.title ORDER BY j.updated_at DESC LIMIT 8
+        """)).all()
+    uploads_by_day = db.execute(text(
+        "SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day, COUNT(*) FROM candidate_documents "
+        "WHERE created_at > now() - interval '14 days' GROUP BY 1 ORDER BY 1")).all()
+    return {
+        "totals": {
+            "candidates": db.execute(select(func.count()).where(Candidate.status == "active")).scalar_one(),
+            "uploaded_cvs": sum(v for k, v in doc_counts.items() if k != "not_cv"),
+            "processed_cvs": doc_counts.get("completed", 0),
+            "pending_cvs": pending,
+            "failed_cvs": doc_counts.get("failed", 0),
+            "duplicate_cvs": doc_counts.get("duplicate", 0),
+            "active_jobs": db.execute(select(func.count()).where(JobDescription.status.notin_(["archived"]))).scalar_one(),
+            "ready_jobs": db.execute(select(func.count()).where(JobDescription.status == "ready")).scalar_one(),
+            "identity_reviews": db.execute(select(func.count()).where(IdentityMatch.status == "pending")).scalar_one(),
+        },
+        "recent_uploads": [{"id": d.id, "filename": d.original_filename, "status": d.status, "candidate_id": d.candidate_id,
+                            "source": d.source,
+                            "candidate_name": n, "created_at": d.created_at} for d, n in recent_uploads],
+        "recent_searches": [{"run_id": r.id, "job_id": r.job_id, "job_title": t, "pool_size": r.pool_size,
+                             "duration_ms": r.duration_ms, "created_by": u, "created_at": r.created_at}
+                            for r, t, u in recent_runs],
+        "job_matches": [{"job_id": i, "job_title": t, "scored": n, "strong": st, "good": g, "partial": p, "weak": w,
+                         "top_candidate": tn, "top_score": round(ts, 1) if ts is not None else None}
+                        for i, t, n, st, g, tn, ts, p, w in job_matches],
+        "top_skills": [{"name": n, "count": c} for n, c in top_skills],
+        "experience_distribution": [{"bucket": b, "count": c} for b, c in exp_buckets],
+        "uploads_by_day": [{"day": d, "count": c} for d, c in uploads_by_day],
+        "ai_configured": ai_credentials.is_configured(db),
+    }
+
+
+# Best current score per active candidate, counting only scores of open jobs whose requirements are unchanged.
+_BEST_SCORES = """
+    SELECT s.candidate_id, MAX(s.final_score) AS top
+    FROM candidate_job_scores s
+    JOIN job_descriptions j ON j.id = s.job_id AND j.status = 'ready' AND j.score_spec_hash = s.spec_hash
+    JOIN candidates c ON c.id = s.candidate_id AND c.status = 'active'
+    GROUP BY s.candidate_id
+"""
+_PENDING_DOC = ("uploaded", "queued", "extracting_text", "processing_ai", "generating_embeddings")
+
+
+def _period_counts(db, start: datetime, end: datetime) -> dict:
+    """CVs received in [start, end) and how far they got: read, scored, good match or better, strong match."""
+    good_min = next(t for t, k, _ in MC.BANDS if k == "good")
+    strong_min = next(t for t, k, _ in MC.BANDS if k == "strong")
+    row = db.execute(text(f"""
+        WITH docs AS (
+            SELECT id, candidate_id, status FROM candidate_documents
+            WHERE created_at >= :start AND created_at < :end AND status <> 'not_cv'
+        ),
+        cands AS (SELECT DISTINCT candidate_id FROM docs WHERE candidate_id IS NOT NULL),
+        best AS ({_BEST_SCORES})
+        SELECT
+            (SELECT COUNT(*) FROM docs),
+            (SELECT COUNT(*) FROM docs WHERE status = 'completed'),
+            (SELECT COUNT(*) FROM docs WHERE status = ANY(:pending)),
+            (SELECT COUNT(*) FROM best b JOIN cands USING (candidate_id)),
+            (SELECT COUNT(*) FROM best b JOIN cands USING (candidate_id) WHERE b.top >= :good),
+            (SELECT COUNT(*) FROM best b JOIN cands USING (candidate_id) WHERE b.top >= :strong)
+    """), {"start": start, "end": end, "pending": list(_PENDING_DOC), "good": good_min, "strong": strong_min}).one()
+    received, read, pending, scored, good, strong = row
+    return {"received": received, "read": read, "pending": pending, "scored": scored, "good": good, "strong": strong}
+
+
+@router.get("/dashboard/overview")
+def dashboard_overview(_: CurrentUser, db: DB, days: int = Query(14, ge=1, le=90),
+                       tz: str = Query("UTC", max_length=64)):
+    """Figures for the dashboard's period view: this period vs the previous one, the inbox-to-shortlist
+    funnel, CVs received per day (both periods, bucketed in the viewer's time zone) and the best new matches."""
+    # The viewer's IANA time zone, checked against PostgreSQL's own list (Windows Python has no tz database).
+    if not db.execute(text("SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = :tz)"), {"tz": tz}).scalar():
+        tz = "UTC"
+    now = datetime.now(timezone.utc)
+    start = now - timedelta(days=days)
+    prev_start = start - timedelta(days=days)
+    current = _period_counts(db, start, now)
+    previous = _period_counts(db, prev_start, start)
+
+    by_day = db.execute(text(
+        "SELECT to_char(date_trunc('day', created_at AT TIME ZONE :tz), 'YYYY-MM-DD') AS day, COUNT(*) "
+        "FROM candidate_documents WHERE created_at >= :since AND status <> 'not_cv' GROUP BY 1 ORDER BY 1"),
+        {"tz": tz, "since": prev_start - timedelta(days=1)}).all()
+
+    best = db.execute(text("""
+        SELECT * FROM (
+            SELECT DISTINCT ON (s.candidate_id)
+                   s.candidate_id, c.full_name, c.current_title, c.total_experience_months,
+                   s.job_id, j.title, s.final_score, d.source, d.created_at
+            FROM candidate_job_scores s
+            JOIN job_descriptions j ON j.id = s.job_id AND j.status = 'ready' AND j.score_spec_hash = s.spec_hash
+            JOIN candidates c ON c.id = s.candidate_id AND c.status = 'active'
+            JOIN candidate_documents d ON d.id = s.document_id
+            WHERE d.created_at >= :start
+            ORDER BY s.candidate_id, s.final_score DESC, j.id
+        ) x ORDER BY final_score DESC, candidate_id LIMIT 6
+    """), {"start": start}).all()
+
+    # The people behind "strong matches" (same definition as the count: received in the period, best score ≥ strong)
+    strong_min = next(t for t, k, _ in MC.BANDS if k == "strong")
+    strong_people = db.execute(text(f"""
+        WITH cands AS (
+            SELECT DISTINCT candidate_id FROM candidate_documents
+            WHERE created_at >= :start AND created_at < :end AND status <> 'not_cv' AND candidate_id IS NOT NULL
+        ),
+        best AS ({_BEST_SCORES})
+        SELECT b.candidate_id, c.full_name, b.top
+        FROM best b JOIN cands USING (candidate_id) JOIN candidates c ON c.id = b.candidate_id
+        WHERE b.top >= :strong ORDER BY b.top DESC, b.candidate_id LIMIT 5
+    """), {"start": start, "end": now, "strong": strong_min}).all()
+
+    return {
+        "days": days,
+        "timezone": tz,
+        "current": current,
+        "previous": previous,
+        "strong_candidates": [{"candidate_id": cid, "candidate_name": name, "score": round(top, 1)}
+                              for cid, name, top in strong_people],
+        "by_day": [{"day": d, "count": c} for d, c in by_day],
+        "best_matches": [{
+            "candidate_id": cid, "candidate_name": name, "current_role": role, "total_experience_months": months,
+            "job_id": jid, "job_title": title, "score": round(score, 1),
+            "band": MC.band(score)[0], "band_label": MC.band(score)[1],
+            "source": source, "received_at": received_at,
+        } for cid, name, role, months, jid, title, score, source, received_at in best],
+    }
+
+
+@router.get("/platform")
+def platform_overview(_: SuperAdmin, db: DB):
+    """Super admin: platform-wide totals (all time), accounts per role and the state of integrations."""
+    s = get_settings()
+    docs = db.execute(text("SELECT status, source, COUNT(*) FROM candidate_documents GROUP BY 1, 2")).all()
+    evaluated = {"upload": 0, "email": 0}
+    by_status: dict[str, int] = {}
+    for status_, source, n in docs:
+        by_status[status_] = by_status.get(status_, 0) + n
+        if status_ == "completed":
+            evaluated[source if source in evaluated else "upload"] += n
+    strong_min = next(t for t, k, _ in MC.BANDS if k == "strong")
+    scores = db.execute(text("""
+        SELECT COUNT(*), COUNT(*) FILTER (WHERE s.final_score >= :strong)
+        FROM candidate_job_scores s
+        JOIN job_descriptions j ON j.id = s.job_id AND j.status = 'ready' AND j.score_spec_hash = s.spec_hash
+        JOIN candidates c ON c.id = s.candidate_id AND c.status = 'active'
+    """), {"strong": strong_min}).one()
+    since = datetime.now(timezone.utc) - timedelta(days=30)
+    last_30 = db.execute(text(
+        "SELECT COUNT(*) FROM candidate_documents WHERE status = 'completed' AND created_at >= :since"), {"since": since}).scalar_one()
+    candidates = dict(db.execute(text("SELECT status, COUNT(*) FROM candidates GROUP BY 1")).all())
+    jobs = dict(db.execute(text("SELECT status, COUNT(*) FROM job_descriptions GROUP BY 1")).all())
+    users = db.execute(text("SELECT role, is_active, COUNT(*) FROM users GROUP BY 1, 2")).all()
+    accounts = {r: {"active": 0, "inactive": 0} for r in ("super_admin", "recruiter", "viewer")}
+    for role, active, n in users:
+        if role in accounts:
+            accounts[role]["active" if active else "inactive"] += n
+    mail = db.execute(text("SELECT email, status, enabled, last_success_at, refresh_token_enc IS NOT NULL AS has_token "
+                            "FROM mail_connections ORDER BY created_at, id")).all()
+    live = [m for m in mail if m.has_token and m.status != "reauth_required"]
+    return {
+        "cvs_evaluated": evaluated["upload"] + evaluated["email"],
+        "cvs_evaluated_by_source": evaluated,
+        "cvs_evaluated_last_30_days": last_30,
+        "documents": {
+            "received": sum(n for k, n in by_status.items() if k != "not_cv"),
+            "duplicates": by_status.get("duplicate", 0),
+            "failed": by_status.get("failed", 0),
+            "pending": sum(by_status.get(k, 0) for k in _PENDING_DOC),
+            "not_cv": by_status.get("not_cv", 0),
+        },
+        "candidates": {"active": candidates.get("active", 0), "archived": candidates.get("archived", 0)},
+        "jobs": {"open": jobs.get("ready", 0), "total": sum(n for k, n in jobs.items() if k != "archived"),
+                 "archived": jobs.get("archived", 0)},
+        "scores": {"computed": scores[0], "strong": scores[1]},
+        "accounts": accounts,
+        "gmail": {
+            "connected": bool(live),
+            "mailboxes": len(mail),
+            "connected_mailboxes": len(live),
+            "emails": [m.email for m in mail if m.email],
+            "email": live[0].email if len(live) == 1 else None,
+            "enabled": any(m.enabled for m in live),
+            "last_success_at": max((m.last_success_at for m in mail if m.last_success_at), default=None),
+        },
+        "ai_configured": ai_credentials.is_configured(db),
+        "embedding_model": s.embedding_model,
+    }
+
+
+PROCESSING_STATUSES = ("queued", "running", "completed", "failed")
+PROCESSING_TYPES = ("cv_process", "cv_reembed", "jd_extract", "jd_embed", "cv_score", "job_score")
+
+
+@router.get("/processing")
+def processing_jobs(_: CurrentUser, db: DB, status: str | None = Query(None, max_length=200),
+                    job_type: str | None = Query(None, max_length=200), q: str | None = Query(None, max_length=200),
+                    limit: int = Query(25, ge=1, le=500), offset: int = Query(0, ge=0)):
+    stmt = (select(ProcessingJob, CandidateDocument.original_filename, CandidateDocument.status, JobDescription.title)
+            .outerjoin(CandidateDocument, CandidateDocument.id == ProcessingJob.document_id)
+            .outerjoin(JobDescription, JobDescription.id == ProcessingJob.job_description_id))
+    if statuses := csv_values(status, PROCESSING_STATUSES, "status"):
+        stmt = stmt.where(ProcessingJob.status.in_(statuses))
+    if types := csv_values(job_type, PROCESSING_TYPES, "job type"):
+        stmt = stmt.where(ProcessingJob.job_type.in_(types))
+    if term := search_text(q):
+        pattern = like(term)
+        stmt = stmt.where(or_(CandidateDocument.original_filename.ilike(pattern, escape=LIKE_ESCAPE),
+                              JobDescription.title.ilike(pattern, escape=LIKE_ESCAPE),
+                              ProcessingJob.last_error.ilike(pattern, escape=LIKE_ESCAPE)))
+    total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
+    rows = db.execute(stmt.order_by(ProcessingJob.id.desc()).limit(limit).offset(offset)).all()
+    counts = dict(db.execute(select(ProcessingJob.status, func.count()).group_by(ProcessingJob.status)).all())
+    return {
+        "counts": counts,
+        "total": total,
+        "items": [{"id": j.id, "job_type": j.job_type, "status": j.status, "document_id": j.document_id,
+                   "document_status": dstatus, "job_description_id": j.job_description_id, "label": fname or title,
+                   "attempts": j.attempts, "max_attempts": j.max_attempts, "run_after": j.run_after,
+                   "last_error": j.last_error, "created_at": j.created_at, "updated_at": j.updated_at,
+                   "completed_at": j.completed_at} for j, fname, dstatus, title in rows],
+    }
+
+
+@router.post("/processing/{job_id}/retry")
+def retry_processing(job_id: int, user: Recruiter, db: DB):
+    j = db.get(ProcessingJob, job_id)
+    if j is None:
+        raise HTTPException(404, "Job not found")
+    if j.status != "failed":
+        raise HTTPException(400, "Only failed jobs can be retried")
+    queue.requeue(db, j)
+    if j.document_id:
+        d = db.get(CandidateDocument, j.document_id)
+        if d:
+            d.status, d.error_message = "queued", None
+    if j.job_description_id:
+        jd = db.get(JobDescription, j.job_description_id)
+        if jd:
+            jd.status = "processing" if j.job_type == "jd_extract" else "embedding"
+            jd.error_message = None
+    audit(db, user.id, "processing.retry", "processing_job", job_id)
+    db.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- settings
+@router.get("/settings")
+def get_app_settings(_: SuperAdmin, db: DB):
+    s = get_settings()
+    meta = dict(db.execute(text("SELECT key, value FROM app_meta")).all())
+    return {
+        **settings_service.get_all(db),
+        "environment": {
+            "ai_configured": ai_credentials.is_configured(db),
+            "ai_base_url": ai_credentials.load(db).base_url or ai_credentials.DEFAULT_BASE_URL,
+            "embedding_model": s.embedding_model,
+            "embedding_dimensions": s.embedding_dimensions,
+            "database_embedding_model": meta.get("embedding_model"),
+            "malware_scanner": "ClamAV" if s.clamav_host else "Built-in file validation only",
+            "worker_in_api": s.run_worker_in_api,
+        },
+    }
+
+
+# Registered before /settings/{section} so that path does not swallow these routes.
+class AICredentialsIn(BaseModel):
+    api_key: str | None = Field(default=None, max_length=400)   # empty = keep the saved key
+    base_url: str | None = Field(default=None, max_length=400)  # empty = OpenAI
+
+
+@router.get("/settings/ai-credentials")
+def get_ai_credentials(_: SuperAdmin, db: DB):
+    """The API key's status (never the key itself)."""
+    return ai_credentials.status(db)
+
+
+@router.put("/settings/ai-credentials")
+def put_ai_credentials(body: AICredentialsIn, admin: SuperAdmin, db: DB):
+    """Check the key with the provider, then save it encrypted. Applies to every worker within seconds."""
+    key = body.api_key if body.api_key and body.api_key.strip() else None
+    try:
+        out = ai_credentials.save(db, key, body.base_url, admin.id)
+    except ai_credentials.CredentialsError as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc)) from exc
+    audit(db, admin.id, "settings.ai_key_updated", "settings", "openai",
+          {"key_hint": out["key_hint"], "base_url": out["base_url"], "new_key": key is not None})
+    db.commit()
+    return out
+
+
+@router.post("/settings/ai-credentials/test")
+def test_ai_credentials(admin: SuperAdmin, db: DB):
+    try:
+        result = ai_credentials.test_saved(db, admin.id)
+    except ai_credentials.CredentialsError as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc)) from exc
+    db.commit()
+    return result | {"status": ai_credentials.status(db)}
+
+
+@router.delete("/settings/ai-credentials")
+def delete_ai_credentials(admin: SuperAdmin, db: DB):
+    out = ai_credentials.remove(db, admin.id)
+    audit(db, admin.id, "settings.ai_key_removed", "settings", "openai")
+    db.commit()
+    return out
+
+
+@router.put("/settings/{section}")
+def put_settings(section: str, body: dict, admin: SuperAdmin, db: DB):
+    try:
+        value = settings_service.put_section(db, section, body, admin.id)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+    audit(db, admin.id, "settings.updated", "settings", section, value)
+    db.commit()
+    if section == "processing":
+        from app.services.runtime_limits import invalidate
+
+        invalidate()  # this process applies the new limits now; others within a few seconds
+    return value
+
+
+@router.post("/settings/reembed")
+def reembed_all(admin: SuperAdmin, db: DB):
+    """Queue re-embedding of every active candidate (after changing the embedding model)."""
+    ids = [d for (d,) in db.execute(select(Candidate.active_document_id).where(Candidate.active_document_id.isnot(None)))]
+    for doc_id in ids:
+        queue.enqueue(db, "cv_reembed", document_id=doc_id)
+    for (jid,) in db.execute(select(JobDescription.id).where(JobDescription.status == "ready")):
+        queue.enqueue(db, "jd_embed", job_description_id=jid)
+    db.execute(text("UPDATE app_meta SET value = :m WHERE key = 'embedding_model'"), {"m": get_settings().embedding_model})
+    audit(db, admin.id, "settings.reembed_all", "settings", "embeddings", {"documents": len(ids)})
+    db.commit()
+    return {"queued": len(ids)}
+
+
+class RetentionPreviewOut(BaseModel):
+    enabled: bool
+    days: int
+    candidates_affected: int
+
+
+@router.get("/settings/retention/preview")
+def retention_preview(_: SuperAdmin, db: DB) -> RetentionPreviewOut:
+    cfg = settings_service.get_section(db, "retention")
+    n = db.execute(text("SELECT COUNT(*) FROM candidates WHERE last_activity_at < now() - make_interval(days => :d)"),
+                   {"d": cfg["candidate_retention_days"]}).scalar_one()
+    return RetentionPreviewOut(enabled=cfg["enabled"], days=cfg["candidate_retention_days"], candidates_affected=n)
+
+
+@router.get("/audit-logs")
+def audit_logs(_: SuperAdmin, db: DB, limit: int = Query(25, ge=1, le=500), offset: int = Query(0, ge=0),
+               action: str | None = Query(None, max_length=100), user_id: int | None = Query(None, ge=0),
+               period: str | None = Query(None, max_length=10), q: str | None = Query(None, max_length=200)):
+    """``action``: a category ("auth") or a full action ("auth.login"). ``user_id=0`` = actions by the system."""
+    stmt = select(AuditLog, User.full_name).outerjoin(User, User.id == AuditLog.user_id)
+    if act := search_text(action):
+        stmt = stmt.where(AuditLog.action.startswith(act) if "." in act
+                          else (AuditLog.action == act) | AuditLog.action.startswith(act + "."))
+    if user_id is not None:
+        stmt = stmt.where(AuditLog.user_id.is_(None) if user_id == 0 else AuditLog.user_id == user_id)
+    if since := period_start(period):
+        stmt = stmt.where(AuditLog.created_at >= since)
+    if term := search_text(q):
+        pattern = like(term)
+        stmt = stmt.where(or_(AuditLog.action.ilike(pattern, escape=LIKE_ESCAPE),
+                              AuditLog.entity_type.ilike(pattern, escape=LIKE_ESCAPE),
+                              AuditLog.entity_id.ilike(pattern, escape=LIKE_ESCAPE),
+                              AuditLog.ip_address.ilike(pattern, escape=LIKE_ESCAPE),
+                              cast(AuditLog.details, Text).ilike(pattern, escape=LIKE_ESCAPE)))
+    total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
+    rows = db.execute(stmt.order_by(AuditLog.id.desc()).limit(limit).offset(offset)).all()
+    return {"total": total, "items": [
+        {"id": a.id, "user": name, "user_id": a.user_id, "action": a.action, "entity_type": a.entity_type,
+         "entity_id": a.entity_id, "details": a.details, "ip_address": a.ip_address, "created_at": a.created_at}
+        for a, name in rows]}
+
+
+@router.get("/audit-logs/facets")
+def audit_log_facets(_: SuperAdmin, db: DB):
+    """Values for the audit log filters: action categories in use and the people who appear in the log."""
+    category = func.split_part(AuditLog.action, ".", 1)
+    categories = [c for (c,) in db.execute(select(category).group_by(category).order_by(category))]
+    users = [{"id": uid, "name": name} for uid, name in db.execute(
+        select(User.id, User.full_name).where(select(AuditLog.id).where(AuditLog.user_id == User.id).exists())
+        .order_by(func.lower(User.full_name)))]
+    has_system = db.execute(select(AuditLog.id).where(AuditLog.user_id.is_(None)).limit(1)).first() is not None
+    return {"categories": categories, "users": users, "has_system": has_system}

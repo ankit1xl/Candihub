@@ -1,0 +1,83 @@
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+let onUnauthorized: (() => void) | null = null;
+export function setUnauthorizedHandler(fn: () => void) {
+  onUnauthorized = fn;
+}
+
+function detailMessage(body: unknown, fallback: string): string {
+  if (body && typeof body === "object" && "detail" in body) {
+    const d = (body as { detail: unknown }).detail;
+    if (typeof d === "string") return d;
+    if (Array.isArray(d) && d.length) {
+      const first = d[0] as { msg?: string; loc?: unknown[] };
+      const field = Array.isArray(first.loc) ? first.loc.slice(1).join(".") : "";
+      return `${field ? field + ": " : ""}${first.msg ?? fallback}`;
+    }
+  }
+  return fallback;
+}
+
+async function request<T>(method: string, url: string, body?: unknown, isForm = false): Promise<T> {
+  const headers: Record<string, string> = { "X-Requested-With": "XMLHttpRequest" };
+  let payload: BodyInit | undefined;
+  if (body !== undefined) {
+    if (isForm) payload = body as FormData;
+    else {
+      headers["Content-Type"] = "application/json";
+      payload = JSON.stringify(body);
+    }
+  }
+  const res = await fetch(`/api${url}`, { method, headers, body: payload, credentials: "same-origin" });
+  if (res.status === 401 && !url.startsWith("/auth/login") && !url.startsWith("/auth/me")) onUnauthorized?.();
+  const text = await res.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
+  }
+  if (!res.ok) throw new ApiError(res.status, detailMessage(data, `Request failed (${res.status})`));
+  return data as T;
+}
+
+export const api = {
+  get: <T>(url: string) => request<T>("GET", url),
+  post: <T>(url: string, body?: unknown) => request<T>("POST", url, body ?? {}),
+  put: <T>(url: string, body?: unknown) => request<T>("PUT", url, body ?? {}),
+  patch: <T>(url: string, body?: unknown) => request<T>("PATCH", url, body ?? {}),
+  del: <T>(url: string) => request<T>("DELETE", url),
+  form: <T>(url: string, form: FormData) => request<T>("POST", url, form, true),
+};
+
+/** Upload with progress reporting (fetch has no upload progress). */
+export function uploadWithProgress<T>(url: string, form: FormData, onProgress: (pct: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api${url}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => {
+      let data: unknown = null;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        data = null;
+      }
+      if (xhr.status === 401) onUnauthorized?.();
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data as T);
+      else reject(new ApiError(xhr.status, detailMessage(data, `Upload failed (${xhr.status})`)));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "Network error during upload"));
+    xhr.send(form);
+  });
+}

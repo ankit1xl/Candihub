@@ -1,0 +1,286 @@
+"""Background worker: polls the job queue and runs the CV / JD pipelines.
+
+Run standalone with ``python -m app.worker.runner`` or embedded in the API process
+(``RUN_WORKER_IN_API=true``, the default for development).
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import socket
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import func, select, update
+
+from app.ai.provider import AIError
+from app.config import get_settings
+from app.db import session_scope
+from app.models import Candidate, CandidateDocument, JobDescription, ProcessingJob
+from app.processing.cv_pipeline import PipelineError, process_cv_document, reembed_candidate
+from app.processing.jd_pipeline import embed_job, extract_job
+from app.processing.text_extraction import ExtractionError
+from app.worker import queue
+
+log = logging.getLogger("ats.worker")
+
+
+def _classify(exc: Exception) -> tuple[str, bool]:
+    if isinstance(exc, AIError):
+        return str(exc), exc.retryable
+    if isinstance(exc, PipelineError):
+        return str(exc), exc.retryable
+    if isinstance(exc, ExtractionError):
+        return str(exc), False
+    # The full error (SQL statements, parameters, CV data) goes to the server log only; users see a plain message.
+    return (f"Processing stopped because of an internal error ({exc.__class__.__name__}). "
+            "Use Retry to try again; the details are in the server log."), True
+
+
+def _on_final_failure(job, message: str) -> None:
+    # Only processing jobs change the document / job status; a failed scoring job does not.
+    if job["job_type"] not in ("cv_process", "cv_reembed", "jd_extract", "jd_embed"):
+        return
+    with session_scope() as db:
+        if job["document_id"]:
+            db.execute(update(CandidateDocument).where(CandidateDocument.id == job["document_id"])
+                       .values(status="failed", error_message=message[:2000], updated_at=func.now()))
+        if job["job_description_id"]:
+            db.execute(update(JobDescription).where(JobDescription.id == job["job_description_id"])
+                       .values(status="failed", error_message=message[:2000]))
+
+
+def _on_retry(job, message: str) -> None:
+    if job["document_id"] and job["job_type"] == "cv_process":
+        with session_scope() as db:
+            db.execute(update(CandidateDocument).where(CandidateDocument.id == job["document_id"])
+                       .values(status="queued", error_message=f"Retrying: {message[:500]}"))
+
+
+def run_job(job) -> None:
+    jt = job["job_type"]
+    if jt == "cv_process":
+        process_cv_document(job["document_id"])
+    elif jt == "jd_extract":
+        extract_job(job["job_description_id"])
+    elif jt == "jd_embed":
+        embed_job(job["job_description_id"])
+    elif jt == "cv_reembed":
+        with session_scope() as db:
+            doc = db.get(CandidateDocument, job["document_id"])
+            cid = doc.candidate_id if doc else None
+        if cid:
+            reembed_candidate(cid)
+    elif jt == "cv_score":
+        from app.matching.auto import score_candidate_all_jobs
+
+        with session_scope() as db:
+            doc = db.get(CandidateDocument, job["document_id"])
+            cid = doc.candidate_id if doc else None
+        if cid:
+            score_candidate_all_jobs(cid)
+    elif jt == "job_score":
+        from app.matching.auto import score_job
+
+        score_job(job["job_description_id"])
+    else:
+        raise PipelineError(f"Unknown job type {jt}")
+
+
+def work_once(worker_id: str) -> bool:
+    """Claim and run one job. Returns False when the queue is empty."""
+    with session_scope() as db:
+        job = queue.claim_next(db, worker_id)
+        job = dict(job) if job else None
+    if job is None:
+        return False
+    log.info("job %s (%s) attempt %s/%s", job["id"], job["job_type"], job["attempts"], job["max_attempts"])
+    try:
+        run_job(job)
+    except Exception as exc:  # noqa: BLE001
+        message, retryable = _classify(exc)
+        log.warning("job %s failed: %s", job["id"], message, exc_info=not isinstance(exc, (AIError, PipelineError, ExtractionError)))
+        with session_scope() as db:
+            requeued = queue.mark_failed(db, job["id"], message, retryable, job["attempts"], job["max_attempts"])
+        if requeued:
+            _on_retry(job, message)
+        else:
+            _on_final_failure(job, message)
+        return True
+    with session_scope() as db:
+        queue.mark_completed(db, job["id"])
+    return True
+
+
+def apply_retention() -> int:
+    """Delete candidates inactive for longer than the retention period (if enabled)."""
+    from app.services import settings_service
+    from app.services.deletion import delete_candidate
+
+    with session_scope() as db:
+        cfg = settings_service.get_section(db, "retention")
+        if not cfg["enabled"]:
+            return 0
+        cutoff = datetime.now(timezone.utc) - timedelta(days=cfg["candidate_retention_days"])
+        ids = [r[0] for r in db.execute(select(Candidate.id).where(Candidate.last_activity_at < cutoff).limit(500))]
+    for cid in ids:
+        with session_scope() as db:
+            delete_candidate(db, cid, user_id=None, reason="retention_policy")
+    return len(ids)
+
+
+class Worker:
+    """Background job workers plus maintenance and the Gmail poller.
+
+    The number of job threads follows the super admin's setting (Settings → AI & processing) while the
+    app runs: extra threads are started, surplus threads finish their current job and stop. Passing
+    ``threads`` fixes the number instead (tests, one-off runs).
+    """
+
+    SCALE_EVERY = 5.0
+
+    def __init__(self, threads: int | None = None):
+        settings = get_settings()
+        self.fixed_threads = threads
+        self.poll = settings.worker_poll_seconds
+        self._stop = threading.Event()
+        self._threads: list[threading.Thread] = []
+        self._loops: dict[int, tuple[threading.Thread, threading.Event]] = {}
+        self._loops_lock = threading.Lock()
+        self._base_id = f"{socket.gethostname()}:{os.getpid()}"
+
+    @property
+    def threads(self) -> int:
+        """Job threads currently running (not counting those asked to stop)."""
+        with self._loops_lock:
+            return sum(1 for t, ev in self._loops.values() if t.is_alive() and not ev.is_set())
+
+    def _desired(self) -> int:
+        if self.fixed_threads:
+            return self.fixed_threads
+        from app.services.runtime_limits import worker_threads
+
+        return worker_threads()
+
+    def _loop(self, idx: int, retire: threading.Event) -> None:
+        wid = f"{self._base_id}:{idx}"
+        while not (self._stop.is_set() or retire.is_set()):
+            try:
+                if not work_once(wid):
+                    retire.wait(self.poll)
+            except Exception:  # noqa: BLE001 - keep the worker alive on DB hiccups
+                log.exception("worker loop error")
+                retire.wait(5)
+
+    def scale(self, desired: int | None = None) -> int:
+        """Start or retire job threads so that ``desired`` are running. Returns the new count."""
+        desired = max(1, desired if desired is not None else self._desired())
+        with self._loops_lock:
+            for i in [i for i, (t, _) in self._loops.items() if not t.is_alive()]:
+                del self._loops[i]
+            active = sorted(i for i, (_, ev) in self._loops.items() if not ev.is_set())
+            if len(active) < desired and not self._stop.is_set():
+                idx = max(self._loops, default=-1) + 1
+                for _ in range(desired - len(active)):
+                    retire = threading.Event()
+                    t = threading.Thread(target=self._loop, args=(idx, retire), name=f"ats-worker-{idx}", daemon=True)
+                    self._loops[idx] = (t, retire)
+                    t.start()
+                    idx += 1
+            elif len(active) > desired:
+                for i in active[desired:]:
+                    self._loops[i][1].set()  # finishes its current job, then stops
+            count = sum(1 for _, ev in self._loops.values() if not ev.is_set())
+        if count != len(active):
+            log.info("worker threads: %s -> %s", len(active), count)
+        return count
+
+    def _supervise(self) -> None:
+        while not self._stop.wait(self.SCALE_EVERY):
+            try:
+                self.scale()
+            except Exception:  # noqa: BLE001
+                log.exception("worker scaling error")
+
+    def _maintenance(self) -> None:
+        from app.mail.poller import anonymize_old_messages
+        from app.matching.auto import refresh_stale_jobs
+
+        last_retention = last_rescore = 0.0
+        while not self._stop.is_set():
+            try:
+                with session_scope() as db:
+                    n = queue.recover_stale(db)
+                if n:
+                    log.warning("recovered %s stale jobs", n)
+                if time.time() - last_rescore > 3600:
+                    queued = refresh_stale_jobs()
+                    if queued:
+                        log.info("queued automatic re-scoring for %s jobs", queued)
+                    last_rescore = time.time()
+                if time.time() - last_retention > 6 * 3600:
+                    removed = apply_retention()
+                    if removed:
+                        log.info("retention policy removed %s candidates", removed)
+                    anonymize_old_messages()
+                    last_retention = time.time()
+            except Exception:  # noqa: BLE001
+                log.exception("maintenance error")
+            self._stop.wait(60)
+
+    def _mailbox(self) -> None:
+        """Gmail pipeline: every connected mailbox is checked every 2 minutes (or on "Check now"), each under its
+        own lock; a mailbox with a backlog gets another turn after the others."""
+        from app.mail.poller import poll_once
+
+        while not self._stop.is_set():
+            try:
+                poll_once()
+            except Exception:  # noqa: BLE001 - keep polling after DB / network hiccups
+                log.exception("mailbox poll error")
+            self._stop.wait(5)
+
+    def start(self) -> None:
+        n = self.scale()
+        services = [(self._maintenance, "ats-maintenance"), (self._mailbox, "ats-mailbox")]
+        if not self.fixed_threads:
+            services.append((self._supervise, "ats-worker-scaler"))
+        for target, name in services:
+            t = threading.Thread(target=target, name=name, daemon=True)
+            t.start()
+            self._threads.append(t)
+        log.info("worker started with %s threads", n)
+
+    def stop(self, timeout: float = 10) -> None:
+        self._stop.set()
+        with self._loops_lock:
+            loops = list(self._loops.values())
+        for _, retire in loops:
+            retire.set()
+        for t in [t for t, _ in loops] + self._threads:
+            t.join(timeout)
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    from app.migrate import run_migrations
+
+    run_migrations()
+    from app.services import settings_service
+
+    s = get_settings()
+    with session_scope() as db:
+        settings_service.seed_processing_from_environment(db, s.worker_threads, s.ai_max_concurrency)
+    w = Worker()
+    w.start()
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        w.stop()
+
+
+if __name__ == "__main__":
+    main()

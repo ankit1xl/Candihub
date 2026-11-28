@@ -1,0 +1,42 @@
+{
+  "_comment": "Expected score ranges (recruiter judgement) used to calibrate the fixed scoring model. Real CVs are the user's own uploads; syn_* CVs are fictional.",
+  "jobs": {"ai_engineer": "jds/ai_engineer.txt", "hr_assistant": "jds/hr_assistant.txt"},
+  "cvs": {
+    "real_cv_a": {"source": "db:4"},
+    "real_cv_b": {"source": "db:1"},
+    "syn_senior_ai_engineer": {"source": "cvs/syn_senior_ai_engineer.txt"},
+    "syn_backend_developer": {"source": "cvs/syn_backend_developer.txt"},
+    "syn_data_scientist": {"source": "cvs/syn_data_scientist.txt"},
+    "syn_fresh_graduate_ai": {"source": "cvs/syn_fresh_graduate_ai.txt"},
+    "syn_frontend_developer": {"source": "cvs/syn_frontend_developer.txt"},
+    "syn_hr_assistant": {"source": "cvs/syn_hr_assistant.txt"},
+    "syn_hr_generalist": {"source": "cvs/syn_hr_generalist.txt"},
+    "syn_office_administrator": {"source": "cvs/syn_office_administrator.txt"}
+  },
+  "expected": {
+    "ai_engineer": {
+      "syn_senior_ai_engineer": [88, 100],
+      "real_cv_a": [75, 80],
+      "syn_data_scientist": [40, 60],
+      "syn_backend_developer": [35, 55],
+      "syn_fresh_graduate_ai": [35, 55],
+      "syn_frontend_developer": [15, 35],
+      "real_cv_b": [0, 20],
+      "syn_hr_assistant": [0, 15],
+      "syn_hr_generalist": [0, 15],
+      "syn_office_administrator": [0, 15]
+    },
+    "hr_assistant": {
+      "syn_hr_assistant": [85, 100],
+      "syn_hr_generalist": [75, 100],
+      "syn_office_administrator": [45, 65],
+      "real_cv_b": [10, 35],
+      "real_cv_a": [0, 25],
+      "syn_senior_ai_engineer": [0, 25],
+      "syn_backend_developer": [0, 25],
+      "syn_data_scientist": [0, 25],
+      "syn_fresh_graduate_ai": [0, 25],
+      "syn_frontend_developer": [0, 25]
+    }
+  }
+}

@@ -1,0 +1,7487 @@
+{
+ "meta": {
+  "documents": {
+   "real_cv_a": 1,
+   "real_cv_b": 2,
+   "syn_senior_ai_engineer": 3,
+   "syn_backend_developer": 4,
+   "syn_data_scientist": 5,
+   "syn_fresh_graduate_ai": 6,
+   "syn_frontend_developer": 7,
+   "syn_hr_assistant": 8,
+   "syn_hr_generalist": 9,
+   "syn_office_administrator": 10
+  },
+  "jobs": {
+   "ai_engineer": 1,
+   "hr_assistant": 2
+  }
+ },
+ "jobs": {
+  "ai_engineer": {
+   "spec": {
+    "required_experience_months": 12,
+    "experience_mandatory": true,
+    "required_groups": [
+     {
+      "id": 1,
+      "name": "Programming",
+      "items": [
+       {
+        "name": "Python",
+        "aliases": [
+         "python 3",
+         "python3",
+         "py"
+        ],
+        "skill_id": 11
+       },
+       {
+        "name": "JavaScript",
+        "aliases": [
+         "java script",
+         "ecmascript",
+         "es2015",
+         "es6",
+         "js"
+        ],
+        "skill_id": 101
+       },
+       {
+        "name": "TypeScript",
+        "aliases": [
+         "ts"
+        ],
+        "skill_id": 12
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": true
+     },
+     {
+      "id": 2,
+      "name": "AI & LLMs",
+      "items": [
+       {
+        "name": "OpenAI API",
+        "aliases": [
+         "chatgpt api",
+         "openai sdk",
+         "gpt api",
+         "gpt-4o",
+         "openai",
+         "gpt-4"
+        ],
+        "skill_id": 26
+       },
+       {
+        "name": "Claude",
+        "aliases": [
+         "anthropic api",
+         "claude api",
+         "anthropic"
+        ],
+        "skill_id": 27
+       },
+       {
+        "name": "Gemini",
+        "aliases": [
+         "google gemini",
+         "gemini api"
+        ],
+        "skill_id": 80
+       },
+       {
+        "name": "Hugging Face",
+        "aliases": [
+         "hugging face transformers",
+         "hf transformers",
+         "huggingface"
+        ],
+        "skill_id": 25
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": true
+     },
+     {
+      "id": 3,
+      "name": "AI Frameworks",
+      "items": [
+       {
+        "name": "LangChain",
+        "aliases": [
+         "lang chain"
+        ],
+        "skill_id": 73
+       },
+       {
+        "name": "LangGraph",
+        "aliases": [
+         "lang graph"
+        ],
+        "skill_id": 77
+       },
+       {
+        "name": "LlamaIndex",
+        "aliases": [
+         "llama index",
+         "llama-index",
+         "gpt index"
+        ],
+        "skill_id": 74
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": true
+     },
+     {
+      "id": 4,
+      "name": "RAG",
+      "items": [
+       {
+        "name": "Document chunking",
+        "aliases": [],
+        "skill_id": 210
+       },
+       {
+        "name": "Embeddings",
+        "aliases": [],
+        "skill_id": 211
+       },
+       {
+        "name": "Semantic search",
+        "aliases": [],
+        "skill_id": 212
+       },
+       {
+        "name": "Hybrid search",
+        "aliases": [],
+        "skill_id": 213
+       },
+       {
+        "name": "Reranking",
+        "aliases": [],
+        "skill_id": 214
+       },
+       {
+        "name": "Retrieval optimization",
+        "aliases": [],
+        "skill_id": 215
+       }
+      ],
+      "aliases": [
+       "RAG",
+       "retrieval-augmented generation"
+      ],
+      "mandatory": false,
+      "core": true
+     },
+     {
+      "id": 5,
+      "name": "Vector databases",
+      "items": [
+       {
+        "name": "Pinecone",
+        "aliases": [],
+        "skill_id": 81
+       },
+       {
+        "name": "Qdrant",
+        "aliases": [],
+        "skill_id": 104
+       },
+       {
+        "name": "ChromaDB",
+        "aliases": [
+         "chroma db",
+         "chroma"
+        ],
+        "skill_id": 105
+       },
+       {
+        "name": "pgvector",
+        "aliases": [
+         "supabase pgvector",
+         "pg vector"
+        ],
+        "skill_id": 82
+       }
+      ],
+      "aliases": [
+       "Vector databases"
+      ],
+      "mandatory": false,
+      "core": true
+     },
+     {
+      "id": 6,
+      "name": "Automation",
+      "items": [
+       {
+        "name": "n8n",
+        "aliases": [],
+        "skill_id": 19
+       },
+       {
+        "name": "Workflow orchestration",
+        "aliases": [],
+        "skill_id": 221
+       },
+       {
+        "name": "Webhooks",
+        "aliases": [
+         "webhook"
+        ],
+        "skill_id": 222
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": false
+     },
+     {
+      "id": 7,
+      "name": "Backend Development",
+      "items": [
+       {
+        "name": "FastAPI",
+        "aliases": [
+         "fast api"
+        ],
+        "skill_id": 83
+       },
+       {
+        "name": "Flask",
+        "aliases": [],
+        "skill_id": 106
+       },
+       {
+        "name": "Node.js",
+        "aliases": [
+         "node js",
+         "nodejs",
+         "node"
+        ],
+        "skill_id": 91
+       },
+       {
+        "name": "REST API",
+        "aliases": [
+         "rest api development",
+         "restful services",
+         "restful apis",
+         "restful api",
+         "rest apis",
+         "restful",
+         "rest"
+        ],
+        "skill_id": 118
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": false
+     },
+     {
+      "id": 8,
+      "name": "Databases",
+      "items": [
+       {
+        "name": "PostgreSQL",
+        "aliases": [
+         "postgresql database",
+         "postgre sql",
+         "postgres",
+         "pgsql",
+         "psql"
+        ],
+        "skill_id": 84
+       },
+       {
+        "name": "MySQL",
+        "aliases": [
+         "my sql"
+        ],
+        "skill_id": 107
+       },
+       {
+        "name": "MongoDB",
+        "aliases": [
+         "mongo db",
+         "mongo"
+        ],
+        "skill_id": 99
+       },
+       {
+        "name": "Redis",
+        "aliases": [],
+        "skill_id": 85
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": false
+     },
+     {
+      "id": 9,
+      "name": "Cloud & Deployment",
+      "items": [
+       {
+        "name": "AWS",
+        "aliases": [
+         "amazon web services",
+         "amazon aws"
+        ],
+        "skill_id": 108
+       },
+       {
+        "name": "Docker",
+        "aliases": [
+         "docker containers",
+         "dockerfile"
+        ],
+        "skill_id": 86
+       },
+       {
+        "name": "Linux",
+        "aliases": [
+         "gnu/linux"
+        ],
+        "skill_id": 129
+       },
+       {
+        "name": "CI/CD",
+        "aliases": [
+         "continuous integration",
+         "continuous deployment",
+         "continuous delivery",
+         "ci cd",
+         "cicd"
+        ],
+        "skill_id": 234
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": false
+     },
+     {
+      "id": 10,
+      "name": "Version Control",
+      "items": [
+       {
+        "name": "Git",
+        "aliases": [
+         "git scm"
+        ],
+        "skill_id": 23
+       },
+       {
+        "name": "GitHub",
+        "aliases": [
+         "git hub"
+        ],
+        "skill_id": 111
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": false
+     },
+     {
+      "id": 11,
+      "name": "Machine Learning",
+      "items": [
+       {
+        "name": "PyTorch",
+        "aliases": [
+         "torch"
+        ],
+        "skill_id": 14
+       },
+       {
+        "name": "TensorFlow",
+        "aliases": [
+         "tensor flow"
+        ],
+        "skill_id": 9
+       },
+       {
+        "name": "scikit-learn",
+        "aliases": [
+         "scikit learn",
+         "sklearn"
+        ],
+        "skill_id": 15
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": true
+     }
+    ],
+    "preferred_groups": [
+     {
+      "id": 12,
+      "name": "Multi-agent architecture and agentic AI systems",
+      "items": [
+       {
+        "name": "Multi-agent architecture",
+        "aliases": [],
+        "skill_id": 240
+       },
+       {
+        "name": "Agentic AI systems",
+        "aliases": [],
+        "skill_id": 241
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": false
+     },
+     {
+      "id": 13,
+      "name": "Model Context Protocol (MCP)",
+      "items": [
+       {
+        "name": "Model Context Protocol",
+        "aliases": [
+         "mcp"
+        ],
+        "skill_id": 41
+       }
+      ],
+      "aliases": [
+       "MCP"
+      ],
+      "mandatory": false,
+      "core": false
+     },
+     {
+      "id": 14,
+      "name": "Voice AI technologies",
+      "items": [
+       {
+        "name": "Voice AI",
+        "aliases": [],
+        "skill_id": 243
+       },
+       {
+        "name": "Speech-to-text",
+        "aliases": [],
+        "skill_id": 244
+       },
+       {
+        "name": "Text-to-speech",
+        "aliases": [],
+        "skill_id": 245
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": false
+     },
+     {
+      "id": 15,
+      "name": "LLM fine-tuning and open-source model deployment",
+      "items": [
+       {
+        "name": "LLM fine-tuning",
+        "aliases": [
+         "fine-tuning",
+         "fine tuning",
+         "finetuning",
+         "qlora",
+         "lora",
+         "peft"
+        ],
+        "skill_id": 94
+       },
+       {
+        "name": "Open-source model deployment",
+        "aliases": [],
+        "skill_id": 247
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": false
+     },
+     {
+      "id": 16,
+      "name": "AI observability and evaluation tools",
+      "items": [
+       {
+        "name": "AI observability",
+        "aliases": [],
+        "skill_id": 248
+       },
+       {
+        "name": "Evaluation tools",
+        "aliases": [],
+        "skill_id": 249
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": false
+     },
+     {
+      "id": 17,
+      "name": "Frontend development",
+      "items": [
+       {
+        "name": "React",
+        "aliases": [
+         "react.js",
+         "react js",
+         "reactjs"
+        ],
+        "skill_id": 13
+       },
+       {
+        "name": "Next.js",
+        "aliases": [
+         "next js",
+         "nextjs"
+        ],
+        "skill_id": 103
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": false
+     },
+     {
+      "id": 18,
+      "name": "Production-ready enterprise AI solutions",
+      "items": [
+       {
+        "name": "Production-ready enterprise AI solutions",
+        "aliases": [],
+        "skill_id": 252
+       }
+      ],
+      "aliases": [],
+      "mandatory": false,
+      "core": false
+     }
+    ],
+    "responsibilities": [
+     {
+      "id": 19,
+      "text": "Design and develop AI-powered applications to address business requirements.",
+      "mandatory": false
+     },
+     {
+      "id": 20,
+      "text": "Build and optimize Retrieval-Augmented Generation (RAG) pipelines.",
+      "mandatory": false
+     },
+     {
+      "id": 21,
+      "text": "Develop intelligent AI agents, chatbots, and conversational AI systems.",
+      "mandatory": false
+     },
+     {
+      "id": 22,
+      "text": "Integrate LLMs such as OpenAI, Claude, Gemini, and open-source models.",
+      "mandatory": false
+     },
+     {
+      "id": 23,
+      "text": "Implement prompt engineering, context engineering, and structured output generation.",
+      "mandatory": false
+     },
+     {
+      "id": 24,
+      "text": "Develop document processing, text extraction, chunking, and embedding pipelines.",
+      "mandatory": false
+     },
+     {
+      "id": 25,
+      "text": "Implement semantic search using vector databases.",
+      "mandatory": false
+     },
+     {
+      "id": 26,
+      "text": "Build workflow automations using n8n, Python, and third-party APIs.",
+      "mandatory": false
+     },
+     {
+      "id": 27,
+      "text": "Develop AI-powered voice assistants and business automation solutions.",
+      "mandatory": false
+     },
+     {
+      "id": 28,
+      "text": "Integrate AI models with existing websites, applications, CRM, and ERP systems.",
+      "mandatory": false
+     },
+     {
+      "id": 29,
+      "text": "Monitor AI model performance, response accuracy, latency, and operational costs.",
+      "mandatory": false
+     },
+     {
+      "id": 30,
+      "text": "Implement hallucination detection, guardrails, and AI evaluation frameworks.",
+      "mandatory": false
+     },
+     {
+      "id": 31,
+      "text": "Ensure data privacy, security, and role-based access control.",
+      "mandatory": false
+     },
+     {
+      "id": 32,
+      "text": "Deploy and maintain AI applications in cloud and self-hosted environments.",
+      "mandatory": false
+     },
+     {
+      "id": 33,
+      "text": "Maintain technical documentation and SOPs.",
+      "mandatory": false
+     },
+     {
+      "id": 34,
+      "text": "Research emerging AI technologies and identify potential business applications.",
+      "mandatory": false
+     }
+    ],
+    "qualifications": [
+     {
+      "id": 35,
+      "text": "Bachelor's degree in Computer Science, Artificial Intelligence, Information Technology, Data Science, or a related field.",
+      "mandatory": false
+     }
+    ]
+   },
+   "features": {
+    "real_cv_a": {
+     "candidate_id": 1,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24312,
+       "end": 24322,
+       "semantic_similarity": 0.5859796360242006,
+       "groups_evidenced": 0,
+       "title_similarity": 0.6259440944019644
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24304,
+       "end": 24308,
+       "semantic_similarity": 0.5053144780503266,
+       "groups_evidenced": 0,
+       "title_similarity": 0.41842375726789194
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24299,
+       "end": 24302,
+       "semantic_similarity": 0.4792104671051303,
+       "groups_evidenced": 2,
+       "title_similarity": 0.4160925016007444
+      }
+     ],
+     "groups": {
+      "1": {
+       "items": {
+        "Python": {
+         "status": "documented",
+         "evidence": null
+        },
+        "JavaScript": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TypeScript": {
+         "status": "listed",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4747691242176486,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "2": {
+       "items": {
+        "OpenAI API": {
+         "status": "listed",
+         "evidence": null
+        },
+        "Claude": {
+         "status": "listed",
+         "evidence": null
+        },
+        "Gemini": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hugging Face": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5767590564757337,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "3": {
+       "items": {
+        "LangChain": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LangGraph": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LlamaIndex": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.37233450157133674,
+       "semantic_evidence": null,
+       "semantic_section": "project"
+      },
+      "4": {
+       "items": {
+        "Document chunking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Embeddings": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Semantic search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hybrid search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Reranking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Retrieval optimization": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "listed",
+       "semantic_similarity": 0.408630083207583,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "5": {
+       "items": {
+        "Pinecone": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Qdrant": {
+         "status": "missing",
+         "evidence": null
+        },
+        "ChromaDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "pgvector": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3322468107360703,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "6": {
+       "items": {
+        "n8n": {
+         "status": "listed",
+         "evidence": null
+        },
+        "Workflow orchestration": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Webhooks": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5361702314635531,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "7": {
+       "items": {
+        "FastAPI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Flask": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Node.js": {
+         "status": "missing",
+         "evidence": null
+        },
+        "REST API": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.32114552705444155,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "8": {
+       "items": {
+        "PostgreSQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MySQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MongoDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Redis": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3253350230099068,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "9": {
+       "items": {
+        "AWS": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Docker": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Linux": {
+         "status": "missing",
+         "evidence": null
+        },
+        "CI/CD": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3882213184327964,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "10": {
+       "items": {
+        "Git": {
+         "status": "listed",
+         "evidence": null
+        },
+        "GitHub": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.36749921987177514,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "11": {
+       "items": {
+        "PyTorch": {
+         "status": "listed",
+         "evidence": null
+        },
+        "TensorFlow": {
+         "status": "documented",
+         "evidence": null
+        },
+        "scikit-learn": {
+         "status": "listed",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5352372036599217,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "12": {
+       "items": {
+        "Multi-agent architecture": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Agentic AI systems": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4511234747095997,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "13": {
+       "items": {
+        "Model Context Protocol": {
+         "status": "listed",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "listed",
+       "semantic_similarity": 0.36536889304162645,
+       "semantic_evidence": null,
+       "semantic_section": "education"
+      },
+      "14": {
+       "items": {
+        "Voice AI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Speech-to-text": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Text-to-speech": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4807263209669477,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "15": {
+       "items": {
+        "LLM fine-tuning": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Open-source model deployment": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3952003311374098,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "16": {
+       "items": {
+        "AI observability": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Evaluation tools": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5496387984250102,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "17": {
+       "items": {
+        "React": {
+         "status": "listed",
+         "evidence": null
+        },
+        "Next.js": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.32320585768887944,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "18": {
+       "items": {
+        "Production-ready enterprise AI solutions": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5390290327303655,
+       "semantic_evidence": null,
+       "semantic_section": "summary"
+      }
+     },
+     "requirement_matches": {
+      "19": {
+       "similarity": 0.628417176276359,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "20": {
+       "similarity": 0.4026961161867708,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "21": {
+       "similarity": 0.5694698980751001,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "22": {
+       "similarity": 0.5148661066411309,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "23": {
+       "similarity": 0.5429214886007352,
+       "section": "certification",
+       "evidence": null,
+       "label": null
+      },
+      "24": {
+       "similarity": 0.43569302796892595,
+       "section": "project",
+       "evidence": null,
+       "label": null
+      },
+      "25": {
+       "similarity": 0.40117361342400704,
+       "section": "project",
+       "evidence": null,
+       "label": null
+      },
+      "26": {
+       "similarity": 0.459594596471668,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "27": {
+       "similarity": 0.5679622238023149,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "28": {
+       "similarity": 0.5523693594300564,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "29": {
+       "similarity": 0.5347545782082983,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "30": {
+       "similarity": 0.44339315095515874,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "31": {
+       "similarity": 0.3230654591663631,
+       "section": "certification",
+       "evidence": null,
+       "label": null
+      },
+      "32": {
+       "similarity": 0.5240104509594061,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "33": {
+       "similarity": 0.3558546341865527,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "34": {
+       "similarity": 0.5763954244678442,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "35": {
+       "similarity": 0.5891780148499678,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 20
+    },
+    "real_cv_b": {
+     "candidate_id": 2,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24314,
+       "end": 24322,
+       "semantic_similarity": 0.3475208618643924,
+       "groups_evidenced": 0,
+       "title_similarity": 0.3794924053691544
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24290,
+       "end": 24313,
+       "semantic_similarity": 0.3697847989376906,
+       "groups_evidenced": 0,
+       "title_similarity": 0.41578455042544105
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24278,
+       "end": 24285,
+       "semantic_similarity": 0.34971515784072976,
+       "groups_evidenced": 0,
+       "title_similarity": 0.3936783512057138
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24271,
+       "end": 24277,
+       "semantic_similarity": 0.3587323470596469,
+       "groups_evidenced": 0,
+       "title_similarity": 0.3548794005546083
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24249,
+       "end": 24270,
+       "semantic_similarity": 0.3715325366554077,
+       "groups_evidenced": 0,
+       "title_similarity": 0.4274365104259936
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24245,
+       "end": 24249,
+       "semantic_similarity": 0.3629784649038557,
+       "groups_evidenced": 0,
+       "title_similarity": 0.38176817099620597
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24227,
+       "end": 24229,
+       "semantic_similarity": 0.3157300630855527,
+       "groups_evidenced": 0,
+       "title_similarity": 0.33233067597694654
+      }
+     ],
+     "groups": {
+      "1": {
+       "items": {
+        "Python": {
+         "status": "missing",
+         "evidence": null
+        },
+        "JavaScript": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TypeScript": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3187392411937584,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "2": {
+       "items": {
+        "OpenAI API": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Claude": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Gemini": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hugging Face": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.23662826515172153,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "3": {
+       "items": {
+        "LangChain": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LangGraph": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LlamaIndex": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.24135022972664233,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "4": {
+       "items": {
+        "Document chunking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Embeddings": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Semantic search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hybrid search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Reranking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Retrieval optimization": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.29931309288451735,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "5": {
+       "items": {
+        "Pinecone": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Qdrant": {
+         "status": "missing",
+         "evidence": null
+        },
+        "ChromaDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "pgvector": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.1930752931913371,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "6": {
+       "items": {
+        "n8n": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Workflow orchestration": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Webhooks": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.31440007104507695,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "7": {
+       "items": {
+        "FastAPI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Flask": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Node.js": {
+         "status": "missing",
+         "evidence": null
+        },
+        "REST API": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2808683984357705,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "8": {
+       "items": {
+        "PostgreSQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MySQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MongoDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Redis": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.28358596850008266,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "9": {
+       "items": {
+        "AWS": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Docker": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Linux": {
+         "status": "missing",
+         "evidence": null
+        },
+        "CI/CD": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.31628388544067865,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "10": {
+       "items": {
+        "Git": {
+         "status": "missing",
+         "evidence": null
+        },
+        "GitHub": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.24932168710536584,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "11": {
+       "items": {
+        "PyTorch": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TensorFlow": {
+         "status": "missing",
+         "evidence": null
+        },
+        "scikit-learn": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.25571963736174497,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "12": {
+       "items": {
+        "Multi-agent architecture": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Agentic AI systems": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.32343707864160653,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "13": {
+       "items": {
+        "Model Context Protocol": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2767138151026536,
+       "semantic_evidence": null,
+       "semantic_section": "certification"
+      },
+      "14": {
+       "items": {
+        "Voice AI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Speech-to-text": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Text-to-speech": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2555139365719734,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "15": {
+       "items": {
+        "LLM fine-tuning": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Open-source model deployment": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.28582385455852166,
+       "semantic_evidence": null,
+       "semantic_section": "certification"
+      },
+      "16": {
+       "items": {
+        "AI observability": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Evaluation tools": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3053699425158922,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "17": {
+       "items": {
+        "React": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Next.js": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.30905569731041527,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "18": {
+       "items": {
+        "Production-ready enterprise AI solutions": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2874433105216929,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      }
+     },
+     "requirement_matches": {
+      "19": {
+       "similarity": 0.3791782204923966,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "20": {
+       "similarity": 0.23562548145647422,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "21": {
+       "similarity": 0.3484771889176268,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "22": {
+       "similarity": 0.22996415143335147,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "23": {
+       "similarity": 0.337856901617845,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "24": {
+       "similarity": 0.2692652314120101,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "25": {
+       "similarity": 0.2050873307641674,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "26": {
+       "similarity": 0.2924894991885476,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "27": {
+       "similarity": 0.35396066167828866,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "28": {
+       "similarity": 0.3355642680368979,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "29": {
+       "similarity": 0.38493376898334475,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "30": {
+       "similarity": 0.23196825396553145,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "31": {
+       "similarity": 0.2723704265809215,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "32": {
+       "similarity": 0.28387501027821016,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "33": {
+       "similarity": 0.36085858270753435,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "34": {
+       "similarity": 0.3912393707733589,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "35": {
+       "similarity": 0.28542213051747956,
+       "section": "certification",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 77
+    },
+    "syn_senior_ai_engineer": {
+     "candidate_id": 3,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24290,
+       "end": 24322,
+       "semantic_similarity": 0.6992277502838409,
+       "groups_evidenced": 8,
+       "title_similarity": 0.7306859282406627
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24264,
+       "end": 24289,
+       "semantic_similarity": 0.6907329732133771,
+       "groups_evidenced": 6,
+       "title_similarity": 0.6996320490766442
+      }
+     ],
+     "groups": {
+      "1": {
+       "items": {
+        "Python": {
+         "status": "documented",
+         "evidence": null
+        },
+        "JavaScript": {
+         "status": "documented",
+         "evidence": null
+        },
+        "TypeScript": {
+         "status": "listed",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5013852163251618,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "2": {
+       "items": {
+        "OpenAI API": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Claude": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Gemini": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Hugging Face": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.7376650105660768,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "3": {
+       "items": {
+        "LangChain": {
+         "status": "documented",
+         "evidence": null
+        },
+        "LangGraph": {
+         "status": "documented",
+         "evidence": null
+        },
+        "LlamaIndex": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.6413395362764377,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "4": {
+       "items": {
+        "Document chunking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Embeddings": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Semantic search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hybrid search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Reranking": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Retrieval optimization": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "documented",
+       "semantic_similarity": 0.6542378870801109,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "5": {
+       "items": {
+        "Pinecone": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Qdrant": {
+         "status": "listed",
+         "evidence": null
+        },
+        "ChromaDB": {
+         "status": "listed",
+         "evidence": null
+        },
+        "pgvector": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.6054448753973858,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "6": {
+       "items": {
+        "n8n": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Workflow orchestration": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Webhooks": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.6941278322184892,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "7": {
+       "items": {
+        "FastAPI": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Flask": {
+         "status": "listed",
+         "evidence": null
+        },
+        "Node.js": {
+         "status": "documented",
+         "evidence": null
+        },
+        "REST API": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5850926195798258,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "8": {
+       "items": {
+        "PostgreSQL": {
+         "status": "documented",
+         "evidence": null
+        },
+        "MySQL": {
+         "status": "listed",
+         "evidence": null
+        },
+        "MongoDB": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Redis": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5573873415645363,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "9": {
+       "items": {
+        "AWS": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Docker": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Linux": {
+         "status": "documented",
+         "evidence": null
+        },
+        "CI/CD": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5495512291315489,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "10": {
+       "items": {
+        "Git": {
+         "status": "listed",
+         "evidence": null
+        },
+        "GitHub": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.41391637577882867,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "11": {
+       "items": {
+        "PyTorch": {
+         "status": "documented",
+         "evidence": null
+        },
+        "TensorFlow": {
+         "status": "listed",
+         "evidence": null
+        },
+        "scikit-learn": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5680679083365803,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "12": {
+       "items": {
+        "Multi-agent architecture": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Agentic AI systems": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5572351269497231,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "13": {
+       "items": {
+        "Model Context Protocol": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "documented",
+       "semantic_similarity": 0.47100565600367283,
+       "semantic_evidence": null,
+       "semantic_section": "project"
+      },
+      "14": {
+       "items": {
+        "Voice AI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Speech-to-text": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Text-to-speech": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.6073455133335748,
+       "semantic_evidence": null,
+       "semantic_section": "project"
+      },
+      "15": {
+       "items": {
+        "LLM fine-tuning": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Open-source model deployment": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4880793891220605,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "16": {
+       "items": {
+        "AI observability": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Evaluation tools": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5292380541240921,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "17": {
+       "items": {
+        "React": {
+         "status": "listed",
+         "evidence": null
+        },
+        "Next.js": {
+         "status": "listed",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4153987777086172,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "18": {
+       "items": {
+        "Production-ready enterprise AI solutions": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5722005434247339,
+       "semantic_evidence": null,
+       "semantic_section": "summary"
+      }
+     },
+     "requirement_matches": {
+      "19": {
+       "similarity": 0.5855979653696703,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "20": {
+       "similarity": 0.6713346658523544,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "21": {
+       "similarity": 0.6823174837013517,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "22": {
+       "similarity": 0.6570603720856979,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "23": {
+       "similarity": 0.459475535466741,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "24": {
+       "similarity": 0.5705667927644003,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "25": {
+       "similarity": 0.6551884952308026,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "26": {
+       "similarity": 0.6957536037202906,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "27": {
+       "similarity": 0.588762304869952,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "28": {
+       "similarity": 0.5766938113078793,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "29": {
+       "similarity": 0.5033190802986267,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "30": {
+       "similarity": 0.6886835744330913,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "31": {
+       "similarity": 0.47527521186647703,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "32": {
+       "similarity": 0.5257930844182808,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "33": {
+       "similarity": 0.5587594081797446,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "34": {
+       "similarity": 0.5166815891137123,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "35": {
+       "similarity": 0.5117146193180991,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 59
+    },
+    "syn_backend_developer": {
+     "candidate_id": 4,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24277,
+       "end": 24322,
+       "semantic_similarity": 0.6995004830963879,
+       "groups_evidenced": 4,
+       "title_similarity": 0.40823483116023507
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24259,
+       "end": 24276,
+       "semantic_similarity": 0.5311942223033053,
+       "groups_evidenced": 5,
+       "title_similarity": 0.358290105257681
+      }
+     ],
+     "groups": {
+      "1": {
+       "items": {
+        "Python": {
+         "status": "documented",
+         "evidence": null
+        },
+        "JavaScript": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TypeScript": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5227787492971449,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "2": {
+       "items": {
+        "OpenAI API": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Claude": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Gemini": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hugging Face": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.30473877155243756,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "3": {
+       "items": {
+        "LangChain": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LangGraph": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LlamaIndex": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2948655861722811,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "4": {
+       "items": {
+        "Document chunking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Embeddings": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Semantic search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hybrid search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Reranking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Retrieval optimization": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3266713204810172,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "5": {
+       "items": {
+        "Pinecone": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Qdrant": {
+         "status": "missing",
+         "evidence": null
+        },
+        "ChromaDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "pgvector": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.38571645735168625,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "6": {
+       "items": {
+        "n8n": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Workflow orchestration": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Webhooks": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4802031144688724,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "7": {
+       "items": {
+        "FastAPI": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Flask": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Node.js": {
+         "status": "missing",
+         "evidence": null
+        },
+        "REST API": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.7747499144678712,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "8": {
+       "items": {
+        "PostgreSQL": {
+         "status": "documented",
+         "evidence": null
+        },
+        "MySQL": {
+         "status": "documented",
+         "evidence": null
+        },
+        "MongoDB": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Redis": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.641933192821249,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "9": {
+       "items": {
+        "AWS": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Docker": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Linux": {
+         "status": "documented",
+         "evidence": null
+        },
+        "CI/CD": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.6818183420000437,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "10": {
+       "items": {
+        "Git": {
+         "status": "documented",
+         "evidence": null
+        },
+        "GitHub": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5335313287175635,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "11": {
+       "items": {
+        "PyTorch": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TensorFlow": {
+         "status": "missing",
+         "evidence": null
+        },
+        "scikit-learn": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3385867566660128,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "12": {
+       "items": {
+        "Multi-agent architecture": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Agentic AI systems": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.1946794054334542,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "13": {
+       "items": {
+        "Model Context Protocol": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.19669555957792162,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "14": {
+       "items": {
+        "Voice AI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Speech-to-text": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Text-to-speech": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.250336127377893,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "15": {
+       "items": {
+        "LLM fine-tuning": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Open-source model deployment": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2800926548176015,
+       "semantic_evidence": null,
+       "semantic_section": "education"
+      },
+      "16": {
+       "items": {
+        "AI observability": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Evaluation tools": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2591913640254604,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "17": {
+       "items": {
+        "React": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Next.js": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5267750350095507,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "18": {
+       "items": {
+        "Production-ready enterprise AI solutions": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.32251504407913667,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      }
+     },
+     "requirement_matches": {
+      "19": {
+       "similarity": 0.39785222401369436,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "20": {
+       "similarity": 0.34658432823429,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "21": {
+       "similarity": 0.3153369148854869,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "22": {
+       "similarity": 0.26175296845363216,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "23": {
+       "similarity": 0.2861703694339577,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "24": {
+       "similarity": 0.3374903777031317,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "25": {
+       "similarity": 0.22253641552535652,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "26": {
+       "similarity": 0.45620292164107734,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "27": {
+       "similarity": 0.32385727992003477,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "28": {
+       "similarity": 0.4153539338380067,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "29": {
+       "similarity": 0.3020453813679296,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "30": {
+       "similarity": 0.22061040279743716,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "31": {
+       "similarity": 0.29963807602039993,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "32": {
+       "similarity": 0.4293123928950435,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "33": {
+       "similarity": 0.2858100185157584,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "34": {
+       "similarity": 0.2857532142202093,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      },
+      "35": {
+       "similarity": 0.5393565927750598,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 64
+    },
+    "syn_data_scientist": {
+     "candidate_id": 5,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24293,
+       "end": 24322,
+       "semantic_similarity": 0.48538048267526096,
+       "groups_evidenced": 1,
+       "title_similarity": 0.47278294944923827
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24280,
+       "end": 24292,
+       "semantic_similarity": 0.42002000078562673,
+       "groups_evidenced": 1,
+       "title_similarity": 0.39461405811984096
+      }
+     ],
+     "groups": {
+      "1": {
+       "items": {
+        "Python": {
+         "status": "documented",
+         "evidence": null
+        },
+        "JavaScript": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TypeScript": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4635750040395097,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "2": {
+       "items": {
+        "OpenAI API": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Claude": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Gemini": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hugging Face": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4324535203759846,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "3": {
+       "items": {
+        "LangChain": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LangGraph": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LlamaIndex": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.25915517766017837,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "4": {
+       "items": {
+        "Document chunking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Embeddings": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Semantic search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hybrid search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Reranking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Retrieval optimization": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3031078156190494,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "5": {
+       "items": {
+        "Pinecone": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Qdrant": {
+         "status": "missing",
+         "evidence": null
+        },
+        "ChromaDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "pgvector": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3484559086827609,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "6": {
+       "items": {
+        "n8n": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Workflow orchestration": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Webhooks": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3503074727913671,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "7": {
+       "items": {
+        "FastAPI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Flask": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Node.js": {
+         "status": "missing",
+         "evidence": null
+        },
+        "REST API": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.31827320575925744,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "8": {
+       "items": {
+        "PostgreSQL": {
+         "status": "listed",
+         "evidence": null
+        },
+        "MySQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MongoDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Redis": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4414361468558654,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "9": {
+       "items": {
+        "AWS": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Docker": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Linux": {
+         "status": "missing",
+         "evidence": null
+        },
+        "CI/CD": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.38938787459380353,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "10": {
+       "items": {
+        "Git": {
+         "status": "listed",
+         "evidence": null
+        },
+        "GitHub": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4542613553444813,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "11": {
+       "items": {
+        "PyTorch": {
+         "status": "listed",
+         "evidence": null
+        },
+        "TensorFlow": {
+         "status": "documented",
+         "evidence": null
+        },
+        "scikit-learn": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5657144085045823,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "12": {
+       "items": {
+        "Multi-agent architecture": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Agentic AI systems": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.28455313701577634,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "13": {
+       "items": {
+        "Model Context Protocol": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.17599203003287422,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "14": {
+       "items": {
+        "Voice AI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Speech-to-text": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Text-to-speech": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3875840755476264,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "15": {
+       "items": {
+        "LLM fine-tuning": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Open-source model deployment": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.304423440593931,
+       "semantic_evidence": null,
+       "semantic_section": "education"
+      },
+      "16": {
+       "items": {
+        "AI observability": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Evaluation tools": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.40804130599440236,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "17": {
+       "items": {
+        "React": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Next.js": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.29696232335086026,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "18": {
+       "items": {
+        "Production-ready enterprise AI solutions": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.43562610284843295,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      }
+     },
+     "requirement_matches": {
+      "19": {
+       "similarity": 0.46488963573838027,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "20": {
+       "similarity": 0.35110554937407934,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "21": {
+       "similarity": 0.3965070148793337,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "22": {
+       "similarity": 0.3748068012102206,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "23": {
+       "similarity": 0.3093467807144564,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "24": {
+       "similarity": 0.42311534293854214,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "25": {
+       "similarity": 0.24716544435773102,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "26": {
+       "similarity": 0.3785752936354849,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "27": {
+       "similarity": 0.36306493118207794,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "28": {
+       "similarity": 0.37292987521245324,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "29": {
+       "similarity": 0.3962272370326356,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "30": {
+       "similarity": 0.294149126204302,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "31": {
+       "similarity": 0.29947340797848065,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "32": {
+       "similarity": 0.37472975393468055,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "33": {
+       "similarity": 0.2811144680338402,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "34": {
+       "similarity": 0.3937956019331784,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "35": {
+       "similarity": 0.5127285259823253,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 43
+    },
+    "syn_fresh_graduate_ai": {
+     "candidate_id": 6,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24305,
+       "end": 24307,
+       "semantic_similarity": 0.43390805956084505,
+       "groups_evidenced": 1,
+       "title_similarity": 0.3004254608106618
+      }
+     ],
+     "groups": {
+      "1": {
+       "items": {
+        "Python": {
+         "status": "documented",
+         "evidence": null
+        },
+        "JavaScript": {
+         "status": "documented",
+         "evidence": null
+        },
+        "TypeScript": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5557486203339822,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "2": {
+       "items": {
+        "OpenAI API": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Claude": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Gemini": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hugging Face": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4601838892163488,
+       "semantic_evidence": null,
+       "semantic_section": "summary"
+      },
+      "3": {
+       "items": {
+        "LangChain": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LangGraph": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LlamaIndex": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.33018457777620824,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "4": {
+       "items": {
+        "Document chunking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Embeddings": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Semantic search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hybrid search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Reranking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Retrieval optimization": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "documented",
+       "semantic_similarity": 0.3406683688640496,
+       "semantic_evidence": null,
+       "semantic_section": "project"
+      },
+      "5": {
+       "items": {
+        "Pinecone": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Qdrant": {
+         "status": "missing",
+         "evidence": null
+        },
+        "ChromaDB": {
+         "status": "documented",
+         "evidence": null
+        },
+        "pgvector": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.37213864900190297,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "6": {
+       "items": {
+        "n8n": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Workflow orchestration": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Webhooks": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3494678580410282,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "7": {
+       "items": {
+        "FastAPI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Flask": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Node.js": {
+         "status": "missing",
+         "evidence": null
+        },
+        "REST API": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3837330689591696,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "8": {
+       "items": {
+        "PostgreSQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MySQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MongoDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Redis": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4458068430414823,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "9": {
+       "items": {
+        "AWS": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Docker": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Linux": {
+         "status": "missing",
+         "evidence": null
+        },
+        "CI/CD": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.44547941011502623,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "10": {
+       "items": {
+        "Git": {
+         "status": "listed",
+         "evidence": null
+        },
+        "GitHub": {
+         "status": "listed",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.46545248137127737,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "11": {
+       "items": {
+        "PyTorch": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TensorFlow": {
+         "status": "missing",
+         "evidence": null
+        },
+        "scikit-learn": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.43938396186240347,
+       "semantic_evidence": null,
+       "semantic_section": "project"
+      },
+      "12": {
+       "items": {
+        "Multi-agent architecture": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Agentic AI systems": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3314433839382682,
+       "semantic_evidence": null,
+       "semantic_section": "summary"
+      },
+      "13": {
+       "items": {
+        "Model Context Protocol": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.17882424215821968,
+       "semantic_evidence": null,
+       "semantic_section": "project"
+      },
+      "14": {
+       "items": {
+        "Voice AI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Speech-to-text": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Text-to-speech": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3609136516404515,
+       "semantic_evidence": null,
+       "semantic_section": "project"
+      },
+      "15": {
+       "items": {
+        "LLM fine-tuning": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Open-source model deployment": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4721116169611248,
+       "semantic_evidence": null,
+       "semantic_section": "summary"
+      },
+      "16": {
+       "items": {
+        "AI observability": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Evaluation tools": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3565956784382903,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "17": {
+       "items": {
+        "React": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Next.js": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.6247041616971709,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "18": {
+       "items": {
+        "Production-ready enterprise AI solutions": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3893622890425191,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      }
+     },
+     "requirement_matches": {
+      "19": {
+       "similarity": 0.43586367447525576,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "20": {
+       "similarity": 0.3801705514240594,
+       "section": "project",
+       "evidence": null,
+       "label": null
+      },
+      "21": {
+       "similarity": 0.501287640365878,
+       "section": "project",
+       "evidence": null,
+       "label": null
+      },
+      "22": {
+       "similarity": 0.49299877839173367,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "23": {
+       "similarity": 0.3220134350878112,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "24": {
+       "similarity": 0.363437295350574,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "25": {
+       "similarity": 0.268390492030256,
+       "section": "project",
+       "evidence": null,
+       "label": null
+      },
+      "26": {
+       "similarity": 0.3874805723100657,
+       "section": "project",
+       "evidence": null,
+       "label": null
+      },
+      "27": {
+       "similarity": 0.3946935967100669,
+       "section": "project",
+       "evidence": null,
+       "label": null
+      },
+      "28": {
+       "similarity": 0.3520388670406034,
+       "section": "project",
+       "evidence": null,
+       "label": null
+      },
+      "29": {
+       "similarity": 0.31165552519355544,
+       "section": "project",
+       "evidence": null,
+       "label": null
+      },
+      "30": {
+       "similarity": 0.34689061899433005,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "31": {
+       "similarity": 0.22866406950797424,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "32": {
+       "similarity": 0.39428553179584713,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "33": {
+       "similarity": 0.2708408483284118,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "34": {
+       "similarity": 0.4755757936110143,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "35": {
+       "similarity": 0.5412360576737608,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 3
+    },
+    "syn_frontend_developer": {
+     "candidate_id": 7,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24276,
+       "end": 24322,
+       "semantic_similarity": 0.4704397967436094,
+       "groups_evidenced": 2,
+       "title_similarity": 0.3520758962011682
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24261,
+       "end": 24275,
+       "semantic_similarity": 0.4083022904649678,
+       "groups_evidenced": 1,
+       "title_similarity": 0.3378926837083731
+      }
+     ],
+     "groups": {
+      "1": {
+       "items": {
+        "Python": {
+         "status": "missing",
+         "evidence": null
+        },
+        "JavaScript": {
+         "status": "documented",
+         "evidence": null
+        },
+        "TypeScript": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5405169610048024,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "2": {
+       "items": {
+        "OpenAI API": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Claude": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Gemini": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hugging Face": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.304244679950183,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "3": {
+       "items": {
+        "LangChain": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LangGraph": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LlamaIndex": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.26566096416637786,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "4": {
+       "items": {
+        "Document chunking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Embeddings": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Semantic search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hybrid search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Reranking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Retrieval optimization": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.22923809634094883,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "5": {
+       "items": {
+        "Pinecone": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Qdrant": {
+         "status": "missing",
+         "evidence": null
+        },
+        "ChromaDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "pgvector": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2082313088966481,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "6": {
+       "items": {
+        "n8n": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Workflow orchestration": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Webhooks": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.36049294122708253,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "7": {
+       "items": {
+        "FastAPI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Flask": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Node.js": {
+         "status": "missing",
+         "evidence": null
+        },
+        "REST API": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.49650186840042143,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "8": {
+       "items": {
+        "PostgreSQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MySQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MongoDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Redis": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.346849773216114,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "9": {
+       "items": {
+        "AWS": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Docker": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Linux": {
+         "status": "missing",
+         "evidence": null
+        },
+        "CI/CD": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3710802415993064,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "10": {
+       "items": {
+        "Git": {
+         "status": "listed",
+         "evidence": null
+        },
+        "GitHub": {
+         "status": "listed",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.40460922015105216,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "11": {
+       "items": {
+        "PyTorch": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TensorFlow": {
+         "status": "missing",
+         "evidence": null
+        },
+        "scikit-learn": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2163533509715112,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "12": {
+       "items": {
+        "Multi-agent architecture": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Agentic AI systems": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2125587345776272,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "13": {
+       "items": {
+        "Model Context Protocol": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.1747524254300018,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "14": {
+       "items": {
+        "Voice AI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Speech-to-text": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Text-to-speech": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.26000088113304054,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "15": {
+       "items": {
+        "LLM fine-tuning": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Open-source model deployment": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2547806412957845,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "16": {
+       "items": {
+        "AI observability": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Evaluation tools": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.23768855449452864,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "17": {
+       "items": {
+        "React": {
+         "status": "documented",
+         "evidence": null
+        },
+        "Next.js": {
+         "status": "documented",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.7841344841920532,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "18": {
+       "items": {
+        "Production-ready enterprise AI solutions": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.26156944691066286,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      }
+     },
+     "requirement_matches": {
+      "19": {
+       "similarity": 0.378115356506326,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "20": {
+       "similarity": 0.21977424523252886,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "21": {
+       "similarity": 0.27310572223665563,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "22": {
+       "similarity": 0.27935987606401447,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "23": {
+       "similarity": 0.33505465571440496,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "24": {
+       "similarity": 0.2354303005047078,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "25": {
+       "similarity": 0.16597492492419597,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "26": {
+       "similarity": 0.31235580731465407,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "27": {
+       "similarity": 0.26758522188066614,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "28": {
+       "similarity": 0.3161369379828798,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "29": {
+       "similarity": 0.19238924526490242,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "30": {
+       "similarity": 0.2465589773236636,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "31": {
+       "similarity": 0.22040318931142222,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "32": {
+       "similarity": 0.29697192946487316,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "33": {
+       "similarity": 0.23231979015816728,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "34": {
+       "similarity": 0.24755369849507713,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "35": {
+       "similarity": 0.3144166269859714,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 62
+    },
+    "syn_hr_assistant": {
+     "candidate_id": 8,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24298,
+       "end": 24322,
+       "semantic_similarity": 0.3599178579346755,
+       "groups_evidenced": 0,
+       "title_similarity": 0.3446415592453813
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24293,
+       "end": 24297,
+       "semantic_similarity": 0.2855504447613399,
+       "groups_evidenced": 0,
+       "title_similarity": 0.3255924952169317
+      }
+     ],
+     "groups": {
+      "1": {
+       "items": {
+        "Python": {
+         "status": "missing",
+         "evidence": null
+        },
+        "JavaScript": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TypeScript": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2731890435031967,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "2": {
+       "items": {
+        "OpenAI API": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Claude": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Gemini": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hugging Face": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.20937506453014443,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "3": {
+       "items": {
+        "LangChain": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LangGraph": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LlamaIndex": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.15203898515355174,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "4": {
+       "items": {
+        "Document chunking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Embeddings": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Semantic search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hybrid search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Reranking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Retrieval optimization": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2795669095711595,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "5": {
+       "items": {
+        "Pinecone": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Qdrant": {
+         "status": "missing",
+         "evidence": null
+        },
+        "ChromaDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "pgvector": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.1948423714306302,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "6": {
+       "items": {
+        "n8n": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Workflow orchestration": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Webhooks": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3530462159483605,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "7": {
+       "items": {
+        "FastAPI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Flask": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Node.js": {
+         "status": "missing",
+         "evidence": null
+        },
+        "REST API": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.22767236319654693,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "8": {
+       "items": {
+        "PostgreSQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MySQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MongoDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Redis": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2765136630032483,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "9": {
+       "items": {
+        "AWS": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Docker": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Linux": {
+         "status": "missing",
+         "evidence": null
+        },
+        "CI/CD": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.31150377070990554,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "10": {
+       "items": {
+        "Git": {
+         "status": "missing",
+         "evidence": null
+        },
+        "GitHub": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2792751543146579,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "11": {
+       "items": {
+        "PyTorch": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TensorFlow": {
+         "status": "missing",
+         "evidence": null
+        },
+        "scikit-learn": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.20839420947558063,
+       "semantic_evidence": null,
+       "semantic_section": "education"
+      },
+      "12": {
+       "items": {
+        "Multi-agent architecture": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Agentic AI systems": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.14903998000079166,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "13": {
+       "items": {
+        "Model Context Protocol": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.12352215818843759,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "14": {
+       "items": {
+        "Voice AI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Speech-to-text": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Text-to-speech": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2450976411190785,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "15": {
+       "items": {
+        "LLM fine-tuning": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Open-source model deployment": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.22501726588168136,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "16": {
+       "items": {
+        "AI observability": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Evaluation tools": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.19069327097479027,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "17": {
+       "items": {
+        "React": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Next.js": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2836193063079777,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "18": {
+       "items": {
+        "Production-ready enterprise AI solutions": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.27522057793486443,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      }
+     },
+     "requirement_matches": {
+      "19": {
+       "similarity": 0.2796103260605939,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "20": {
+       "similarity": 0.2013014436204399,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "21": {
+       "similarity": 0.20884824391906132,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "22": {
+       "similarity": 0.20575883810441176,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "23": {
+       "similarity": 0.27390769993077735,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "24": {
+       "similarity": 0.2807318529643068,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "25": {
+       "similarity": 0.14255977300478884,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "26": {
+       "similarity": 0.2666889672719398,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "27": {
+       "similarity": 0.2988971951474968,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "28": {
+       "similarity": 0.27279551211423103,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "29": {
+       "similarity": 0.25132216771252036,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "30": {
+       "similarity": 0.23073719807355086,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "31": {
+       "similarity": 0.3441789349728388,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "32": {
+       "similarity": 0.23475259200333587,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "33": {
+       "similarity": 0.3825284228828272,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "34": {
+       "similarity": 0.24884125990564665,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "35": {
+       "similarity": 0.3648174525314395,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 30
+    },
+    "syn_hr_generalist": {
+     "candidate_id": 9,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24254,
+       "end": 24322,
+       "semantic_similarity": 0.328488607461305,
+       "groups_evidenced": 0,
+       "title_similarity": 0.3603710149874939
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24228,
+       "end": 24253,
+       "semantic_similarity": 0.3070061692727502,
+       "groups_evidenced": 0,
+       "title_similarity": 0.3072351678134553
+      }
+     ],
+     "groups": {
+      "1": {
+       "items": {
+        "Python": {
+         "status": "missing",
+         "evidence": null
+        },
+        "JavaScript": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TypeScript": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.31421054331730724,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "2": {
+       "items": {
+        "OpenAI API": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Claude": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Gemini": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hugging Face": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.20819149874468157,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "3": {
+       "items": {
+        "LangChain": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LangGraph": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LlamaIndex": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.13617550736403294,
+       "semantic_evidence": null,
+       "semantic_section": "certification"
+      },
+      "4": {
+       "items": {
+        "Document chunking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Embeddings": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Semantic search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hybrid search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Reranking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Retrieval optimization": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2467101772588458,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "5": {
+       "items": {
+        "Pinecone": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Qdrant": {
+         "status": "missing",
+         "evidence": null
+        },
+        "ChromaDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "pgvector": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.21112950178947165,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "6": {
+       "items": {
+        "n8n": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Workflow orchestration": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Webhooks": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.30023026517282814,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "7": {
+       "items": {
+        "FastAPI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Flask": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Node.js": {
+         "status": "missing",
+         "evidence": null
+        },
+        "REST API": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.22891163235741308,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "8": {
+       "items": {
+        "PostgreSQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MySQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MongoDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Redis": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2791123236283026,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "9": {
+       "items": {
+        "AWS": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Docker": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Linux": {
+         "status": "missing",
+         "evidence": null
+        },
+        "CI/CD": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.30685021826573133,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "10": {
+       "items": {
+        "Git": {
+         "status": "missing",
+         "evidence": null
+        },
+        "GitHub": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.282075786775392,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "11": {
+       "items": {
+        "PyTorch": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TensorFlow": {
+         "status": "missing",
+         "evidence": null
+        },
+        "scikit-learn": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2511507452186532,
+       "semantic_evidence": null,
+       "semantic_section": "education"
+      },
+      "12": {
+       "items": {
+        "Multi-agent architecture": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Agentic AI systems": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.1848116680489167,
+       "semantic_evidence": null,
+       "semantic_section": "education"
+      },
+      "13": {
+       "items": {
+        "Model Context Protocol": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.21910824534758255,
+       "semantic_evidence": null,
+       "semantic_section": "certification"
+      },
+      "14": {
+       "items": {
+        "Voice AI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Speech-to-text": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Text-to-speech": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.27043647406435556,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "15": {
+       "items": {
+        "LLM fine-tuning": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Open-source model deployment": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.25923119778100356,
+       "semantic_evidence": null,
+       "semantic_section": "education"
+      },
+      "16": {
+       "items": {
+        "AI observability": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Evaluation tools": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.201921168857081,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "17": {
+       "items": {
+        "React": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Next.js": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.25352017934424975,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "18": {
+       "items": {
+        "Production-ready enterprise AI solutions": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.318468652865162,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      }
+     },
+     "requirement_matches": {
+      "19": {
+       "similarity": 0.33132753230591394,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "20": {
+       "similarity": 0.2323654224524625,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "21": {
+       "similarity": 0.22878011645983043,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "22": {
+       "similarity": 0.20223637248696036,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "23": {
+       "similarity": 0.24119811601237684,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "24": {
+       "similarity": 0.2409377037875755,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "25": {
+       "similarity": 0.15247942450701069,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "26": {
+       "similarity": 0.24199768192521576,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "27": {
+       "similarity": 0.3202730633686326,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "28": {
+       "similarity": 0.29675995678246814,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "29": {
+       "similarity": 0.23450811346487654,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "30": {
+       "similarity": 0.23370271681889943,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "31": {
+       "similarity": 0.2769856116368975,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "32": {
+       "similarity": 0.22667283905740532,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "33": {
+       "similarity": 0.4311813334405592,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "34": {
+       "similarity": 0.2704196975867613,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "35": {
+       "similarity": 0.30825376628657464,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 95
+    },
+    "syn_office_administrator": {
+     "candidate_id": 10,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24279,
+       "end": 24322,
+       "semantic_similarity": 0.34143811604458163,
+       "groups_evidenced": 0,
+       "title_similarity": 0.29220892105089336
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24264,
+       "end": 24278,
+       "semantic_similarity": 0.21838911698598604,
+       "groups_evidenced": 0,
+       "title_similarity": 0.1857701061394741
+      }
+     ],
+     "groups": {
+      "1": {
+       "items": {
+        "Python": {
+         "status": "missing",
+         "evidence": null
+        },
+        "JavaScript": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TypeScript": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2996748089550536,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "2": {
+       "items": {
+        "OpenAI API": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Claude": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Gemini": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hugging Face": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.16824952247651714,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "3": {
+       "items": {
+        "LangChain": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LangGraph": {
+         "status": "missing",
+         "evidence": null
+        },
+        "LlamaIndex": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.13506908289403996,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "4": {
+       "items": {
+        "Document chunking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Embeddings": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Semantic search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Hybrid search": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Reranking": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Retrieval optimization": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2735375068538961,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "5": {
+       "items": {
+        "Pinecone": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Qdrant": {
+         "status": "missing",
+         "evidence": null
+        },
+        "ChromaDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "pgvector": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.19073469362638384,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "6": {
+       "items": {
+        "n8n": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Workflow orchestration": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Webhooks": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.36142063646752964,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "7": {
+       "items": {
+        "FastAPI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Flask": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Node.js": {
+         "status": "missing",
+         "evidence": null
+        },
+        "REST API": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.19733237523754243,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "8": {
+       "items": {
+        "PostgreSQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MySQL": {
+         "status": "missing",
+         "evidence": null
+        },
+        "MongoDB": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Redis": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.28967889669642566,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "9": {
+       "items": {
+        "AWS": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Docker": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Linux": {
+         "status": "missing",
+         "evidence": null
+        },
+        "CI/CD": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3049133278481164,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "10": {
+       "items": {
+        "Git": {
+         "status": "missing",
+         "evidence": null
+        },
+        "GitHub": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3223196483984129,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "11": {
+       "items": {
+        "PyTorch": {
+         "status": "missing",
+         "evidence": null
+        },
+        "TensorFlow": {
+         "status": "missing",
+         "evidence": null
+        },
+        "scikit-learn": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.21450781124067975,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "12": {
+       "items": {
+        "Multi-agent architecture": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Agentic AI systems": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.1922566128258294,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "13": {
+       "items": {
+        "Model Context Protocol": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.163650337380998,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "14": {
+       "items": {
+        "Voice AI": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Speech-to-text": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Text-to-speech": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2631163779043152,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      },
+      "15": {
+       "items": {
+        "LLM fine-tuning": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Open-source model deployment": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.22274237232377858,
+       "semantic_evidence": null,
+       "semantic_section": "education"
+      },
+      "16": {
+       "items": {
+        "AI observability": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Evaluation tools": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.16952482461869933,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "17": {
+       "items": {
+        "React": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Next.js": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.24061138180113584,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "18": {
+       "items": {
+        "Production-ready enterprise AI solutions": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2749356959939978,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      }
+     },
+     "requirement_matches": {
+      "19": {
+       "similarity": 0.25926916544609646,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "20": {
+       "similarity": 0.18105129201610293,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "21": {
+       "similarity": 0.20759093453262567,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "22": {
+       "similarity": 0.1767619704066219,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "23": {
+       "similarity": 0.2563616260718067,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "24": {
+       "similarity": 0.31613600530192976,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "25": {
+       "similarity": 0.15451759259624887,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "26": {
+       "similarity": 0.26757835013973297,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "27": {
+       "similarity": 0.28972834282148985,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "28": {
+       "similarity": 0.2565022228587073,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "29": {
+       "similarity": 0.2195271757744398,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "30": {
+       "similarity": 0.13644813411282408,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "31": {
+       "similarity": 0.26167418610691995,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "32": {
+       "similarity": 0.22176338876266588,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "33": {
+       "similarity": 0.4165649560273763,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "34": {
+       "similarity": 0.23781779677946036,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "35": {
+       "similarity": 0.3269143791501663,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 59
+    }
+   }
+  },
+  "hr_assistant": {
+   "spec": {
+    "required_experience_months": null,
+    "experience_mandatory": false,
+    "required_groups": [
+     {
+      "id": 36,
+      "name": "HR processes and employment practices",
+      "items": [
+       {
+        "name": "HR processes",
+        "aliases": [],
+        "skill_id": 253
+       },
+       {
+        "name": "employment practices",
+        "aliases": [],
+        "skill_id": 254
+       }
+      ],
+      "aliases": [],
+      "mandatory": true,
+      "core": true
+     }
+    ],
+    "preferred_groups": [
+     {
+      "id": 37,
+      "name": "HRMS software",
+      "items": [
+       {
+        "name": "HRMS software",
+        "aliases": [
+         "Human Resource Management System software"
+        ],
+        "skill_id": 255
+       }
+      ],
+      "aliases": [
+       "Human Resource Management System software"
+      ],
+      "mandatory": false,
+      "core": false
+     },
+     {
+      "id": 38,
+      "name": "Microsoft Office and Google Workspace",
+      "items": [
+       {
+        "name": "Microsoft Office",
+        "aliases": [
+         "MS Office"
+        ],
+        "skill_id": 179
+       },
+       {
+        "name": "Google Workspace",
+        "aliases": [
+         "Google Docs",
+         "Google Sheets",
+         "Google Slides"
+        ],
+        "skill_id": 181
+       }
+      ],
+      "aliases": [
+       "MS Office",
+       "Google Docs",
+       "Google Sheets",
+       "Google Slides"
+      ],
+      "mandatory": false,
+      "core": false
+     }
+    ],
+    "responsibilities": [
+     {
+      "id": 39,
+      "text": "Assist in recruitment, candidate screening, and interview scheduling.",
+      "mandatory": false
+     },
+     {
+      "id": 40,
+      "text": "Coordinate employee onboarding, induction, and exit formalities.",
+      "mandatory": false
+     },
+     {
+      "id": 41,
+      "text": "Maintain employee records, personnel files, and HR databases.",
+      "mandatory": false
+     },
+     {
+      "id": 42,
+      "text": "Monitor employee attendance, leave records, and working hours.",
+      "mandatory": false
+     },
+     {
+      "id": 43,
+      "text": "Assist in preparing offer letters, appointment letters, and other HR documents.",
+      "mandatory": false
+     },
+     {
+      "id": 44,
+      "text": "Support payroll preparation by maintaining accurate employee data.",
+      "mandatory": false
+     },
+     {
+      "id": 45,
+      "text": "Coordinate employee engagement and training activities.",
+      "mandatory": false
+     },
+     {
+      "id": 46,
+      "text": "Ensure employees follow company policies, procedures, and SOPs.",
+      "mandatory": false
+     },
+     {
+      "id": 47,
+      "text": "Address basic employee queries and escalate concerns when required.",
+      "mandatory": false
+     },
+     {
+      "id": 48,
+      "text": "Prepare daily, weekly, and monthly HR reports.",
+      "mandatory": false
+     },
+     {
+      "id": 49,
+      "text": "Coordinate with different departments for HR-related requirements.",
+      "mandatory": false
+     },
+     {
+      "id": 50,
+      "text": "Maintain confidentiality of employee information.",
+      "mandatory": false
+     },
+     {
+      "id": 51,
+      "text": "Assist in performance appraisal and employee evaluation processes.",
+      "mandatory": false
+     },
+     {
+      "id": 52,
+      "text": "Support the HR Manager with day-to-day administrative activities.",
+      "mandatory": false
+     }
+    ],
+    "qualifications": [
+     {
+      "id": 53,
+      "text": "Bachelor's degree in Human Resources, Business Administration, or a related field.",
+      "mandatory": false
+     }
+    ]
+   },
+   "features": {
+    "real_cv_a": {
+     "candidate_id": 1,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24312,
+       "end": 24322,
+       "semantic_similarity": 0.41038982023661524,
+       "groups_evidenced": 0,
+       "title_similarity": 0.36570916012704724
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24304,
+       "end": 24308,
+       "semantic_similarity": 0.23501412859470314,
+       "groups_evidenced": 0,
+       "title_similarity": 0.20617201723320666
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24299,
+       "end": 24302,
+       "semantic_similarity": 0.2359635641887701,
+       "groups_evidenced": 0,
+       "title_similarity": 0.16961996126615442
+      }
+     ],
+     "groups": {
+      "36": {
+       "items": {
+        "HR processes": {
+         "status": "missing",
+         "evidence": null
+        },
+        "employment practices": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.38945735924182767,
+       "semantic_evidence": null,
+       "semantic_section": "project"
+      },
+      "37": {
+       "items": {
+        "HRMS software": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4335881926673606,
+       "semantic_evidence": null,
+       "semantic_section": "project"
+      },
+      "38": {
+       "items": {
+        "Microsoft Office": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Google Workspace": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.31438838202948594,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      }
+     },
+     "requirement_matches": {
+      "39": {
+       "similarity": 0.5021240831308641,
+       "section": "project",
+       "evidence": null,
+       "label": null
+      },
+      "40": {
+       "similarity": 0.3478010641519367,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "41": {
+       "similarity": 0.35248215583759124,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "42": {
+       "similarity": 0.3207161733157724,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "43": {
+       "similarity": 0.3815988587302519,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "44": {
+       "similarity": 0.34860179131788605,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "45": {
+       "similarity": 0.41343553287104573,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "46": {
+       "similarity": 0.21544867730549644,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "47": {
+       "similarity": 0.3450985252145907,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "48": {
+       "similarity": 0.342293427144991,
+       "section": "project",
+       "evidence": null,
+       "label": null
+      },
+      "49": {
+       "similarity": 0.3608592692134578,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "50": {
+       "similarity": 0.2349679753388476,
+       "section": "project",
+       "evidence": null,
+       "label": null
+      },
+      "51": {
+       "similarity": 0.42635140119730586,
+       "section": "project",
+       "evidence": null,
+       "label": null
+      },
+      "52": {
+       "similarity": 0.32911863107053363,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "53": {
+       "similarity": 0.2946635871502058,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 20
+    },
+    "real_cv_b": {
+     "candidate_id": 2,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24314,
+       "end": 24322,
+       "semantic_similarity": 0.43230932718524945,
+       "groups_evidenced": 0,
+       "title_similarity": 0.36760926301065244
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24290,
+       "end": 24313,
+       "semantic_similarity": 0.4242631688996594,
+       "groups_evidenced": 0,
+       "title_similarity": 0.37215439480814116
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24278,
+       "end": 24285,
+       "semantic_similarity": 0.4473189960814495,
+       "groups_evidenced": 0,
+       "title_similarity": 0.37244139542139076
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24271,
+       "end": 24277,
+       "semantic_similarity": 0.42428458497619276,
+       "groups_evidenced": 0,
+       "title_similarity": 0.31815100437727284
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24249,
+       "end": 24270,
+       "semantic_similarity": 0.41958210599354784,
+       "groups_evidenced": 0,
+       "title_similarity": 0.3118266607170279
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24245,
+       "end": 24249,
+       "semantic_similarity": 0.4380817324398698,
+       "groups_evidenced": 0,
+       "title_similarity": 0.39270834693271983
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24227,
+       "end": 24229,
+       "semantic_similarity": 0.41789790639992597,
+       "groups_evidenced": 0,
+       "title_similarity": 0.3962046106839563
+      }
+     ],
+     "groups": {
+      "36": {
+       "items": {
+        "HR processes": {
+         "status": "missing",
+         "evidence": null
+        },
+        "employment practices": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.33353211583109377,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "37": {
+       "items": {
+        "HRMS software": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3507154539455415,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "38": {
+       "items": {
+        "Microsoft Office": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Google Workspace": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3481766085806657,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      }
+     },
+     "requirement_matches": {
+      "39": {
+       "similarity": 0.4254014709524946,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "40": {
+       "similarity": 0.509176841060208,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "41": {
+       "similarity": 0.33816106245263244,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "42": {
+       "similarity": 0.2969038263047976,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "43": {
+       "similarity": 0.43454603330912667,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "44": {
+       "similarity": 0.35599055587802875,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "45": {
+       "similarity": 0.47832689203414724,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "46": {
+       "similarity": 0.3674123880630906,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "47": {
+       "similarity": 0.42605442946733496,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "48": {
+       "similarity": 0.4074920047597035,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "49": {
+       "similarity": 0.41734590485606926,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "50": {
+       "similarity": 0.2787212375018653,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "51": {
+       "similarity": 0.37046117322704775,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "52": {
+       "similarity": 0.42434107776358165,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "53": {
+       "similarity": 0.30270001981037775,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 77
+    },
+    "syn_senior_ai_engineer": {
+     "candidate_id": 3,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24290,
+       "end": 24322,
+       "semantic_similarity": 0.31280800361730454,
+       "groups_evidenced": 0,
+       "title_similarity": 0.30610256940365943
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24264,
+       "end": 24289,
+       "semantic_similarity": 0.37794941082970507,
+       "groups_evidenced": 0,
+       "title_similarity": 0.3089995646740261
+      }
+     ],
+     "groups": {
+      "36": {
+       "items": {
+        "HR processes": {
+         "status": "missing",
+         "evidence": null
+        },
+        "employment practices": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.33711655865605816,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "37": {
+       "items": {
+        "HRMS software": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2939151681074983,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "38": {
+       "items": {
+        "Microsoft Office": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Google Workspace": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2844610040567188,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      }
+     },
+     "requirement_matches": {
+      "39": {
+       "similarity": 0.3136638686211548,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "40": {
+       "similarity": 0.357969578017833,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "41": {
+       "similarity": 0.368590475518051,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "42": {
+       "similarity": 0.27913987666590356,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "43": {
+       "similarity": 0.36743110979062255,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "44": {
+       "similarity": 0.2774580246926386,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "45": {
+       "similarity": 0.3355619417161291,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "46": {
+       "similarity": 0.3978266471804417,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "47": {
+       "similarity": 0.32903997973023213,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "48": {
+       "similarity": 0.2705581510024284,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "49": {
+       "similarity": 0.31881999024192953,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "50": {
+       "similarity": 0.3596697814863723,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "51": {
+       "similarity": 0.3288308410167733,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "52": {
+       "similarity": 0.2877257205982673,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "53": {
+       "similarity": 0.30180262455421303,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 59
+    },
+    "syn_backend_developer": {
+     "candidate_id": 4,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24277,
+       "end": 24322,
+       "semantic_similarity": 0.297681582254955,
+       "groups_evidenced": 0,
+       "title_similarity": 0.2222982756121682
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24259,
+       "end": 24276,
+       "semantic_similarity": 0.29012237912718136,
+       "groups_evidenced": 0,
+       "title_similarity": 0.2519779341282913
+      }
+     ],
+     "groups": {
+      "36": {
+       "items": {
+        "HR processes": {
+         "status": "missing",
+         "evidence": null
+        },
+        "employment practices": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.25752320520771566,
+       "semantic_evidence": null,
+       "semantic_section": "education"
+      },
+      "37": {
+       "items": {
+        "HRMS software": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2662999353719404,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "38": {
+       "items": {
+        "Microsoft Office": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Google Workspace": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.2967122910949185,
+       "semantic_evidence": null,
+       "semantic_section": "education"
+      }
+     },
+     "requirement_matches": {
+      "39": {
+       "similarity": 0.24322844808996202,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "40": {
+       "similarity": 0.29345497576559154,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "41": {
+       "similarity": 0.3388011991048375,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "42": {
+       "similarity": 0.25346588556036975,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "43": {
+       "similarity": 0.2398445905206541,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "44": {
+       "similarity": 0.28453960199698347,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "45": {
+       "similarity": 0.28008124707013526,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "46": {
+       "similarity": 0.19258506806243125,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "47": {
+       "similarity": 0.2839461640094185,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "48": {
+       "similarity": 0.25893143104655647,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "49": {
+       "similarity": 0.2694009617278579,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "50": {
+       "similarity": 0.2729520020326337,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      },
+      "51": {
+       "similarity": 0.22729564363232602,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "52": {
+       "similarity": 0.2327501371237819,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "53": {
+       "similarity": 0.3642900891616907,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 64
+    },
+    "syn_data_scientist": {
+     "candidate_id": 5,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24293,
+       "end": 24322,
+       "semantic_similarity": 0.2797324549514362,
+       "groups_evidenced": 0,
+       "title_similarity": 0.22784033448238772
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24280,
+       "end": 24292,
+       "semantic_similarity": 0.45974446204059255,
+       "groups_evidenced": 0,
+       "title_similarity": 0.3205542078439485
+      }
+     ],
+     "groups": {
+      "36": {
+       "items": {
+        "HR processes": {
+         "status": "missing",
+         "evidence": null
+        },
+        "employment practices": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.28652975862508323,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "37": {
+       "items": {
+        "HRMS software": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.39666210602020535,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "38": {
+       "items": {
+        "Microsoft Office": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Google Workspace": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3045469724882738,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      }
+     },
+     "requirement_matches": {
+      "39": {
+       "similarity": 0.3294857020596822,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "40": {
+       "similarity": 0.2778699900061339,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "41": {
+       "similarity": 0.3428879575293309,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "42": {
+       "similarity": 0.4037725902617586,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "43": {
+       "similarity": 0.2898457003708106,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "44": {
+       "similarity": 0.3959965217204182,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "45": {
+       "similarity": 0.3286267417771973,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "46": {
+       "similarity": 0.21424179319195302,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "47": {
+       "similarity": 0.30488152997060614,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "48": {
+       "similarity": 0.5794642741396008,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "49": {
+       "similarity": 0.29440286729198983,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "50": {
+       "similarity": 0.26222428175341017,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "51": {
+       "similarity": 0.3407434957004357,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "52": {
+       "similarity": 0.2981112938740057,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "53": {
+       "similarity": 0.30659766090112806,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 43
+    },
+    "syn_fresh_graduate_ai": {
+     "candidate_id": 6,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24305,
+       "end": 24307,
+       "semantic_similarity": 0.2641364353212065,
+       "groups_evidenced": 0,
+       "title_similarity": 0.2208788758907011
+      }
+     ],
+     "groups": {
+      "36": {
+       "items": {
+        "HR processes": {
+         "status": "missing",
+         "evidence": null
+        },
+        "employment practices": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.23996977109589057,
+       "semantic_evidence": null,
+       "semantic_section": "education"
+      },
+      "37": {
+       "items": {
+        "HRMS software": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.28217304036258595,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "38": {
+       "items": {
+        "Microsoft Office": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Google Workspace": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.30273758176584953,
+       "semantic_evidence": null,
+       "semantic_section": "education"
+      }
+     },
+     "requirement_matches": {
+      "39": {
+       "similarity": 0.26606536720940177,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "40": {
+       "similarity": 0.2603870195075134,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "41": {
+       "similarity": 0.2550526198829888,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "42": {
+       "similarity": 0.22146299229862054,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "43": {
+       "similarity": 0.2550273902308231,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "44": {
+       "similarity": 0.25342868791165474,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "45": {
+       "similarity": 0.2829766938757572,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "46": {
+       "similarity": 0.15845550941632403,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      },
+      "47": {
+       "similarity": 0.2659569192467044,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "48": {
+       "similarity": 0.23137456104738618,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "49": {
+       "similarity": 0.2295885627397447,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      },
+      "50": {
+       "similarity": 0.21040733189786576,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      },
+      "51": {
+       "similarity": 0.229965135733192,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "52": {
+       "similarity": 0.20084587024738043,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "53": {
+       "similarity": 0.3691477883867498,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 3
+    },
+    "syn_frontend_developer": {
+     "candidate_id": 7,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24276,
+       "end": 24322,
+       "semantic_similarity": 0.2625473720584037,
+       "groups_evidenced": 0,
+       "title_similarity": 0.24237990666968778
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24261,
+       "end": 24275,
+       "semantic_similarity": 0.24860023185354407,
+       "groups_evidenced": 0,
+       "title_similarity": 0.22754928472993485
+      }
+     ],
+     "groups": {
+      "36": {
+       "items": {
+        "HR processes": {
+         "status": "missing",
+         "evidence": null
+        },
+        "employment practices": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.21487777478796144,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "37": {
+       "items": {
+        "HRMS software": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.23058469829645212,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "38": {
+       "items": {
+        "Microsoft Office": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Google Workspace": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3259289073312793,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      }
+     },
+     "requirement_matches": {
+      "39": {
+       "similarity": 0.2523067474383145,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "40": {
+       "similarity": 0.26328528179314037,
+       "section": "summary",
+       "evidence": null,
+       "label": null
+      },
+      "41": {
+       "similarity": 0.24839996861009261,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "42": {
+       "similarity": 0.1956652796996161,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "43": {
+       "similarity": 0.2450939795122251,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "44": {
+       "similarity": 0.19997273084319023,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "45": {
+       "similarity": 0.24645860517259632,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "46": {
+       "similarity": 0.18281274154683191,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "47": {
+       "similarity": 0.27640659211001406,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "48": {
+       "similarity": 0.18621830034815856,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "49": {
+       "similarity": 0.24451692080073606,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "50": {
+       "similarity": 0.15703896583141363,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "51": {
+       "similarity": 0.23169474592056938,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "52": {
+       "similarity": 0.21540111344470037,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "53": {
+       "similarity": 0.3227826345929796,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 62
+    },
+    "syn_hr_assistant": {
+     "candidate_id": 8,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24298,
+       "end": 24322,
+       "semantic_similarity": 0.7920639366249361,
+       "groups_evidenced": 0,
+       "title_similarity": 0.8012252098377576
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24293,
+       "end": 24297,
+       "semantic_similarity": 0.6313081403688247,
+       "groups_evidenced": 0,
+       "title_similarity": 0.6871484973929595
+      }
+     ],
+     "groups": {
+      "36": {
+       "items": {
+        "HR processes": {
+         "status": "missing",
+         "evidence": null
+        },
+        "employment practices": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.6298494165654931,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "37": {
+       "items": {
+        "HRMS software": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.6469407375519292,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "38": {
+       "items": {
+        "Microsoft Office": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Google Workspace": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5633797432324967,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      }
+     },
+     "requirement_matches": {
+      "39": {
+       "similarity": 0.6286035853036473,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "40": {
+       "similarity": 0.7824606571815883,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "41": {
+       "similarity": 0.7096596660801383,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "42": {
+       "similarity": 0.7205627208257992,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "43": {
+       "similarity": 0.8234529773577297,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "44": {
+       "similarity": 0.6153663585569216,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "45": {
+       "similarity": 0.6541295269153355,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "46": {
+       "similarity": 0.3898718492602554,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "47": {
+       "similarity": 0.6099454776256453,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "48": {
+       "similarity": 0.7702781753354906,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "49": {
+       "similarity": 0.5943223746273668,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "50": {
+       "similarity": 0.4871840589032098,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "51": {
+       "similarity": 0.4415091341121893,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "52": {
+       "similarity": 0.6273750091997249,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "53": {
+       "similarity": 0.6952190672751206,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 30
+    },
+    "syn_hr_generalist": {
+     "candidate_id": 9,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24254,
+       "end": 24322,
+       "semantic_similarity": 0.5925572345455936,
+       "groups_evidenced": 0,
+       "title_similarity": 0.7190270414679059
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24228,
+       "end": 24253,
+       "semantic_similarity": 0.6792336630019135,
+       "groups_evidenced": 0,
+       "title_similarity": 0.6921904340150905
+      }
+     ],
+     "groups": {
+      "36": {
+       "items": {
+        "HR processes": {
+         "status": "missing",
+         "evidence": null
+        },
+        "employment practices": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5864067368351602,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "37": {
+       "items": {
+        "HRMS software": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5888966529321563,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "38": {
+       "items": {
+        "Microsoft Office": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Google Workspace": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4693855667639404,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      }
+     },
+     "requirement_matches": {
+      "39": {
+       "similarity": 0.5587016931279865,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "40": {
+       "similarity": 0.6106093422880435,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "41": {
+       "similarity": 0.6779555327164091,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "42": {
+       "similarity": 0.5619283346882014,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "43": {
+       "similarity": 0.5431059182868901,
+       "section": "skills",
+       "evidence": null,
+       "label": null
+      },
+      "44": {
+       "similarity": 0.5620369527679636,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "45": {
+       "similarity": 0.7515305559404282,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "46": {
+       "similarity": 0.46394241518706936,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "47": {
+       "similarity": 0.45407198551148165,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "48": {
+       "similarity": 0.608214900348903,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "49": {
+       "similarity": 0.5829772552437995,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "50": {
+       "similarity": 0.36758650739322496,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "51": {
+       "similarity": 0.5806556245135772,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "52": {
+       "similarity": 0.5763283657254651,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "53": {
+       "similarity": 0.6122403538009499,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 95
+    },
+    "syn_office_administrator": {
+     "candidate_id": 10,
+     "roles": [
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24279,
+       "end": 24322,
+       "semantic_similarity": 0.568158812391289,
+       "groups_evidenced": 0,
+       "title_similarity": 0.5603964835514272
+      },
+      {
+       "ref_id": null,
+       "title": null,
+       "company": null,
+       "start": 24264,
+       "end": 24278,
+       "semantic_similarity": 0.41028341390638806,
+       "groups_evidenced": 0,
+       "title_similarity": 0.4149484967061037
+      }
+     ],
+     "groups": {
+      "36": {
+       "items": {
+        "HR processes": {
+         "status": "missing",
+         "evidence": null
+        },
+        "employment practices": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.3579693839284521,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "37": {
+       "items": {
+        "HRMS software": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.4081814994720563,
+       "semantic_evidence": null,
+       "semantic_section": "experience"
+      },
+      "38": {
+       "items": {
+        "Microsoft Office": {
+         "status": "missing",
+         "evidence": null
+        },
+        "Google Workspace": {
+         "status": "missing",
+         "evidence": null
+        }
+       },
+       "group_alias_status": "missing",
+       "semantic_similarity": 0.5867100621732955,
+       "semantic_evidence": null,
+       "semantic_section": "skills"
+      }
+     },
+     "requirement_matches": {
+      "39": {
+       "similarity": 0.43404296973005496,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "40": {
+       "similarity": 0.41930126287999836,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "41": {
+       "similarity": 0.5287972546823424,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "42": {
+       "similarity": 0.6037909403224537,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "43": {
+       "similarity": 0.4749163210539975,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "44": {
+       "similarity": 0.4811704868458302,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "45": {
+       "similarity": 0.39149372046662145,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "46": {
+       "similarity": 0.33361616741804623,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "47": {
+       "similarity": 0.46947260517612144,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "48": {
+       "similarity": 0.4507131078850416,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "49": {
+       "similarity": 0.3954884083599386,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "50": {
+       "similarity": 0.3220998813095691,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "51": {
+       "similarity": 0.3539884399096267,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "52": {
+       "similarity": 0.571888242169071,
+       "section": "experience",
+       "evidence": null,
+       "label": null
+      },
+      "53": {
+       "similarity": 0.48108500283066247,
+       "section": "education",
+       "evidence": null,
+       "label": null
+      }
+     },
+     "has_sections": true,
+     "has_education": true,
+     "total_experience_months": 59
+    }
+   }
+  }
+ }
+}

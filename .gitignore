@@ -1,0 +1,30 @@
+# secrets
+backend/.env
+*.env.local
+
+# local data
+.dev/
+backend/storage/
+
+# python
+__pycache__/
+*.pyc
+backend/.venv/
+.pytest_cache/
+
+# node
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+
+# editor / assistant settings (local only)
+.claude/
+
+# stray local files
+/abc
+/ats-dev-password
+
+# OS / editor noise
+Thumbs.db
+.DS_Store
+*.log

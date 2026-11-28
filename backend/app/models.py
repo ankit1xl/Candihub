@@ -1,0 +1,472 @@
+"""ORM mappings. The SQL migrations in app/migrations are the schema source of truth."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from typing import Any
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Integer, Text, func
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.config import get_settings
+from app.db import Base
+
+DIM = get_settings().embedding_dimensions
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    email: Mapped[str] = mapped_column(Text)
+    full_name: Mapped[str] = mapped_column(Text)
+    password_hash: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[Any] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id"))
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id"))
+    action: Mapped[str] = mapped_column(Text)
+    entity_type: Mapped[str | None] = mapped_column(Text)
+    entity_id: Mapped[str | None] = mapped_column(Text)
+    details: Mapped[dict] = mapped_column(JSONB, default=dict)
+    ip_address: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Skill(Base):
+    __tablename__ = "skills"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    normalized_key: Mapped[str] = mapped_column(Text, unique=True)
+    slug: Mapped[str] = mapped_column(Text)
+    category: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SkillAlias(Base):
+    __tablename__ = "skill_aliases"
+    alias_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    skill_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("skills.id", ondelete="CASCADE"))
+
+
+class Candidate(Base):
+    __tablename__ = "candidates"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    full_name: Mapped[str | None] = mapped_column(Text)
+    email: Mapped[str | None] = mapped_column(Text)
+    phone: Mapped[str | None] = mapped_column(Text)
+    phone_digits: Mapped[str | None] = mapped_column(Text)
+    location: Mapped[str | None] = mapped_column(Text)
+    current_title: Mapped[str | None] = mapped_column(Text)
+    summary: Mapped[str | None] = mapped_column(Text)
+    total_experience_months: Mapped[int | None] = mapped_column(Integer)
+    experience_known: Mapped[bool] = mapped_column(Boolean, default=False)
+    industries: Mapped[list] = mapped_column(JSONB, default=list)
+    active_document_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL", use_alter=True)
+    )
+    status: Mapped[str] = mapped_column(Text, default="active")
+    search_tsv: Mapped[Any] = mapped_column(TSVECTOR, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    experiences: Mapped[list[CandidateExperience]] = relationship(
+        order_by="CandidateExperience.position", cascade="all, delete-orphan", passive_deletes=True
+    )
+    skills: Mapped[list[CandidateSkill]] = relationship(cascade="all, delete-orphan", passive_deletes=True)
+    projects: Mapped[list[CandidateProject]] = relationship(
+        order_by="CandidateProject.position", cascade="all, delete-orphan", passive_deletes=True
+    )
+    education: Mapped[list[CandidateEducation]] = relationship(
+        order_by="CandidateEducation.position", cascade="all, delete-orphan", passive_deletes=True
+    )
+    certifications: Mapped[list[CandidateCertification]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class CandidateDocument(Base):
+    __tablename__ = "candidate_documents"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    candidate_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
+    upload_batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    original_filename: Mapped[str] = mapped_column(Text)
+    mime_type: Mapped[str] = mapped_column(Text)
+    file_size: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(Text)
+    storage_path: Mapped[str | None] = mapped_column(Text)
+    version_number: Mapped[int | None] = mapped_column(Integer)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(Text, default="uploaded")
+    error_message: Mapped[str | None] = mapped_column(Text)
+    duplicate_of_document_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL")
+    )
+    page_count: Mapped[int | None] = mapped_column(Integer)
+    used_ocr: Mapped[bool] = mapped_column(Boolean, default=False)
+    extracted_text: Mapped[str | None] = mapped_column(Text)
+    page_texts: Mapped[list | None] = mapped_column(JSONB)
+    extracted_json: Mapped[dict | None] = mapped_column(JSONB)
+    extraction_model: Mapped[str | None] = mapped_column(Text)
+    security_flags: Mapped[list] = mapped_column(JSONB, default=list)
+    source: Mapped[str] = mapped_column(Text, default="upload")
+    uploaded_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CandidateExperience(Base):
+    __tablename__ = "candidate_experiences"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
+    document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
+    position: Mapped[int] = mapped_column(Integer)
+    company: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str | None] = mapped_column(Text)
+    location: Mapped[str | None] = mapped_column(Text)
+    start_date: Mapped[date | None] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)
+    is_current: Mapped[bool] = mapped_column(Boolean, default=False)
+    date_precision: Mapped[str] = mapped_column(Text, default="unknown")
+    duration_months: Mapped[int | None] = mapped_column(Integer)
+    responsibilities: Mapped[list] = mapped_column(JSONB, default=list)
+    achievements: Mapped[list] = mapped_column(JSONB, default=list)
+    skills_used: Mapped[list] = mapped_column(JSONB, default=list)
+    source_verified: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class CandidateSkill(Base):
+    __tablename__ = "candidate_skills"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
+    skill_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("skills.id", ondelete="CASCADE"))
+    raw_name: Mapped[str] = mapped_column(Text)
+    category: Mapped[str | None] = mapped_column(Text)
+    evidence_status: Mapped[str] = mapped_column(Text)
+    source_section: Mapped[str | None] = mapped_column(Text)
+    evidence_count: Mapped[int] = mapped_column(Integer, default=0)
+    skill: Mapped[Skill] = relationship(lazy="joined")
+
+
+class CandidateProject(Base):
+    __tablename__ = "candidate_projects"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
+    document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
+    position: Mapped[int] = mapped_column(Integer)
+    name: Mapped[str | None] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
+    technologies: Mapped[list] = mapped_column(JSONB, default=list)
+    achievements: Mapped[list] = mapped_column(JSONB, default=list)
+
+
+class CandidateEducation(Base):
+    __tablename__ = "candidate_education"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
+    document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
+    position: Mapped[int] = mapped_column(Integer)
+    degree: Mapped[str | None] = mapped_column(Text)
+    field_of_study: Mapped[str | None] = mapped_column(Text)
+    institution: Mapped[str | None] = mapped_column(Text)
+    start_year: Mapped[int | None] = mapped_column(Integer)
+    end_year: Mapped[int | None] = mapped_column(Integer)
+
+
+class CandidateCertification(Base):
+    __tablename__ = "candidate_certifications"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
+    document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(Text)
+    issuer: Mapped[str | None] = mapped_column(Text)
+    year: Mapped[int | None] = mapped_column(Integer)
+
+
+class CandidateEvidence(Base):
+    __tablename__ = "candidate_evidence"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
+    document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
+    evidence_type: Mapped[str] = mapped_column(Text)
+    reference_key: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)
+    source_page: Mapped[int | None] = mapped_column(Integer)
+    verified: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class CandidateEmbedding(Base):
+    __tablename__ = "candidate_embeddings"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
+    document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(Text)
+    section: Mapped[str | None] = mapped_column(Text)
+    ref_id: Mapped[int | None] = mapped_column(BigInteger)
+    ref_position: Mapped[int] = mapped_column(Integer, default=0)
+    content: Mapped[str] = mapped_column(Text)
+    content_hash: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+    dimensions: Mapped[int] = mapped_column(Integer)
+    embedding: Mapped[Any] = mapped_column(Vector(DIM))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CandidateAISummary(Base):
+    """AI summary of a candidate (see app/services/ai_summary.py)."""
+
+    __tablename__ = "candidate_ai_summaries"
+    candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True)
+    document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
+    input_hash: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+    prompt_version: Mapped[str] = mapped_column(Text)
+    content: Mapped[dict] = mapped_column(JSONB)
+    created_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class IdentityMatch(Base):
+    __tablename__ = "identity_matches"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
+    possible_match_candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
+    reason: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="pending")
+    resolved_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class JobDescription(Base):
+    __tablename__ = "job_descriptions"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    title: Mapped[str] = mapped_column(Text)
+    department: Mapped[str | None] = mapped_column(Text)
+    location: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="draft")
+    source_type: Mapped[str] = mapped_column(Text)
+    source_filename: Mapped[str | None] = mapped_column(Text)
+    storage_path: Mapped[str | None] = mapped_column(Text)
+    raw_text: Mapped[str | None] = mapped_column(Text)
+    extracted_json: Mapped[dict | None] = mapped_column(JSONB)
+    summary: Mapped[str | None] = mapped_column(Text)
+    min_experience_months: Mapped[int | None] = mapped_column(Integer)
+    experience_text: Mapped[str | None] = mapped_column(Text)
+    experience_mandatory: Mapped[bool] = mapped_column(Boolean, default=False)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    confirmed_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    score_spec: Mapped[dict | None] = mapped_column(JSONB)
+    score_spec_hash: Mapped[str | None] = mapped_column(Text)
+
+    requirements: Mapped[list[JobRequirement]] = relationship(
+        order_by="JobRequirement.position", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class JobRequirement(Base):
+    __tablename__ = "job_requirements"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("job_descriptions.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)
+    skill_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("skills.id", ondelete="SET NULL"))
+    items: Mapped[list] = mapped_column(JSONB, default=list)    # skill groups: [{name, aliases, skill_id}]
+    aliases: Mapped[list] = mapped_column(JSONB, default=list)  # aliases of the group name itself
+    is_mandatory: Mapped[bool] = mapped_column(Boolean, default=False)
+    weight: Mapped[float] = mapped_column(Float, default=1.0)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class JobEmbedding(Base):
+    __tablename__ = "job_embeddings"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("job_descriptions.id", ondelete="CASCADE"))
+    requirement_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("job_requirements.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text)
+    content: Mapped[str] = mapped_column(Text)
+    content_hash: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+    dimensions: Mapped[int] = mapped_column(Integer)
+    embedding: Mapped[Any] = mapped_column(Vector(DIM))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MatchRun(Base):
+    __tablename__ = "match_runs"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("job_descriptions.id", ondelete="CASCADE"))
+    mode: Mapped[str] = mapped_column(Text, default="hybrid_fitness")
+    config_snapshot: Mapped[dict] = mapped_column(JSONB)
+    pool_size: Mapped[int] = mapped_column(Integer, default=0)
+    retrieval_stats: Mapped[dict] = mapped_column(JSONB, default=dict)
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    created_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MatchResult(Base):
+    __tablename__ = "match_results"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    run_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("match_runs.id", ondelete="CASCADE"))
+    candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
+    rank: Mapped[int] = mapped_column(Integer)
+    final_score: Mapped[float] = mapped_column(Float)
+    score_upper_bound: Mapped[float] = mapped_column(Float)
+    evidence_coverage: Mapped[float] = mapped_column(Float)
+    mandatory_status: Mapped[str] = mapped_column(Text)
+    criterion_scores: Mapped[dict] = mapped_column(JSONB)
+    features: Mapped[dict] = mapped_column(JSONB)
+    rrf_score: Mapped[float] = mapped_column(Float, default=0)
+    retrieval_ranks: Mapped[dict] = mapped_column(JSONB, default=dict)
+
+
+class Shortlist(Base):
+    __tablename__ = "shortlists"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("job_descriptions.id", ondelete="CASCADE"), unique=True)
+    name: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ShortlistCandidate(Base):
+    __tablename__ = "shortlist_candidates"
+    shortlist_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("shortlists.id", ondelete="CASCADE"), primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True)
+    note: Mapped[str | None] = mapped_column(Text)
+    match_score: Mapped[float | None] = mapped_column(Float)
+    added_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProcessingJob(Base):
+    __tablename__ = "processing_jobs"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    job_type: Mapped[str] = mapped_column(Text)
+    document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="CASCADE"))
+    job_description_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("job_descriptions.id", ondelete="CASCADE"))
+    priority: Mapped[int] = mapped_column(Integer, default=100)
+    status: Mapped[str] = mapped_column(Text, default="queued")
+    stage: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3)
+    run_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    locked_by: Mapped[str | None] = mapped_column(Text)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CandidateJobScore(Base):
+    """Current automatic score of one candidate against one confirmed job."""
+
+    __tablename__ = "candidate_job_scores"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
+    job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("job_descriptions.id", ondelete="CASCADE"))
+    document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
+    model_version: Mapped[str] = mapped_column(Text)
+    final_score: Mapped[float] = mapped_column(Float)
+    score_upper_bound: Mapped[float] = mapped_column(Float)
+    evidence_coverage: Mapped[float] = mapped_column(Float)
+    mandatory_status: Mapped[str] = mapped_column(Text)
+    band: Mapped[str] = mapped_column(Text)
+    criterion_scores: Mapped[dict] = mapped_column(JSONB)
+    features: Mapped[dict] = mapped_column(JSONB)
+    spec_hash: Mapped[str] = mapped_column(Text)
+    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MailOAuthClient(Base):
+    """The Google OAuth app (one row). It signs in any number of mailboxes."""
+
+    __tablename__ = "mail_oauth_client"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    client_id: Mapped[str | None] = mapped_column(Text)
+    client_secret_enc: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class MailConnection(Base):
+    """One connected Gmail mailbox."""
+
+    __tablename__ = "mail_connections"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    provider: Mapped[str] = mapped_column(Text, default="gmail")
+    label: Mapped[str | None] = mapped_column(Text)
+    refresh_token_enc: Mapped[str | None] = mapped_column(Text)
+    access_token_enc: Mapped[str | None] = mapped_column(Text)
+    access_token_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    email: Mapped[str | None] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    status: Mapped[str] = mapped_column(Text, default="not_connected")
+    last_error: Mapped[str | None] = mapped_column(Text)
+    import_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    watermark: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    check_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    connected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    connected_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class MailMessage(Base):
+    __tablename__ = "mail_messages"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    gmail_id: Mapped[str] = mapped_column(Text)
+    mailbox: Mapped[str] = mapped_column(Text)  # the address it was read from; with gmail_id, unique
+    connection_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("mail_connections.id", ondelete="SET NULL"))
+    thread_id: Mapped[str | None] = mapped_column(Text)
+    from_address: Mapped[str | None] = mapped_column(Text)
+    from_name: Mapped[str | None] = mapped_column(Text)
+    subject: Mapped[str | None] = mapped_column(Text)
+    received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class MailAttachment(Base):
+    __tablename__ = "mail_attachments"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    message_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("mail_messages.id", ondelete="CASCADE"))
+    filename: Mapped[str] = mapped_column(Text)
+    mime_type: Mapped[str | None] = mapped_column(Text)
+    size: Mapped[int] = mapped_column(BigInteger, default=0)
+    sha256: Mapped[str | None] = mapped_column(Text)
+    cv_score: Mapped[int | None] = mapped_column(Integer)
+    cv_band: Mapped[str | None] = mapped_column(Text)
+    reasons: Mapped[list] = mapped_column(JSONB, default=list)
+    decision: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

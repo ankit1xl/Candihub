@@ -1,0 +1,860 @@
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { AlertTriangle, CheckCircle2, Copy, Lock, Mail, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { api } from "@/lib/api";
+import { ROLE_LABEL, roleLabel, useAuth } from "@/lib/auth";
+import type { GmailState, Mailbox, Paged, Role, User } from "@/lib/types";
+import { agoText, mailboxName, mailboxState, TONE_TEXT } from "@/lib/inbox";
+import { useNow } from "@/lib/motion";
+import { listQuery, useListState } from "@/lib/listState";
+import { cn, formatDate, relativeTime } from "@/lib/utils";
+import { Avatar, Badge, Button, Card, CardBody, CardHeader, CountUp, Dialog, ErrorState, Input, Label, PageHeader, Select, Skeleton, Switch, Table, Tabs, Td, Th } from "@/components/ui";
+import { ScoringModelCard, useScoringModel } from "@/components/ScoringModel";
+import { FilterBar, NoMatches, Pagination, SearchInput } from "@/components/ListControls";
+
+interface SettingsData {
+  ai: { extraction_model: string; ocr_mode: string; ocr_model: string };
+  uploads: { max_file_mb: number; max_files_per_batch: number; allow_images: boolean };
+  processing: { max_attempts: number; worker_threads: number; ai_max_concurrency: number };
+  retention: { enabled: boolean; candidate_retention_days: number };
+  environment: {
+    ai_configured: boolean; ai_base_url: string; embedding_model: string; embedding_dimensions: number;
+    database_embedding_model: string | null; malware_scanner: string; worker_in_api: boolean;
+  };
+}
+
+type TabKey = "platform" | "scoring" | "gmail" | "ai" | "uploads" | "retention" | "users" | "audit" | "account";
+const TAB_KEYS: TabKey[] = ["platform", "scoring", "gmail", "ai", "uploads", "retention", "users", "audit", "account"];
+
+export default function SettingsPage() {
+  const { can } = useAuth();
+  const isAdmin = can("super_admin");
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("tab") as TabKey | null;
+  const tab: TabKey = isAdmin ? (requested && TAB_KEYS.includes(requested) ? requested : "platform") : "account";
+  // A new tab starts with its own lists unfiltered.
+  const setTab = (next: TabKey) => setParams(next === "platform" ? {} : { tab: next });
+  const q = useQuery({ queryKey: ["settings"], queryFn: () => api.get<SettingsData>("/settings"), enabled: isAdmin });
+
+  // Result of the Google sign-in redirect (/settings?tab=gmail&gmail=connected|denied|error&message=...).
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    const outcome = params.get("gmail");
+    if (!outcome || handled.current === params.toString()) return;  // once, also under StrictMode
+    handled.current = params.toString();
+    const who = params.get("message");
+    if (outcome === "connected") toast.success(`${who || "Gmail"} connected. New CVs will be imported automatically.`);
+    else if (outcome === "reconnected") toast.success(`${who || "Gmail"} reconnected.`);
+    else if (outcome === "denied") toast.error("Gmail was not connected: access was not granted.");
+    else toast.error(params.get("message") || "Gmail could not be connected.");
+    setParams({ tab: "gmail" }, { replace: true });
+  }, [params, setParams]);
+
+  const tabs: { value: TabKey; label: string }[] = isAdmin
+    ? [{ value: "platform", label: "Platform overview" }, { value: "scoring", label: "Scoring model" }, { value: "gmail", label: "Gmail" }, { value: "ai", label: "AI & processing" }, { value: "uploads", label: "Uploads" },
+       { value: "retention", label: "Data retention" }, { value: "users", label: "Users" }, { value: "audit", label: "Audit log" },
+       { value: "account", label: "My account" }]
+    : [{ value: "account", label: "My account" }];
+
+  return (
+    <>
+      <PageHeader title="Settings" description={isAdmin ? "Platform settings and accounts, managed by the super admin. Changes are recorded in the audit log" : "Your account. Platform settings are managed by the super admin"} actions={<Tabs value={tab} onChange={setTab} items={tabs} />} />
+      {tab === "account" || !isAdmin ? <Account /> : tab === "platform" ? <PlatformOverview /> : tab === "gmail" ? <GmailSettings /> : q.isError ? <ErrorState error={q.error} /> : !q.data ? <Skeleton className="h-80" /> : (
+        <>
+          {tab === "scoring" && <ScoringInfo />}
+          {tab === "ai" && <AISettings data={q.data} />}
+          {tab === "uploads" && <UploadSettings data={q.data} />}
+          {tab === "retention" && <RetentionSettings data={q.data} />}
+          {tab === "users" && <Users />}
+          {tab === "audit" && <AuditLog />}
+        </>
+      )}
+    </>
+  );
+}
+
+const OCR_OPTIONS = [
+  { value: "auto", label: "Automatic", description: "Tesseract if installed, otherwise the vision model" },
+  { value: "tesseract", label: "Tesseract only" },
+  { value: "vision", label: "Vision model only" },
+  { value: "off", label: "Disabled", description: "Scanned pages are not read" },
+];
+
+function useSaveSection(section: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: unknown) => api.put(`/settings/${section}`, body),
+    onSuccess: () => { toast.success("Settings saved"); qc.invalidateQueries({ queryKey: ["settings"] }); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Save failed"),
+  });
+}
+
+function ScoringInfo() {
+  const model = useScoringModel();
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
+      <ScoringModelCard />
+      <Card>
+        <CardHeader title="Why scoring is not configurable" description={model.data ? `Model version ${model.data.version}` : undefined} />
+        <CardBody className="space-y-3 text-sm leading-relaxed text-muted-foreground">
+          <p>Every job and every CV is scored with one fixed model defined in the backend code. This keeps scores comparable across jobs and prevents results from being tuned for individual candidates.</p>
+          <p>The model was calibrated against real and test CVs with recruiter-judged expected scores, and an automated test checks those expectations on every change. Changing it is a code change that has to pass that test.</p>
+          <p>HR still controls <strong className="text-foreground">what</strong> is required for each job: when reviewing a job description you can edit skill groups, mark groups as core or mandatory, and edit responsibilities and qualifications.</p>
+        </CardBody>
+      </Card>
+    </div>
+  );
+}
+
+function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function GmailSettings() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["gmail"], queryFn: () => api.get<GmailState>("/pipeline/gmail"), refetchInterval: 15000 });
+  const now = useNow(15000);
+  const [clientId, setClientId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [editing, setEditing] = useState<Mailbox | null>(null);
+  const [removing, setRemoving] = useState<Mailbox | null>(null);
+  const loadedClient = useRef<string | null>(null);
+  useEffect(() => {
+    // Fill the Client ID once per value from the server; never overwrite what is being typed.
+    if (q.data && loadedClient.current !== (q.data.client_id ?? "")) {
+      loadedClient.current = q.data.client_id ?? "";
+      setClientId(q.data.client_id ?? "");
+    }
+  }, [q.data]);
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["gmail"] });
+    qc.invalidateQueries({ queryKey: ["pipeline-summary"] });
+  };
+  const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Request failed");
+  const saveCreds = useMutation({
+    mutationFn: () => api.put<GmailState>("/pipeline/gmail/credentials", { client_id: clientId.trim(), client_secret: secret.trim() || null }),
+    onSuccess: (g) => { setSecret(""); qc.setQueryData(["gmail"], g); refresh(); toast.success("Google credentials saved"); },
+    onError: fail,
+  });
+  const connect = useMutation({
+    mutationFn: (mailboxId: number | null) => api.post<{ auth_url: string }>("/pipeline/gmail/connect", mailboxId ? { mailbox_id: mailboxId } : {}),
+    onSuccess: (r) => window.location.assign(r.auth_url),
+    onError: fail,
+  });
+  const update = useMutation({
+    mutationFn: ({ id, body }: { id: number; body: { enabled?: boolean; label?: string | null; import_since?: string } }) =>
+      api.put<Mailbox>(`/pipeline/gmail/mailboxes/${id}`, body),
+    onSuccess: () => { refresh(); toast.success("Saved"); },
+    onError: fail,
+  });
+  const check = useMutation({
+    mutationFn: (id: number) => api.post(`/pipeline/gmail/mailboxes/${id}/check`),
+    onSuccess: () => { refresh(); toast.success("Checking now"); },
+    onError: fail,
+  });
+  const remove = useMutation({
+    mutationFn: (id: number) => api.del<GmailState>(`/pipeline/gmail/mailboxes/${id}`),
+    onSuccess: (g) => { qc.setQueryData(["gmail"], g); refresh(); setRemoving(null); toast.success("Mailbox removed"); },
+    onError: fail,
+  });
+
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  if (!q.data) return <Skeleton className="h-80" />;
+  const g = q.data;
+  const full = g.mailboxes.length >= g.max_mailboxes;
+  const copy = () => navigator.clipboard?.writeText(g.redirect_uri).then(() => toast.success("Redirect URI copied"));
+  const interval = g.poll_interval_seconds || 120;
+
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="space-y-6">
+        <Card>
+          <CardHeader title="Connected mailboxes"
+            description={`Read-only access: e-mails are never changed, moved or deleted. Each mailbox is checked every ${Math.round(interval / 60)} minutes and every CV found goes into one shared queue`}
+            action={
+              <Button size="sm" disabled={!g.configured || full} loading={connect.isPending && connect.variables === null}
+                title={!g.configured ? "Save the Google credentials first" : full ? `At most ${g.max_mailboxes} mailboxes` : undefined}
+                onClick={() => connect.mutate(null)}>
+                <Plus className="h-3.5 w-3.5" /> Add Gmail account
+              </Button>
+            } />
+          {g.mailboxes.length === 0 ? (
+            <CardBody className="pt-1">
+              <div className="flex items-center gap-3 rounded-lg bg-sunken px-4 py-3 text-[13px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+                <Mail className="h-4 w-4 shrink-0" />
+                {g.configured ? "No mailbox yet. Click Add Gmail account and sign in with the HR mailbox" : "Save your Google credentials below, then add the HR mailbox"}
+              </div>
+            </CardBody>
+          ) : (
+            <ul className="border-t border-border">
+              {g.mailboxes.map((m) => {
+                const st = mailboxState(m, now, interval);
+                const busy = (v: unknown) => v === m.id;
+                return (
+                  <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border px-5 py-3.5 last:border-b-0">
+                    <span className={cn("live-dot shrink-0", TONE_TEXT[st.tone], st.live && "pulse")} />
+                    <div className="min-w-[200px] flex-1">
+                      <p className="text-sm font-medium [overflow-wrap:anywhere]">
+                        {mailboxName(m)}
+                        {m.label && <span className="ml-2 font-normal text-faint">{m.email}</span>}
+                      </p>
+                      <p className="mt-0.5 text-xs text-faint">
+                        {[st.label, st.live ? agoText(st.since) : null, `${m.cvs_imported} CV${m.cvs_imported === 1 ? "" : "s"}`,
+                          m.import_since ? `from ${formatDate(m.import_since)}` : null].filter(Boolean).join(" · ")}
+                      </p>
+                      {m.last_error && (m.status !== "connected" || !m.connected) && (
+                        <p className={cn("mt-1 text-xs [overflow-wrap:anywhere]", m.status === "reauth_required" ? "text-destructive" : "text-warning")}>{m.last_error}</p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {m.connected ? (
+                        <>
+                          <Switch checked={m.enabled} label={`Import from ${m.email}`} disabled={update.isPending && busy(update.variables?.id)}
+                            onChange={(v) => update.mutate({ id: m.id, body: { enabled: v } })} />
+                          <span className="mr-1 w-[52px] text-xs text-muted-foreground">{m.enabled ? "On" : "Paused"}</span>
+                          <Button variant="ghost" size="sm" disabled={!m.enabled} loading={check.isPending && busy(check.variables)}
+                            onClick={() => check.mutate(m.id)}><RefreshCw className="h-3.5 w-3.5" /> Check now</Button>
+                        </>
+                      ) : (
+                        <Button size="sm" disabled={!g.configured} loading={connect.isPending && busy(connect.variables)}
+                          onClick={() => connect.mutate(m.id)}><Mail className="h-3.5 w-3.5" /> Reconnect</Button>
+                      )}
+                      <Button variant="ghost" size="icon" aria-label={`Edit ${m.email}`} onClick={() => setEditing(m)}><Pencil className="h-3.5 w-3.5" /></Button>
+                      <Button variant="ghost" size="icon" aria-label={`Remove ${m.email}`} className="text-faint hover:text-destructive"
+                        onClick={() => setRemoving(m)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {full && <p className="border-t border-border px-5 py-2.5 text-xs text-faint">{g.max_mailboxes} mailboxes is the maximum. Remove one to add another</p>}
+        </Card>
+
+        <Card>
+          <CardHeader title="Google app credentials" description="One Google Cloud OAuth client signs in every mailbox above" />
+          <CardBody className="space-y-4 pt-1 text-sm">
+            <div>
+              <Label htmlFor="gcid">Client ID</Label>
+              <Input id="gcid" value={clientId} placeholder="1234567890-abc123.apps.googleusercontent.com" autoComplete="off"
+                onChange={(e) => setClientId(e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="gcs" hint={g.has_client_secret ? "(saved — leave empty to keep it)" : undefined}>Client secret</Label>
+              <Input id="gcs" type="password" value={secret} autoComplete="new-password"
+                placeholder={g.has_client_secret ? "••••••••••••••••" : "GOCSPX-..."} onChange={(e) => setSecret(e.target.value)} />
+            </div>
+            <div>
+              <Label>Authorized redirect URI <span className="text-muted-foreground">(add this in Google Cloud)</span></Label>
+              <div className="flex gap-2">
+                <Input readOnly value={g.redirect_uri} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+                <Button variant="outline" size="icon" aria-label="Copy redirect URI" onClick={copy}><Copy className="h-4 w-4" /></Button>
+              </div>
+            </div>
+            {g.mailboxes.some((m) => m.connected) && clientId.trim() && g.client_id && clientId.trim() !== g.client_id && (
+              <p className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                A different Client ID disconnects every mailbox; each one then has to be reconnected
+              </p>
+            )}
+            <div className="flex justify-end">
+              <Button variant="outline" disabled={!clientId.trim() || (!secret.trim() && !g.has_client_secret)} loading={saveCreds.isPending}
+                onClick={() => saveCreds.mutate()}>Save credentials</Button>
+            </div>
+          </CardBody>
+        </Card>
+      </div>
+
+      <Card className="h-fit">
+        <CardHeader title="One-time Google setup" description="About 10 minutes, done once by the super admin" />
+        <CardBody>
+          <ol className="list-decimal space-y-2.5 pl-4 text-xs leading-relaxed text-muted-foreground">
+            <li>Open <strong className="text-foreground">console.cloud.google.com</strong>, create a project, then go to <em>APIs &amp; Services → Library</em> and enable the <strong className="text-foreground">Gmail API</strong>.</li>
+            <li>Open <em>OAuth consent screen</em>. Choose <strong className="text-foreground">Internal</strong> for a Google Workspace account, or <strong className="text-foreground">External</strong> for personal Gmail accounts. Add the scope <code className="text-foreground">gmail.readonly</code>.</li>
+            <li>External only: click <strong className="text-foreground">Publish app</strong> so the status is <em>In production</em>. In “Testing” mode Google expires the access every 7 days. Google shows an “unverified app” notice once per mailbox — choose <em>Advanced → Continue</em>.</li>
+            <li>Open <em>Credentials → Create credentials → OAuth client ID</em>, type <strong className="text-foreground">Web application</strong>, and add the redirect URI shown on the left under <em>Authorized redirect URIs</em>.</li>
+            <li>Paste the Client ID and Client secret here and save. Then click <strong className="text-foreground">Add Gmail account</strong> and sign in with an HR mailbox. Repeat for every mailbox that receives CVs, up to {g.max_mailboxes}.</li>
+          </ol>
+        </CardBody>
+      </Card>
+
+      <EditMailbox mailbox={editing} onClose={() => setEditing(null)} saving={update.isPending}
+        onSave={(id, body) => update.mutate({ id, body }, { onSuccess: () => setEditing(null) })} />
+      <Dialog open={!!removing} onClose={() => setRemoving(null)} title={`Remove ${removing?.email ?? "mailbox"}`}
+        description="The app stops reading this mailbox and its access at Google is revoked"
+        footer={<>
+          <Button variant="outline" onClick={() => setRemoving(null)}>Cancel</Button>
+          <Button variant="destructive" loading={remove.isPending} onClick={() => removing && remove.mutate(removing.id)}>Remove mailbox</Button>
+        </>}>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {(removing?.cvs_imported ?? 0) === 1 ? "The CV already received stays" : `The ${removing?.cvs_imported ?? 0} CVs already received stay`} in the candidate database.
+          If you add this mailbox again later, e-mails that were already read are not imported a second time.
+        </p>
+      </Dialog>
+    </div>
+  );
+}
+
+function EditMailbox({ mailbox, onClose, onSave, saving }: {
+  mailbox: Mailbox | null;
+  onClose: () => void;
+  onSave: (id: number, body: { label: string | null; import_since?: string }) => void;
+  saving: boolean;
+}) {
+  const [label, setLabel] = useState("");
+  const [since, setSince] = useState("");
+  useEffect(() => {
+    if (mailbox) {
+      setLabel(mailbox.label ?? "");
+      setSince(toLocalInput(mailbox.import_since));
+    }
+  }, [mailbox]);
+  if (!mailbox) return null;
+  const sinceChanged = !!since && since !== toLocalInput(mailbox.import_since);
+  return (
+    <Dialog open onClose={onClose} title={`Edit ${mailbox.email}`}
+      footer={<>
+        <Button variant="outline" onClick={onClose}>Cancel</Button>
+        <Button loading={saving} onClick={() => onSave(mailbox.id, {
+          label: label.trim() || null,
+          ...(sinceChanged ? { import_since: new Date(`${since}T00:00:00`).toISOString() } : {}),
+        })}>Save</Button>
+      </>}>
+      <div className="space-y-4">
+        <div>
+          <Label htmlFor="mblabel" hint="(optional, shown instead of the address)">Name</Label>
+          <Input id="mblabel" value={label} maxLength={60} placeholder="Careers" onChange={(e) => setLabel(e.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor="mbsince" hint="(older e-mails are never imported)">Import e-mails received from</Label>
+          <Input id="mbsince" type="date" className="w-48" value={since} onChange={(e) => setSince(e.target.value)} />
+          <p className="mt-1.5 text-xs text-faint">An earlier date reads older e-mails once; e-mails already read are skipped. At most one year back</p>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+interface AICredentials {
+  configured: boolean;
+  key_hint: string | null;
+  base_url: string;
+  custom_endpoint: boolean;
+  updated_at: string | null;
+  checked_at: string | null;
+  problem: string | null;
+}
+
+/** The OpenAI API key: entered here, checked with the provider, stored encrypted; only a hint is ever shown. */
+function AIKeyCard() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["ai-credentials"], queryFn: () => api.get<AICredentials>("/settings/ai-credentials") });
+  const [key, setKey] = useState("");
+  const [endpoint, setEndpoint] = useState("");
+  const [showEndpoint, setShowEndpoint] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const loaded = useRef<string | null>(null);
+  useEffect(() => {
+    if (q.data && loaded.current !== q.data.base_url) {
+      loaded.current = q.data.base_url;
+      setEndpoint(q.data.custom_endpoint ? q.data.base_url : "");
+      setShowEndpoint(q.data.custom_endpoint);
+    }
+  }, [q.data]);
+  const done = (c: AICredentials, msg: string) => {
+    qc.setQueryData(["ai-credentials"], c);
+    qc.invalidateQueries({ queryKey: ["settings"] });
+    qc.invalidateQueries({ queryKey: ["dashboard"] });
+    qc.invalidateQueries({ queryKey: ["platform"] });
+    toast.success(msg);
+  };
+  const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Request failed");
+  const save = useMutation({
+    mutationFn: () => api.put<AICredentials>("/settings/ai-credentials", { api_key: key.trim() || null, base_url: endpoint.trim() || null }),
+    onSuccess: (c) => { setKey(""); done(c, "API key checked and saved"); },
+    onError: fail,
+  });
+  const test = useMutation({
+    mutationFn: () => api.post<{ ok: boolean; models: number; status: AICredentials }>("/settings/ai-credentials/test"),
+    onSuccess: (r) => done(r.status, `The key works${r.models ? ` · ${r.models} models available` : ""}`),
+    onError: fail,
+  });
+  const remove = useMutation({
+    mutationFn: () => api.del<AICredentials>("/settings/ai-credentials"),
+    onSuccess: (c) => { setConfirmRemove(false); done(c, "API key removed"); },
+    onError: fail,
+  });
+
+  if (q.isError) return <Card><CardBody><ErrorState error={q.error} onRetry={() => q.refetch()} /></CardBody></Card>;
+  if (!q.data) return <Skeleton className="h-48" />;
+  const c = q.data;
+  const endpointChanged = (endpoint.trim().replace(/\/+$/, "") || "https://api.openai.com/v1") !== c.base_url;
+  const canSave = !!key.trim() || (c.configured && endpointChanged);
+
+  return (
+    <Card className="lg:col-span-2">
+      <CardHeader title="OpenAI API key"
+        description="Used to read CVs and job descriptions, create embeddings and write AI summaries. Stored encrypted; it is never shown again or sent to the browser" />
+      <CardBody className="space-y-4 pt-1 text-sm">
+        <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3.5 py-2.5 text-[13px]",
+          c.configured ? "bg-sunken shadow-[inset_0_0_0_1px_var(--border)]" : "bg-warning-soft text-warning")}>
+          {c.configured ? <CheckCircle2 className="h-4 w-4 shrink-0 text-success" /> : <AlertTriangle className="h-4 w-4 shrink-0" />}
+          {c.configured ? (
+            <span>
+              Key saved <code className="ml-1 font-mono text-foreground">{c.key_hint}</code>
+              <span className="text-faint"> · {c.custom_endpoint ? c.base_url : "OpenAI"}{c.checked_at ? ` · last checked ${relativeTime(c.checked_at)}` : ""}</span>
+            </span>
+          ) : <span>{c.problem ?? "No API key yet. CVs and job descriptions cannot be read until one is saved"}</span>}
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+          <div>
+            <Label htmlFor="aikey" hint={c.configured ? "(leave empty to keep the saved key)" : undefined}>{c.configured ? "Replace the API key" : "API key"}</Label>
+            <Input id="aikey" type="password" autoComplete="off" spellCheck={false} value={key} placeholder={c.configured ? `${c.key_hint} — saved` : "sk-..."}
+              onChange={(e) => setKey(e.target.value)} onKeyDown={(e) => e.key === "Enter" && canSave && save.mutate()} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={!canSave} loading={save.isPending} onClick={() => save.mutate()}>Check and save</Button>
+            {c.configured && <Button variant="outline" loading={test.isPending} onClick={() => test.mutate()}>Test key</Button>}
+            {c.configured && <Button variant="ghost" className="text-destructive" onClick={() => setConfirmRemove(true)}><Trash2 className="h-4 w-4" /> Remove</Button>}
+          </div>
+        </div>
+
+        {showEndpoint ? (
+          <div>
+            <Label htmlFor="aiurl" hint="(optional: an OpenAI-compatible gateway, e.g. Azure or a local server)">Endpoint</Label>
+            <Input id="aiurl" value={endpoint} placeholder="https://api.openai.com/v1" spellCheck={false} onChange={(e) => setEndpoint(e.target.value)} />
+          </div>
+        ) : (
+          <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => setShowEndpoint(true)}>
+            Use another OpenAI-compatible endpoint
+          </button>
+        )}
+        <p className="text-xs text-faint">The key is checked with the provider before it is saved and applies to every worker within seconds, without a restart. Create one at platform.openai.com → API keys</p>
+      </CardBody>
+      <Dialog open={confirmRemove} onClose={() => setConfirmRemove(false)} title="Remove the API key"
+        description="CVs and job descriptions that arrive afterwards cannot be read until a new key is saved"
+        footer={<>
+          <Button variant="outline" onClick={() => setConfirmRemove(false)}>Cancel</Button>
+          <Button variant="destructive" loading={remove.isPending} onClick={() => remove.mutate()}>Remove key</Button>
+        </>}>
+        <p className="text-sm text-muted-foreground">Scores, candidates and saved AI summaries stay as they are.</p>
+      </Dialog>
+    </Card>
+  );
+}
+
+function AISettings({ data }: { data: SettingsData }) {
+  const [ai, setAi] = useState(data.ai);
+  const [proc, setProc] = useState(data.processing);
+  const saveAi = useSaveSection("ai");
+  const saveProc = useSaveSection("processing");
+  const reembed = useMutation({
+    mutationFn: () => api.post<{ queued: number }>("/settings/reembed"),
+    onSuccess: (r) => toast.success(`Queued ${r.queued} candidates for re-embedding`),
+  });
+  const env = data.environment;
+  const modelMismatch = env.database_embedding_model && env.database_embedding_model !== env.embedding_model;
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <AIKeyCard />
+      <Card>
+        <CardHeader title="AI models" description="Which models read the documents" />
+        <CardBody className="space-y-4 text-sm">
+          <dl className="grid grid-cols-2 gap-2 text-xs">
+            <dt className="text-muted-foreground">Endpoint</dt><dd className="[overflow-wrap:anywhere]">{env.ai_base_url}</dd>
+            <dt className="text-muted-foreground">Embedding model</dt><dd>{env.embedding_model} ({env.embedding_dimensions} dims, fixed)</dd>
+            <dt className="text-muted-foreground">Malware scanning</dt><dd>{env.malware_scanner}</dd>
+          </dl>
+          {modelMismatch && <p className="rounded-md bg-warning-soft px-3 py-2 text-xs text-warning">Stored embeddings were created with {env.database_embedding_model}. Re-embed to use {env.embedding_model}.</p>}
+          <div><Label htmlFor="em">Extraction model</Label><Input id="em" value={ai.extraction_model} onChange={(e) => setAi({ ...ai, extraction_model: e.target.value })} /></div>
+          <div>
+            <Label htmlFor="ocr">OCR for scanned documents</Label>
+            <Select id="ocr" value={ai.ocr_mode} onChange={(v) => setAi({ ...ai, ocr_mode: v })} options={OCR_OPTIONS} />
+          </div>
+          <div><Label htmlFor="ocrm">Vision OCR model</Label><Input id="ocrm" value={ai.ocr_model} onChange={(e) => setAi({ ...ai, ocr_model: e.target.value })} /></div>
+          <div className="flex justify-end"><Button loading={saveAi.isPending} onClick={() => saveAi.mutate(ai)}>Save</Button></div>
+        </CardBody>
+      </Card>
+      <Card>
+        <CardHeader title="Processing" description="Applied within a few seconds, no restart needed" />
+        <CardBody className="space-y-4 text-sm">
+          <NumberField id="wt" label="Worker threads" hint="(CVs and jobs processed at the same time, 1–16)" min={1} max={16}
+            value={proc.worker_threads} onChange={(v) => setProc({ ...proc, worker_threads: v })}
+            note={env.worker_in_api ? "More threads process uploads faster but use more memory and AI capacity" : "Background processing runs in a separate worker process, which reads this value too"} />
+          <NumberField id="ac" label="AI requests at once" hint="(across all threads, 1–32)" min={1} max={32}
+            value={proc.ai_max_concurrency} onChange={(v) => setProc({ ...proc, ai_max_concurrency: v })}
+            note="Lower it if OpenAI reports rate limits; raise it if your OpenAI tier allows more" />
+          <NumberField id="ma" label="Maximum attempts" hint="(per document, with exponential back-off, 1–10)" min={1} max={10}
+            value={proc.max_attempts} onChange={(v) => setProc({ ...proc, max_attempts: v })} />
+          <div className="flex justify-end">
+            <Button loading={saveProc.isPending}
+              disabled={![[proc.worker_threads, 1, 16], [proc.ai_max_concurrency, 1, 32], [proc.max_attempts, 1, 10]].every(([v, lo, hi]) => Number.isInteger(v) && v >= lo && v <= hi)}
+              onClick={() => saveProc.mutate(proc)}>Save</Button>
+          </div>
+          <div className="border-t border-border pt-4">
+            <p className="text-sm font-medium">Re-embed all candidates</p>
+            <p className="mt-1 text-xs text-muted-foreground">Only needed if stored embeddings were made with another model (a warning appears above when they were). Uses stored structured data — CVs are not re-extracted.</p>
+            <Button variant="outline" className="mt-3" loading={reembed.isPending} onClick={() => reembed.mutate()}>Queue re-embedding</Button>
+          </div>
+        </CardBody>
+      </Card>
+    </div>
+  );
+}
+
+function UploadSettings({ data }: { data: SettingsData }) {
+  const [u, setU] = useState(data.uploads);
+  const save = useSaveSection("uploads");
+  return (
+    <Card className="max-w-xl">
+      <CardHeader title="Upload limits" />
+      <CardBody className="space-y-4">
+        <div><Label htmlFor="mf">Maximum file size (MB)</Label><Input id="mf" type="number" min={1} max={50} value={u.max_file_mb} onChange={(e) => setU({ ...u, max_file_mb: Number(e.target.value) })} /></div>
+        <div><Label htmlFor="mb">Maximum files per upload</Label><Input id="mb" type="number" min={1} max={1000} value={u.max_files_per_batch} onChange={(e) => setU({ ...u, max_files_per_batch: Number(e.target.value) })} /></div>
+        <label className="flex items-center gap-3 text-sm"><Switch checked={u.allow_images} onChange={(v) => setU({ ...u, allow_images: v })} label="Allow image CVs" /> Accept image CVs (PNG/JPG, processed with OCR)</label>
+        <div className="flex justify-end"><Button loading={save.isPending} onClick={() => save.mutate(u)}>Save</Button></div>
+      </CardBody>
+    </Card>
+  );
+}
+
+function RetentionSettings({ data }: { data: SettingsData }) {
+  const [r, setR] = useState(data.retention);
+  const save = useSaveSection("retention");
+  const preview = useQuery({ queryKey: ["retention-preview", data.retention], queryFn: () => api.get<{ candidates_affected: number; days: number }>("/settings/retention/preview") });
+  return (
+    <Card className="max-w-xl">
+      <CardHeader title="Data retention" description="Candidates whose profile has had no activity for longer than the retention period are deleted automatically, together with their files" />
+      <CardBody className="space-y-4">
+        <label className="flex items-center gap-3 text-sm"><Switch checked={r.enabled} onChange={(v) => setR({ ...r, enabled: v })} label="Enable retention policy" /> Enable automatic deletion</label>
+        <div><Label htmlFor="rd">Retention period (days)</Label><Input id="rd" type="number" min={30} max={3650} value={r.candidate_retention_days} onChange={(e) => setR({ ...r, candidate_retention_days: Number(e.target.value) })} /></div>
+        {preview.data && (
+          <p className="rounded-md bg-muted px-3 py-2 text-xs">With the saved period ({preview.data.days} days), <strong>{preview.data.candidates_affected}</strong> candidates are currently past retention.</p>
+        )}
+        <div className="flex justify-end"><Button loading={save.isPending} onClick={() => save.mutate(r)}>Save</Button></div>
+      </CardBody>
+    </Card>
+  );
+}
+
+const ROLE_OPTIONS = [
+  { value: "recruiter", label: ROLE_LABEL.recruiter, description: "Uploads, jobs, scoring, shortlists and deletions" },
+  { value: "viewer", label: ROLE_LABEL.viewer, description: "Read-only" },
+] as const;
+const ROLE_FILTER_OPTIONS = [
+  { value: "", label: "All roles" },
+  { value: "super_admin", label: ROLE_LABEL.super_admin },
+  { value: "recruiter", label: ROLE_LABEL.recruiter },
+  { value: "viewer", label: ROLE_LABEL.viewer },
+];
+const ACTIVE_FILTER_OPTIONS = [
+  { value: "", label: "Any status" },
+  { value: "true", label: "Active" },
+  { value: "false", label: "Deactivated" },
+];
+
+function Users() {
+  const qc = useQueryClient();
+  const { user: me } = useAuth();
+  const list = useListState({ prefix: "users-", filters: { q: "", role: "", active: "" } });
+  const { q: search, role, active } = list.filters;
+  const qs = listQuery(list, { q: search, role, active });
+  const q = useQuery({ queryKey: ["users", qs], queryFn: () => api.get<Paged<User>>(`/users?${qs}`), placeholderData: keepPreviousData });
+  const [open, setOpen] = useState(false);
+  const update = useMutation({
+    mutationFn: ({ id, body }: { id: number; body: Partial<User> }) => api.patch(`/users/${id}`, body),
+    onSuccess: () => { toast.success("Account updated"); qc.invalidateQueries({ queryKey: ["users"] }); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Update failed"),
+  });
+  return (
+    <Card data-list>
+      <CardHeader title="Users & access"
+        description="Super admin: platform settings and accounts (one only) · Recruiter: uploads, jobs, scoring, shortlists and deletions · User: read-only"
+        action={<Button size="sm" onClick={() => setOpen(true)}>Add account</Button>} />
+      <FilterBar isFiltered={list.isFiltered} onClear={list.clear} className="pt-0">
+        <SearchInput className="min-w-[200px] flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search name or email" label="Search accounts" />
+        <Select className="w-40" value={role} onChange={(v) => list.setFilter("role", v)} options={ROLE_FILTER_OPTIONS} aria-label="Role" />
+        <Select className="w-36" value={active} onChange={(v) => list.setFilter("active", v)} options={ACTIVE_FILTER_OPTIONS} aria-label="Account status" />
+      </FilterBar>
+      {q.isError ? <CardBody><ErrorState error={q.error} onRetry={() => q.refetch()} /></CardBody> : !q.data ? <CardBody><Skeleton className="h-32" /></CardBody> : !q.data.items.length ? (
+        <NoMatches noun="accounts" onClear={list.clear} />
+      ) : (
+        <>
+        <Table className={cn("transition-opacity duration-150", q.isPlaceholderData && "opacity-60")}>
+          <thead><tr><Th>Name</Th><Th>Email</Th><Th>Role</Th><Th>Status</Th><Th>Last sign-in</Th></tr></thead>
+          <tbody>
+            {q.data.items.map((u) => (
+              <tr key={u.id}>
+                <Td>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar name={u.full_name} size={28} />
+                    <span className="font-medium [overflow-wrap:anywhere]">{u.full_name}</span>
+                    {u.id === me?.id && <Badge>You</Badge>}
+                  </div>
+                </Td>
+                <Td className="[overflow-wrap:anywhere]">{u.email}</Td>
+                <Td>
+                  {u.role === "super_admin" ? (
+                    <span className="inline-flex items-center gap-1.5 text-[13px]"
+                      title={u.managed_by_env ? "There is only one super admin. Its sign-in is set by SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD in the server's .env" : "There is only one super admin. Hand the role over with the server command transfer-super-admin."}>
+                      <Lock className="h-3.5 w-3.5 text-faint" /> Super admin
+                    </span>
+                  ) : (
+                    <Select size="sm" className="w-36" value={u.role} disabled={update.isPending}
+                      onChange={(v) => update.mutate({ id: u.id, body: { role: v as Role } })} aria-label={`Role of ${u.full_name}`}
+                      options={ROLE_OPTIONS} />
+                  )}
+                </Td>
+                <Td>
+                  {u.role === "super_admin" ? <span className="text-xs text-faint">Always active</span> : (
+                    <label className="flex items-center gap-2 text-xs"><Switch checked={u.is_active} disabled={update.isPending} onChange={(v) => update.mutate({ id: u.id, body: { is_active: v } })} label={`Active: ${u.full_name}`} />{u.is_active ? "Active" : "Deactivated"}</label>
+                  )}
+                </Td>
+                <Td className="text-xs text-muted-foreground">{u.last_login_at ? relativeTime(u.last_login_at) : "Never"}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+        <Pagination noun="accounts" page={list.page} pageSize={list.pageSize} total={q.data.total} onPageChange={list.setPage} onPageSizeChange={list.setPageSize} />
+        </>
+      )}
+      <AddUser open={open} onClose={() => setOpen(false)} />
+    </Card>
+  );
+}
+
+function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [f, setF] = useState({ email: "", full_name: "", role: "recruiter", password: "" });
+  useEffect(() => { if (open) setF({ email: "", full_name: "", role: "recruiter", password: "" }); }, [open]);
+  const create = useMutation({
+    mutationFn: () => api.post("/users", f),
+    onSuccess: () => { toast.success("Account created"); qc.invalidateQueries({ queryKey: ["users"] }); onClose(); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not create user"),
+  });
+  return (
+    <Dialog open={open} onClose={onClose} title="Add account" description="Share the initial password with the person; they can change it in Settings → My account"
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button loading={create.isPending} disabled={!f.full_name.trim() || !f.email.trim() || !f.password} onClick={() => create.mutate()}>Create account</Button></>}>
+      <div className="space-y-3">
+        <div><Label htmlFor="un">Full name</Label><Input id="un" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></div>
+        <div><Label htmlFor="ue">Email</Label><Input id="ue" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
+        <div><Label htmlFor="ur">Role</Label><Select id="ur" value={f.role} onChange={(v) => setF({ ...f, role: v })} options={ROLE_OPTIONS} /></div>
+        <div><Label htmlFor="up" hint="(min 10 characters, letters and numbers/symbols)">Initial password</Label><Input id="up" type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
+      </div>
+    </Dialog>
+  );
+}
+
+interface AuditItem { id: number; user: string | null; user_id: number | null; action: string; entity_type: string | null; entity_id: string | null; details: Record<string, unknown>; ip_address: string | null; created_at: string }
+interface AuditFacets { categories: string[]; users: { id: number; name: string }[]; has_system: boolean }
+
+const PERIOD_OPTIONS = [
+  { value: "", label: "Any time" },
+  { value: "24h", label: "Last 24 hours" },
+  { value: "7d", label: "Last 7 days" },
+  { value: "30d", label: "Last 30 days" },
+  { value: "90d", label: "Last 90 days" },
+];
+const CATEGORY_LABEL: Record<string, string> = {
+  auth: "Sign-ins and passwords", candidate: "Candidates", candidates: "Candidates", documents: "Documents", document: "Documents",
+  job: "Jobs", jobs: "Jobs", settings: "Settings", user: "Accounts", users: "Accounts", shortlist: "Shortlists",
+  identity: "Duplicates", processing: "Processing", match: "Searches", gmail: "Gmail", super_admin: "Super admin",
+};
+const categoryLabel = (c: string) => CATEGORY_LABEL[c] ?? c.charAt(0).toUpperCase() + c.slice(1).replace(/_/g, " ");
+
+function AuditLog() {
+  const list = useListState({ prefix: "audit-", filters: { q: "", action: "", user: "", period: "" } });
+  const { q: search, action, user, period } = list.filters;
+  const qs = listQuery(list, { q: search, action, user_id: user, period });
+  const q = useQuery({ queryKey: ["audit", qs], queryFn: () => api.get<Paged<AuditItem>>(`/audit-logs?${qs}`), placeholderData: keepPreviousData });
+  const facets = useQuery({ queryKey: ["audit-facets"], queryFn: () => api.get<AuditFacets>("/audit-logs/facets"), staleTime: 60_000 });
+  const categoryOptions = [{ value: "", label: "All actions" },
+    ...(facets.data?.categories ?? []).map((c) => ({ value: c, label: categoryLabel(c), description: c }))];
+  if (action && !categoryOptions.some((o) => o.value === action)) categoryOptions.push({ value: action, label: action, description: action });
+  const userOptions = [{ value: "", label: "Everyone" },
+    ...(facets.data?.has_system ? [{ value: "0", label: "System" }] : []),
+    ...(facets.data?.users ?? []).map((u) => ({ value: String(u.id), label: u.name }))];
+  if (user && !userOptions.some((o) => o.value === user)) userOptions.push({ value: user, label: user === "0" ? "System" : `User #${user}` });
+
+  return (
+    <Card data-list>
+      <CardHeader title="Audit log" description="Sign-ins, uploads, profile views, downloads, searches, deletions and configuration changes" />
+      <FilterBar isFiltered={list.isFiltered} onClear={list.clear} className="pt-0">
+        <SearchInput className="min-w-[200px] flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search action, entity, details or IP" label="Search the audit log" />
+        <Select className="w-48" value={action} onChange={(v) => list.setFilter("action", v)} options={categoryOptions} aria-label="Action type" />
+        <Select className="w-44" value={user} onChange={(v) => list.setFilter("user", v)} options={userOptions} aria-label="User" />
+        <Select className="w-40" value={period} onChange={(v) => list.setFilter("period", v)} options={PERIOD_OPTIONS} aria-label="Time period" />
+      </FilterBar>
+      {q.isError ? <CardBody><ErrorState error={q.error} onRetry={() => q.refetch()} /></CardBody> : !q.data ? <CardBody><Skeleton className="h-40" /></CardBody> : !q.data.items.length ? (
+        list.isFiltered ? <NoMatches noun="entries" onClear={list.clear} /> : <CardBody className="text-sm text-muted-foreground">Nothing recorded yet</CardBody>
+      ) : (
+        <>
+        <Table className={cn("transition-opacity duration-150", q.isPlaceholderData && "opacity-60")}>
+          <thead><tr><Th>When</Th><Th>User</Th><Th>Action</Th><Th>Entity</Th><Th>Details</Th></tr></thead>
+          <tbody>
+            {q.data.items.map((a) => (
+              <tr key={a.id}>
+                <Td className="whitespace-nowrap text-xs text-muted-foreground">{formatDate(a.created_at, true)}</Td>
+                <Td className="text-xs">{a.user ?? "System"}</Td>
+                <Td><Badge>{a.action}</Badge></Td>
+                <Td className="text-xs text-muted-foreground">{a.entity_type ? `${a.entity_type} ${a.entity_id ?? ""}` : "—"}</Td>
+                <Td className="max-w-sm font-mono text-xs text-muted-foreground [word-break:break-all]">{Object.keys(a.details).length ? JSON.stringify(a.details) : ""}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+        <Pagination noun="entries" page={list.page} pageSize={list.pageSize} total={q.data.total} onPageChange={list.setPage} onPageSizeChange={list.setPageSize} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+function Account() {
+  const { user } = useAuth();
+  const [cur, setCur] = useState("");
+  const [next, setNext] = useState("");
+  const change = useMutation({
+    mutationFn: () => api.post("/auth/change-password", { current_password: cur, new_password: next }),
+    onSuccess: () => { toast.success("Password changed"); setCur(""); setNext(""); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not change password"),
+  });
+  return (
+    <Card className="max-w-xl">
+      <CardHeader title="My account" description={`${user?.full_name} · ${user?.email}`} action={<Badge tone="primary"><ShieldCheck className="h-3 w-3" />{roleLabel(user?.role)}</Badge>} />
+      {user?.managed_by_env ? (
+        <CardBody>
+          <div className="flex gap-3 rounded-xl bg-sunken p-4 text-[13px] leading-5 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-faint" />
+            <p>
+              Your sign-in is set in the server's environment file. To change the password, edit{" "}
+              <code className="font-mono text-foreground">SUPER_ADMIN_PASSWORD</code> in <code className="font-mono text-foreground">backend/.env</code>{" "}
+              (or the production server's environment) and restart the app.
+            </p>
+          </div>
+        </CardBody>
+      ) : (
+      <CardBody className="space-y-3">
+        <div><Label htmlFor="cp">Current password</Label><Input id="cp" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></div>
+        <div><Label htmlFor="np">New password</Label><Input id="np" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></div>
+        <div className="flex justify-end"><Button disabled={!cur || !next} loading={change.isPending} onClick={() => change.mutate()}>Change password</Button></div>
+      </CardBody>
+      )}
+    </Card>
+  );
+}
+
+interface Platform {
+  cvs_evaluated: number;
+  cvs_evaluated_by_source: { upload: number; email: number };
+  cvs_evaluated_last_30_days: number;
+  documents: { received: number; duplicates: number; failed: number; pending: number; not_cv: number };
+  candidates: { active: number; archived: number };
+  jobs: { open: number; total: number; archived: number };
+  scores: { computed: number; strong: number };
+  accounts: Record<"super_admin" | "recruiter" | "viewer", { active: number; inactive: number }>;
+  gmail: { connected: boolean; mailboxes: number; connected_mailboxes: number; emails: string[]; email: string | null; enabled: boolean; last_success_at: string | null };
+  ai_configured: boolean;
+  embedding_model: string;
+}
+
+/** Super admin: platform-wide totals since the start, accounts per role and the integrations. */
+function PlatformOverview() {
+  const q = useQuery({ queryKey: ["platform"], queryFn: () => api.get<Platform>("/platform"), refetchInterval: 30000 });
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  if (!q.data) return <Skeleton className="h-80" />;
+  const p = q.data;
+  const total = Math.max(1, p.cvs_evaluated);
+  const fig = (label: string, value: number, note?: React.ReactNode, i = 0) => (
+    <div className="rise min-w-0 rounded-2xl bg-card px-4 py-3.5 shadow-card" style={{ ["--i" as string]: i }}>
+      <p className="text-[12.5px] text-faint">{label}</p>
+      <p className="mt-1 text-2xl font-medium tracking-[-0.02em]"><CountUp value={value} delay={i * 50} /></p>
+      {note && <p className="mt-0.5 text-xs text-faint [overflow-wrap:anywhere]">{note}</p>}
+    </div>
+  );
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="kpi-card kpi-lead rise min-h-0" style={{ ["--i" as string]: 0 }}>
+          <p className="text-[13px] text-white/75">CVs evaluated since the start</p>
+          <p className="mt-2 text-[44px] font-medium leading-[48px] tracking-[-0.035em]"><CountUp value={p.cvs_evaluated} /></p>
+          <p className="mt-1 text-[12.5px] text-white/70"><span className="font-medium text-white">{p.cvs_evaluated_last_30_days.toLocaleString()}</span> in the last 30 days</p>
+          <div className="mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full bg-white/10">
+            <span className="anim-grow-x h-full bg-white/85" style={{ width: `${(p.cvs_evaluated_by_source.upload / total) * 100}%` }} />
+            <span className="anim-grow-x h-full bg-[#7ee0d2]" style={{ width: `${(p.cvs_evaluated_by_source.email / total) * 100}%`, ["--i" as string]: 1 }} />
+          </div>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/75">
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-white/85" />Uploaded {p.cvs_evaluated_by_source.upload.toLocaleString()}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#7ee0d2]" />From the Gmail inbox {p.cvs_evaluated_by_source.email.toLocaleString()}</span>
+          </div>
+        </div>
+        <Card className="rise" style={{ ["--i" as string]: 1 }}>
+          <CardHeader title="Accounts" description="Created and managed in Settings → Users" />
+          <ul className="px-2 pb-2">
+            {(["super_admin", "recruiter", "viewer"] as const).map((r) => (
+              <li key={r} className="flex items-center justify-between gap-3 rounded-[10px] px-3 py-2.5">
+                <span className="text-sm">{ROLE_LABEL[r]}{r === "viewer" && <span className="text-faint"> · read-only</span>}</span>
+                <span className="tabular text-sm">
+                  <span className="font-medium">{p.accounts[r].active}</span>
+                  {p.accounts[r].inactive > 0 && <span className="text-xs text-faint"> + {p.accounts[r].inactive} deactivated</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {fig("CVs received", p.documents.received, `${p.documents.duplicates} duplicates`, 2)}
+        {fig("Still processing", p.documents.pending, p.documents.failed ? `${p.documents.failed} failed` : "none failed", 3)}
+        {fig("Active candidates", p.candidates.active, `${p.candidates.archived} archived`, 4)}
+        {fig("Open jobs", p.jobs.open, `${p.jobs.total} jobs in total`, 5)}
+        {fig("Scores computed", p.scores.computed, `${p.scores.strong} strong matches`, 6)}
+        {fig("Not CVs", p.documents.not_cv, "rejected attachments", 7)}
+      </div>
+      <Card className="rise" style={{ ["--i" as string]: 8 }}>
+        <CardHeader title="Integrations" />
+        <ul className="px-2 pb-2 text-sm">
+          <li className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5">
+            <span className="inline-flex items-center gap-2"><Mail className="h-4 w-4 text-faint" /> Gmail {p.gmail.mailboxes > 1 ? "inboxes" : "inbox"}</span>
+            <span className={cn("inline-flex items-center gap-1.5 text-[13px] [overflow-wrap:anywhere]", p.gmail.connected ? "text-foreground" : "text-faint")}>
+              <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", p.gmail.connected ? (p.gmail.enabled ? "bg-success" : "bg-faint") : "bg-faint")} />
+              {p.gmail.connected
+                ? `${p.gmail.mailboxes > 1 ? `${p.gmail.connected_mailboxes} of ${p.gmail.mailboxes} connected` : p.gmail.email}${p.gmail.enabled ? "" : " · paused"}${p.gmail.last_success_at ? ` · last import check ${relativeTime(p.gmail.last_success_at)}` : ""}`
+                : p.gmail.mailboxes ? `${p.gmail.mailboxes} not connected` : "Not connected"}
+            </span>
+          </li>
+          <li className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5">
+            <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-faint" /> AI provider</span>
+            <span className={cn("inline-flex items-center gap-1.5 text-[13px]", p.ai_configured ? "text-foreground" : "text-warning")}>
+              <span className={cn("h-1.5 w-1.5 rounded-full", p.ai_configured ? "bg-success" : "bg-warning")} />
+              {p.ai_configured ? `Configured · ${p.embedding_model}` : "No API key (Settings → AI & processing)"}
+            </span>
+          </li>
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+/** Whole-number input that shows the allowed range and flags values outside it. */
+function NumberField({ id, label, hint, min, max, value, onChange, note }: {
+  id: string; label: string; hint?: string; min: number; max: number; value: number; onChange: (v: number) => void; note?: string;
+}) {
+  const invalid = !Number.isInteger(value) || value < min || value > max;
+  return (
+    <div>
+      <Label htmlFor={id} hint={hint}>{label}</Label>
+      <Input id={id} type="number" inputMode="numeric" min={min} max={max} step={1} value={Number.isNaN(value) ? "" : value}
+        aria-invalid={invalid} className={cn("w-32", invalid && "border-destructive focus:border-destructive")}
+        onChange={(e) => onChange(e.target.value === "" ? Number.NaN : Number(e.target.value))} />
+      {invalid ? <p className="mt-1.5 text-xs text-destructive">Enter a whole number from {min} to {max}</p>
+        : note && <p className="mt-1.5 text-xs text-faint">{note}</p>}
+    </div>
+  );
+}
