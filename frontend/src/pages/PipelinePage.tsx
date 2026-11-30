@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
@@ -137,7 +138,7 @@ export default function PipelinePage() {
             <Tabs value={view} onChange={(v) => list.setFilters({ view: v, status: "" })}
               items={[{ value: "received", label: <>CVs <span className="tabular text-faint">{counts.received_total}</span></> },
                       { value: "ignored", label: <>Skipped <span className="tabular text-faint">{counts.ignored}</span></> }]} />
-            <SearchInput className="min-w-[200px] flex-1" value={search} onChange={(v) => list.setFilter("q", v)}
+            <SearchInput className="min-w-50 flex-1" value={search} onChange={(v) => list.setFilter("q", v)}
               placeholder="Search sender, subject, file or candidate" label="Search received e-mails" />
             <Select size="sm" className="w-48" value={status} onChange={(v) => list.setFilter("status", v)} options={STATUS_OPTIONS[view]}
               aria-label={view === "received" ? "Status" : "Reason"} />
@@ -165,7 +166,7 @@ export default function PipelinePage() {
         </Card>
 
         {selected && wide && (
-          <Card className="anim-enter sticky top-[68px] max-h-[calc(100vh-88px)] overflow-y-auto">
+          <Card className="anim-enter sticky top-17 max-h-[calc(100vh-88px)] overflow-y-auto">
             <Detail item={selected} view={view} readyJobs={counts.ready_jobs} onClose={closeDetail} mailboxNames={names} />
           </Card>
         )}
@@ -242,7 +243,7 @@ function InboxStatus({ mailboxes, interval }: { mailboxes: Mailbox[]; interval: 
       {timing}
       {open && !single && createPortal(
         <span ref={pop} role="dialog" aria-label="Connected inboxes" style={{ top: open.top, left: open.left }}
-          className="anim-pop-in fixed z-[70] block w-[min(420px,calc(100vw-16px))] rounded-[10px] bg-panel p-1.5 text-[13px] shadow-pop">
+          className="anim-pop-in fixed z-[70] block w-[min(420px,calc(100vw-16px))] rounded-[10px] bg-panel p-1.5 text-[0.8125rem] shadow-pop">
           {box.states.map(({ m, s: st }) => (
             <span key={m.id} className="flex items-center gap-2.5 rounded-md px-2.5 py-2">
               <span className={cn("live-dot shrink-0", TONE_TEXT[st.tone], st.live && "pulse")} />
@@ -282,7 +283,7 @@ function InboxAlert({ mailboxes, isAdmin }: { mailboxes: Mailbox[]; isAdmin: boo
   const tone = lines.some((l) => l.tone === "danger") ? "danger" : lines.some((l) => l.tone === "warning") ? "warning" : "neutral";
   return (
     <div role={tone === "neutral" ? "status" : "alert"} className={cn(
-      "-mt-3 mb-5 flex flex-wrap items-start gap-x-3 gap-y-2 rounded-lg px-3.5 py-2.5 text-[13px]",
+      "-mt-3 mb-5 flex flex-wrap items-start gap-x-3 gap-y-2 rounded-lg px-3.5 py-2.5 text-[0.8125rem]",
       tone === "danger" ? "bg-destructive-soft text-destructive" : tone === "warning" ? "bg-warning-soft text-warning" : "bg-sunken text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]",
     )}>
       {tone === "neutral" ? <Mail className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
@@ -352,15 +353,15 @@ function StageButton({ s, active, onSelect, first, quiet }: { s: Stage; active: 
         active ? "bg-sunken" : "hover:bg-hover",
       )}>
       {!first && !quiet && (
-        <span aria-hidden className="absolute -left-[9px] top-1/2 z-[1] hidden h-[18px] w-[18px] -translate-y-1/2 place-items-center rounded-full bg-card text-faint shadow-[0_0_0_1px_var(--border)] md:grid">
+        <span aria-hidden className="absolute -left-2.25 top-1/2 z-[1] hidden h-4.5 w-4.5 -translate-y-1/2 place-items-center rounded-full bg-card text-faint shadow-[0_0_0_1px_var(--border)] md:grid">
           <ChevronRight className="h-3 w-3" />
         </span>
       )}
-      <span className={cn("text-[13px] leading-[18px] [overflow-wrap:anywhere]", active ? "text-foreground" : "text-muted-foreground")}>{s.label}</span>
-      <span className={cn("tabular text-[28px] font-medium leading-9 tracking-[-0.02em]", s.lead && s.total > 0 && "text-primary", quiet && "text-muted-foreground")}>
+      <span className={cn("text-[0.8125rem] leading-[1.125rem] [overflow-wrap:anywhere]", active ? "text-foreground" : "text-muted-foreground")}>{s.label}</span>
+      <span className={cn("tabular text-[1.75rem] font-medium leading-9 tracking-[-0.02em]", s.lead && s.total > 0 && "text-primary", quiet && "text-muted-foreground")}>
         {s.total.toLocaleString()}
       </span>
-      <span className="min-h-[18px] text-xs leading-[18px] text-faint">
+      <span className="min-h-4.5 text-xs leading-[1.125rem] text-faint">
         {s.note || (s.today > 0 ? <span className={cn(!quiet && "text-success")}>+{s.today} today</span> : "None today")}
       </span>
       <span aria-hidden className={cn("absolute inset-x-0 bottom-0 h-0.5 origin-left bg-primary transition-transform duration-300 ease-out", active ? "scale-x-100" : "scale-x-0")} />
@@ -421,7 +422,7 @@ function Inbox({ items, view, readyJobs, selectedId, onSelect, dimmed, mailboxNa
     <div ref={ref} onKeyDown={onKeyDown} className={cn("transition-opacity duration-150", dimmed && "opacity-60")}>
       {groups.map((g) => (
         <section key={g.label} aria-label={g.label}>
-          <h3 className="flex items-center justify-between border-b border-border bg-sunken/70 px-5 py-1.5 text-[12.5px] text-faint">
+          <h3 className="flex items-center justify-between border-b border-border bg-sunken/70 px-5 py-1.5 text-[0.78125rem] text-faint">
             <span>{g.label}</span><span className="tabular">{g.items.length}</span>
           </h3>
           <ul>
@@ -479,7 +480,7 @@ function ReceivedRow({ it, readyJobs, selected, onSelect, to }: { it: PipelineCv
           <span className="truncate text-sm font-medium">{name}</span>
           <Attention it={it} />
         </span>
-        <span className="block truncate text-[12.5px] text-faint">
+        <span className="block truncate text-[0.78125rem] text-faint">
           {it.candidate_name
             ? [it.current_role, viaOther ? `via ${sender}` : null, to].filter(Boolean).join(" · ") || it.filename
             : [sender, it.subject, to].filter(Boolean).join(" · ") || "No candidate yet"}
@@ -490,7 +491,7 @@ function ReceivedRow({ it, readyJobs, selected, onSelect, to }: { it: PipelineCv
           <>
             <ScoreDial score={best.score} size={34} />
             <span className="min-w-0">
-              <span className="block truncate text-[13px]">{best.job_title}</span>
+              <span className="block truncate text-[0.8125rem]">{best.job_title}</span>
               <span className="block truncate text-xs text-faint">
                 {best.band_label}{it.scores.length > 1 && ` · +${it.scores.length - 1} more job${it.scores.length > 2 ? "s" : ""}`}
               </span>
@@ -498,7 +499,7 @@ function ReceivedRow({ it, readyJobs, selected, onSelect, to }: { it: PipelineCv
           </>
         ) : (
           <span className="text-xs text-faint">
-            {pending ? "Scoring after it is read" : readyJobs === 0 ? "No open jobs to score against" : it.status === "failed" ? "Not scored" : "—"}
+            {pending ? "Scoring after it is read" : readyJobs === 0 ? "No open jobs to score against" : "Not scored"}
           </span>
         )}
       </span>
@@ -518,7 +519,7 @@ function SkippedRow({ it, selected, onSelect, to }: { it: PipelineCv; selected: 
       <span className="grid h-8 w-8 place-items-center rounded-lg bg-sunken text-faint shadow-[inset_0_0_0_1px_var(--border)]"><FileText className="h-4 w-4" /></span>
       <span className="min-w-0">
         <span className="block truncate text-sm font-medium">{it.filename}</span>
-        <span className="block truncate text-[12.5px] text-faint">{[it.from_name || it.from_address, it.subject, to].filter(Boolean).join(" · ") || "—"}</span>
+        <span className="block truncate text-[0.78125rem] text-faint">{[it.from_name || it.from_address, it.subject, to].filter(Boolean).join(" · ") || "No sender or subject"}</span>
       </span>
       <span className="col-start-2 row-start-2 min-w-0 truncate text-xs text-muted-foreground md:col-start-auto md:row-start-auto">{skipReason(it)}</span>
       <span className="col-start-3 row-start-1 self-start text-right text-xs text-faint tabular md:col-start-auto md:row-start-auto md:self-center">{relativeTime(it.received_at)}</span>
@@ -566,8 +567,8 @@ function Detail({ item: it, view, readyJobs, onClose, inDialog, mailboxNames }: 
         <div className="flex items-start gap-3 border-b border-border px-5 py-4">
           {received ? <Avatar name={name} size={40} /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-sunken text-faint"><FileText className="h-5 w-5" /></span>}
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-medium leading-5 [overflow-wrap:anywhere]">{name}</p>
-            <p className="mt-0.5 text-[13px] text-faint [overflow-wrap:anywhere]">{received ? it.current_role || "No current title" : skipReason(it)}</p>
+            <p className="text-[0.9375rem] font-medium leading-5 [overflow-wrap:anywhere]">{name}</p>
+            <p className="mt-0.5 text-[0.8125rem] text-faint [overflow-wrap:anywhere]">{received ? it.current_role || "No current title" : skipReason(it)}</p>
           </div>
           <Button variant="ghost" size="icon" className="-mr-2 -mt-1 shrink-0 text-faint hover:text-foreground" onClick={onClose} aria-label="Close details"><X /></Button>
         </div>
@@ -584,7 +585,7 @@ function Detail({ item: it, view, readyJobs, onClose, inDialog, mailboxNames }: 
         {received && it.status !== "completed" && (
           <div className="flex flex-col items-start gap-1.5">
             <Attention it={it} />
-            {it.note && <p className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{it.note}</p>}
+            {it.note && <p className="text-[0.8125rem] text-muted-foreground [overflow-wrap:anywhere]">{it.note}</p>}
             {it.status === "failed" && it.document_id && can("recruiter") && (
               <Button size="sm" variant="outline" className="mt-1" loading={retry.isPending} onClick={() => retry.mutate()}>
                 {!retry.isPending && <RefreshCw className="h-3.5 w-3.5" />} Retry
@@ -596,7 +597,7 @@ function Detail({ item: it, view, readyJobs, onClose, inDialog, mailboxNames }: 
         {received && (
           <DetailSection title="Job scores" hint={it.scores.length ? `${it.scores.length} open job${it.scores.length === 1 ? "" : "s"}` : undefined}>
             {it.scores.length === 0 ? (
-              <p className="text-[13px] text-faint">
+              <p className="text-[0.8125rem] text-faint">
                 {PENDING_STATUSES.includes(it.status as DocStatus) ? "Scored as soon as the CV is read" : readyJobs === 0 ? "There are no open jobs to score against yet" : "No scores for this CV"}
               </p>
             ) : (
@@ -604,14 +605,14 @@ function Detail({ item: it, view, readyJobs, onClose, inDialog, mailboxNames }: 
                 {it.scores.map((s) => (
                   <li key={s.job_id}>
                     <Link to={`/jobs/${s.job_id}/match`} className="group -mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5 transition-colors hover:bg-hover">
-                      <span className="truncate text-[13px] group-hover:underline">{s.job_title}</span>
-                      <span className="tabular text-right text-[13px] font-medium">{Math.round(s.score)}</span>
+                      <span className="truncate text-[0.8125rem] group-hover:underline">{s.job_title}</span>
+                      <span className="tabular text-right text-[0.8125rem] font-medium">{Math.round(s.score)}</span>
                       <span className="flex items-center gap-2">
                         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                           <span className={cn("block h-full origin-left rounded-full", BAND_BAR[s.band] ?? "bg-foreground/20")} style={{ transform: `scaleX(${Math.max(0, Math.min(100, s.score)) / 100})` }} />
                         </span>
                       </span>
-                      <span className="whitespace-nowrap text-right text-[11px] text-faint">{s.band_label.replace(/ match$/i, "")}</span>
+                      <span className="whitespace-nowrap text-right text-[0.6875rem] text-faint">{s.band_label.replace(/ match$/i, "")}</span>
                     </Link>
                   </li>
                 ))}
@@ -622,22 +623,22 @@ function Detail({ item: it, view, readyJobs, onClose, inDialog, mailboxNames }: 
 
         {!received && (
           <DetailSection title="Why it was skipped">
-            <p className="text-[13px]">{skipReason(it)}</p>
+            <p className="text-[0.8125rem]">{skipReason(it)}</p>
           </DetailSection>
         )}
 
         <DetailSection title="E-mail">
-          <dl className="grid grid-cols-[84px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
+          <dl className="grid grid-cols-[84px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[0.8125rem]">
             <dt className="text-faint">From</dt>
-            <dd className="[overflow-wrap:anywhere]">{it.from_name ? <>{it.from_name} <span className="text-faint">{it.from_address}</span></> : it.from_address || "—"}</dd>
+            <dd className="[overflow-wrap:anywhere]">{it.from_name ? <>{it.from_name} <span className="text-faint">{it.from_address}</span></> : it.from_address || "Unknown sender"}</dd>
             <dt className="text-faint">To</dt>
             <dd className="[overflow-wrap:anywhere]">
-              {(it.mailbox_id !== null && mailboxNames.get(it.mailbox_id)) || it.mailbox || "—"}
+              {(it.mailbox_id !== null && mailboxNames.get(it.mailbox_id)) || it.mailbox || "Unknown mailbox"}
               {it.mailbox && it.mailbox_id !== null && mailboxNames.get(it.mailbox_id) !== it.mailbox && <span className="text-faint"> {it.mailbox}</span>}
               {it.mailbox && (it.mailbox_id === null || !mailboxNames.has(it.mailbox_id)) && <span className="text-faint"> · removed</span>}
             </dd>
-            <dt className="text-faint">Subject</dt><dd className="[overflow-wrap:anywhere]">{it.subject || "—"}</dd>
-            <dt className="text-faint">Received</dt><dd>{it.received_at ? formatDate(it.received_at, true) : "—"}</dd>
+            <dt className="text-faint">Subject</dt><dd className="[overflow-wrap:anywhere]">{it.subject || "No subject"}</dd>
+            <dt className="text-faint">Received</dt><dd>{it.received_at ? formatDate(it.received_at, true) : "Unknown"}</dd>
             <dt className="text-faint">Attachment</dt><dd className="[overflow-wrap:anywhere]">{it.filename}</dd>
           </dl>
         </DetailSection>
@@ -649,15 +650,15 @@ function Detail({ item: it, view, readyJobs, onClose, inDialog, mailboxNames }: 
                 <span className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
                   <span className="block h-full origin-left rounded-full bg-foreground/40" style={{ transform: `scaleX(${Math.max(0, Math.min(100, it.cv_score)) / 100})` }} />
                 </span>
-                <span className="tabular text-[13px]">{it.cv_score}/100</span>
-                {it.cv_band && <span className="text-[13px] text-faint">{CV_CHECK[it.cv_band] ?? it.cv_band}</span>}
+                <span className="tabular text-[0.8125rem]">{it.cv_score}/100</span>
+                {it.cv_band && <span className="text-[0.8125rem] text-faint">{CV_CHECK[it.cv_band] ?? it.cv_band}</span>}
               </div>
             )}
             {it.reasons.length > 0 && (
               <ul className="space-y-1">
                 {it.reasons.map((r, i) => (
-                  <li key={i} className="flex gap-2 text-[12.5px] leading-[18px] text-muted-foreground">
-                    <span aria-hidden className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-faint" />{r}
+                  <li key={i} className="flex gap-2 text-[0.78125rem] leading-[1.125rem] text-muted-foreground">
+                    <span aria-hidden className="mt-1.75 h-1 w-1 shrink-0 rounded-full bg-faint" />{r}
                   </li>
                 ))}
               </ul>
@@ -673,7 +674,7 @@ function Detail({ item: it, view, readyJobs, onClose, inDialog, mailboxNames }: 
 function DetailSection({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section>
-      <h4 className="mb-2 flex items-baseline justify-between gap-2 text-[13px] font-medium">
+      <h4 className="mb-2 flex items-baseline justify-between gap-2 text-[0.8125rem] font-medium">
         {title}{hint && <span className="text-xs font-normal text-faint">{hint}</span>}
       </h4>
       {children}

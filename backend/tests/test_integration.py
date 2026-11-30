@@ -1,3 +1,4 @@
+# featureos:global-header@1.0.0
 """End-to-end tests against PostgreSQL + pgvector with a SYNTHETIC AI provider (tests/fakes.py).
 
 Covers: upload → background processing → structured storage → embeddings → duplicate
@@ -77,7 +78,10 @@ MANO = cv_fixture(
     [("Brand Co", "Digital Marketer", "2021-01", "present", ["Ran social media marketing campaigns"], ["SEO"])],
     [("SEO", "experience", "Social Media Marketing \u0000"), ("Social Media Marketing", "experience", "\u0000\u0000")],
 )
-FIXTURES = {"alex": ALEX, "blair": BLAIR, "casey": CASEY, "alex-v2": ALEX_V2, "jd-python": JD, "mano": MANO}
+# Same name as Blair, different email and phone: a possible duplicate for HR to review (never merged automatically)
+BLAIR_TWIN = {**BLAIR, "email": "b.chen@example.org", "phone": "+44 20 7946 0000"}
+FIXTURES = {"alex": ALEX, "blair": BLAIR, "casey": CASEY, "alex-v2": ALEX_V2, "jd-python": JD, "mano": MANO,
+            "blair-twin": BLAIR_TWIN}
 
 
 def make_docx(body: str) -> bytes:
@@ -332,3 +336,23 @@ def test_delete_candidate(client):
     with engine.connect() as conn:
         assert conn.execute(text("SELECT COUNT(*) FROM candidate_embeddings WHERE candidate_id = :c"), {"c": cid}).scalar() == 0
         assert conn.execute(text("SELECT COUNT(*) FROM candidate_ai_summaries WHERE candidate_id = :c"), {"c": cid}).scalar() == 0
+
+
+def test_possible_duplicate_rings_the_bell_and_is_searchable(client):
+    """Global header: a CV that looks like someone on file notifies recruiters and the super admin, and both
+    candidates can be found in global search as soon as the CV is processed."""
+    # Blair was deleted by an earlier test: bring her back (a slightly different file, so it is not a byte duplicate)
+    upload(client, [("blair-again.docx", make_docx(cv_text("blair", BLAIR) + " References on request."))])
+    drain_queue()
+    upload(client, [("blair-twin.docx", make_docx(cv_text("blair-twin", BLAIR_TWIN)))])
+    drain_queue()
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT kind, parts, href FROM notifications WHERE kind = 'possible_duplicate'")).all()
+    assert len(rows) == 1 and rows[0].href == "/candidates?tab=duplicates"
+    assert rows[0].parts[1] == {"text": "Blair Chen", "bold": True}
+    assert client.get("/api/notifications/unread-count").json()["count"] >= 1
+    found = client.get("/api/search/palette", params={"q": "blair chen"}).json()
+    cands = next(g for g in found["groups"] if g["module"] == "candidates")
+    assert cands["total"] == 2 and {i["title"] for i in cands["items"]} == {"Blair Chen"}
+
+

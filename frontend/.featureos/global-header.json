@@ -1,0 +1,316 @@
+{
+  "feature": "global-header",
+  "version": "1.0.0",
+  "marker": "featureos:global-header@1.0.0",
+  "files": [
+    "frontend/index.html",
+    "frontend/src/index.css",
+    "frontend/src/header.css",
+    "frontend/src/login.css",
+    "frontend/src/main.tsx",
+    "frontend/src/lib/display.ts",
+    "frontend/src/lib/displayContext.tsx",
+    "frontend/src/lib/escape.ts",
+    "frontend/src/lib/routes.ts",
+    "frontend/src/lib/searchUtil.ts",
+    "frontend/src/lib/notifications.ts",
+    "frontend/src/lib/display.test.ts",
+    "frontend/src/lib/searchUtil.test.ts",
+    "frontend/src/components/GlobalHeader.tsx",
+    "frontend/src/components/HeaderPopover.tsx",
+    "frontend/src/components/NotificationsPanel.tsx",
+    "frontend/src/components/DisplayPanel.tsx",
+    "frontend/src/components/ColourPicker.tsx",
+    "frontend/src/components/SignOutDialog.tsx",
+    "frontend/src/components/SearchPalette.tsx",
+    "frontend/src/components/Layout.tsx",
+    "frontend/src/pages/SearchPage.tsx",
+    "frontend/src/pages/NotificationsPage.tsx",
+    "frontend/src/components/AISummary.tsx",
+    "frontend/src/components/Brand.tsx",
+    "frontend/src/components/Columns3DChart.tsx",
+    "frontend/src/components/domain.tsx",
+    "frontend/src/components/KpiCards.tsx",
+    "frontend/src/components/ListControls.tsx",
+    "frontend/src/components/ScoringModel.tsx",
+    "frontend/src/components/ui.tsx",
+    "frontend/src/pages/CandidateProfilePage.tsx",
+    "frontend/src/pages/CandidatesPage.tsx",
+    "frontend/src/pages/ComparePage.tsx",
+    "frontend/src/pages/DashboardPage.tsx",
+    "frontend/src/pages/JobDetailPage.tsx",
+    "frontend/src/pages/JobsPage.tsx",
+    "frontend/src/pages/MatchingPage.tsx",
+    "frontend/src/pages/PipelinePage.tsx",
+    "frontend/src/pages/ProcessingPage.tsx",
+    "frontend/src/pages/SettingsPage.tsx",
+    "frontend/src/pages/UploadPage.tsx",
+    "frontend/package.json",
+    "frontend/package-lock.json"
+  ],
+  "implementedAt": "2026-11-30",
+  "notes": {
+    "project": "React 19 + TypeScript + Vite 6, Tailwind v4 with CSS-variable tokens (src/index.css), .dark class theme switch, lucide icons, TanStack Query, React Router 7; header in src/components/Layout.tsx",
+    "hashedWith": "git hash-object",
+    "places": [
+      {
+        "place": "/dashboard",
+        "file": "frontend/src/pages/DashboardPage.tsx",
+        "status": "FULL",
+        "header": "frontend/src/components/Layout.tsx"
+      },
+      {
+        "place": "/upload",
+        "file": "frontend/src/pages/UploadPage.tsx",
+        "status": "FULL",
+        "header": "frontend/src/components/Layout.tsx"
+      },
+      {
+        "place": "/pipeline",
+        "file": "frontend/src/pages/PipelinePage.tsx",
+        "status": "FULL",
+        "header": "frontend/src/components/Layout.tsx"
+      },
+      {
+        "place": "/candidates",
+        "file": "frontend/src/pages/CandidatesPage.tsx",
+        "status": "FULL",
+        "header": "frontend/src/components/Layout.tsx"
+      },
+      {
+        "place": "/candidates/:id",
+        "file": "frontend/src/pages/CandidateProfilePage.tsx",
+        "status": "FULL",
+        "header": "frontend/src/components/Layout.tsx"
+      },
+      {
+        "place": "/compare",
+        "file": "frontend/src/pages/ComparePage.tsx",
+        "status": "FULL",
+        "header": "frontend/src/components/Layout.tsx"
+      },
+      {
+        "place": "/jobs",
+        "file": "frontend/src/pages/JobsPage.tsx",
+        "status": "FULL",
+        "header": "frontend/src/components/Layout.tsx"
+      },
+      {
+        "place": "/jobs/:id",
+        "file": "frontend/src/pages/JobDetailPage.tsx",
+        "status": "FULL",
+        "header": "frontend/src/components/Layout.tsx"
+      },
+      {
+        "place": "/jobs/:id/match",
+        "file": "frontend/src/pages/MatchingPage.tsx",
+        "status": "FULL",
+        "header": "frontend/src/components/Layout.tsx"
+      },
+      {
+        "place": "/processing",
+        "file": "frontend/src/pages/ProcessingPage.tsx",
+        "status": "FULL",
+        "header": "frontend/src/components/Layout.tsx"
+      },
+      {
+        "place": "/settings",
+        "file": "frontend/src/pages/SettingsPage.tsx",
+        "status": "FULL",
+        "header": "frontend/src/components/Layout.tsx"
+      },
+      {
+        "place": "/search",
+        "file": "frontend/src/pages/SearchPage.tsx",
+        "status": "FULL",
+        "header": "frontend/src/components/Layout.tsx"
+      },
+      {
+        "place": "/notifications",
+        "file": "frontend/src/pages/NotificationsPage.tsx",
+        "status": "FULL",
+        "header": "frontend/src/components/Layout.tsx"
+      },
+      {
+        "place": "/login",
+        "file": "frontend/src/pages/LoginPage.tsx",
+        "status": "SKIPPED",
+        "reason": "Signed-out page with its own frame: the spec shows signed-out visitors no search, bell, profile or sign-out. It follows the accent and theme settings."
+      },
+      {
+        "place": "/login/another-way",
+        "file": "frontend/src/pages/AnotherWayPage.tsx",
+        "status": "SKIPPED",
+        "reason": "Signed-out page with its own frame: the spec shows signed-out visitors no search, bell, profile or sign-out. It follows the accent and theme settings."
+      }
+    ],
+    "parts": [
+      {
+        "part": "header mounted once for every signed-in page",
+        "at": "frontend/src/components/Layout.tsx:262"
+      },
+      {
+        "part": "collapse sidebar button",
+        "at": "frontend/src/components/GlobalHeader.tsx:183"
+      },
+      {
+        "part": "menu button and 280px drawer",
+        "at": "frontend/src/components/Layout.tsx:222"
+      },
+      {
+        "part": "breadcrumb from route patterns",
+        "at": "frontend/src/lib/routes.ts:79"
+      },
+      {
+        "part": "search trigger",
+        "at": "frontend/src/components/GlobalHeader.tsx:196"
+      },
+      {
+        "part": "Ctrl/Cmd K and / shortcuts",
+        "at": "frontend/src/components/Layout.tsx:132"
+      },
+      {
+        "part": "search palette",
+        "at": "frontend/src/components/SearchPalette.tsx:60"
+      },
+      {
+        "part": "recent searches, jump to, go to, quick actions",
+        "at": "frontend/src/components/SearchPalette.tsx:274"
+      },
+      {
+        "part": "results page with filters, sort, paging, states",
+        "at": "frontend/src/pages/SearchPage.tsx:45"
+      },
+      {
+        "part": "filters bottom sheet below 900px",
+        "at": "frontend/src/pages/SearchPage.tsx:330"
+      },
+      {
+        "part": "bell and 99+ badge",
+        "at": "frontend/src/components/GlobalHeader.tsx:224"
+      },
+      {
+        "part": "notifications panel",
+        "at": "frontend/src/components/NotificationsPanel.tsx:88"
+      },
+      {
+        "part": "notifications page",
+        "at": "frontend/src/pages/NotificationsPage.tsx:9"
+      },
+      {
+        "part": "unread count refresh (60 s, focus)",
+        "at": "frontend/src/lib/notifications.ts:35"
+      },
+      {
+        "part": "display settings panel",
+        "at": "frontend/src/components/DisplayPanel.tsx:28"
+      },
+      {
+        "part": "custom colour picker",
+        "at": "frontend/src/components/ColourPicker.tsx:57"
+      },
+      {
+        "part": "settings applied before first paint",
+        "at": "frontend/index.html:15"
+      },
+      {
+        "part": "brand tokens follow the accent",
+        "at": "frontend/src/index.css:41"
+      },
+      {
+        "part": "text size and spacing scale every page",
+        "at": "frontend/src/index.css:126"
+      },
+      {
+        "part": "old storage keys migrated",
+        "at": "frontend/src/lib/display.ts:226"
+      },
+      {
+        "part": "profile chip",
+        "at": "frontend/src/components/GlobalHeader.tsx:259"
+      },
+      {
+        "part": "profile menu",
+        "at": "frontend/src/components/GlobalHeader.tsx:60"
+      },
+      {
+        "part": "sign-out circle",
+        "at": "frontend/src/components/GlobalHeader.tsx:287"
+      },
+      {
+        "part": "sign-out confirmation",
+        "at": "frontend/src/components/SignOutDialog.tsx:16"
+      },
+      {
+        "part": "one panel at a time, outside click, focus return",
+        "at": "frontend/src/components/HeaderPopover.tsx:44"
+      },
+      {
+        "part": "Esc order",
+        "at": "frontend/src/lib/escape.ts:9"
+      },
+      {
+        "part": "tooltips",
+        "at": "frontend/src/header.css:495"
+      },
+      {
+        "part": "motion and reduced motion",
+        "at": "frontend/src/header.css:898"
+      },
+      {
+        "part": "frontend tests",
+        "at": "frontend/src/lib/display.test.ts:31"
+      }
+    ],
+    "hashes": {
+      "frontend/index.html": "431495ccf35d6ea7df5726000ff3b03d9856fbbe",
+      "frontend/package.json": "91771a0b92413a189a47ebd3a12f00232cda8501",
+      "frontend/src/components/AISummary.tsx": "701ebca8bda54b38716cdc388dc14755a4cd61fc",
+      "frontend/src/components/Brand.tsx": "f6ca3e25a3cf634d222ee575c5fc2e15c82909a4",
+      "frontend/src/components/ColourPicker.tsx": "7188baf9f2f120ef6a264eb31199be2e8f08766d",
+      "frontend/src/components/Columns3DChart.tsx": "c190b0bc6c1d47f5c47a46a08e6125aa66e6a414",
+      "frontend/src/components/DisplayPanel.tsx": "99ddb7727b82d433498e2cbe6794db4262db1a98",
+      "frontend/src/components/GlobalHeader.tsx": "839d03e68d7bbda8b1020f7db0caa7d8f587371b",
+      "frontend/src/components/HeaderPopover.tsx": "f1e8a251e636e1ad25f765b7d5030102818af7f7",
+      "frontend/src/components/KpiCards.tsx": "dd13a5c54b80591db2c8656513e6d6d3807f9730",
+      "frontend/src/components/Layout.tsx": "4930f116c5eb4c5d8028154464cea2c1e8b91180",
+      "frontend/src/components/ListControls.tsx": "86e2fbb95a2b09b5056144f95d5fa96e8920764a",
+      "frontend/src/components/NotificationsPanel.tsx": "b4e66bb0dc3704df9e9f0743e1713dabcaa0da02",
+      "frontend/src/components/ScoringModel.tsx": "2a04cee5a4b9f5252121410a5a431925e42e8a42",
+      "frontend/src/components/SearchPalette.tsx": "e201a79c56206dddc21f5e23e7ac582e19eb6324",
+      "frontend/src/components/SignOutDialog.tsx": "d4922db259cb6885e14b7a0c8f8e209e00ab5503",
+      "frontend/src/components/domain.tsx": "61c0c44be0d08002a0750cca3c905fb9558bf9d4",
+      "frontend/src/components/ui.tsx": "1ac30adbb71709ffa90396e3adb1a032452ffe86",
+      "frontend/src/header.css": "09734192e1a78184314fba7dc920165f7bb756f7",
+      "frontend/src/index.css": "a0e6cf168a4f645b3206c8da8fe6c7644dd610a9",
+      "frontend/src/lib/display.test.ts": "299a036eeb27c253c5dea8619bdb0026cf2d5c41",
+      "frontend/src/lib/display.ts": "3a132c999ad4804e40a1c153fefa0bd593bb971d",
+      "frontend/src/lib/displayContext.tsx": "b00e541ff63e236e27373f32cefcbdcca2a86228",
+      "frontend/src/lib/escape.ts": "656c420bcfcfea98f6e28439cc4209b50a9b562c",
+      "frontend/src/lib/notifications.ts": "3d8e415cda0de8df42525f07395a1549bfeb915c",
+      "frontend/src/lib/routes.ts": "42b3b328f5b7f2a1285b6bdeae9defc162763a4d",
+      "frontend/src/lib/searchUtil.test.ts": "cc0935ff62f81b7560d1064f2b01ca9d8474b93f",
+      "frontend/src/lib/searchUtil.ts": "e4757bddd979e305cc63eb1a618b46096b7fd8f9",
+      "frontend/src/login.css": "ff31b4d44a5f13f914bb419ac712037532615034",
+      "frontend/src/main.tsx": "51da590fb1dfe5ba0b105a9e1c3bb44d35ed285a",
+      "frontend/src/pages/AnotherWayPage.tsx": "0cf33f677a5dc352795e520c29ff98fe0a34cc30",
+      "frontend/src/pages/CandidateProfilePage.tsx": "38628530f2a2f251d1e07b60877f07839270aba6",
+      "frontend/src/pages/CandidatesPage.tsx": "c9ced7d0c3e5d545e9b475945f4cb80e791c981f",
+      "frontend/src/pages/ComparePage.tsx": "30f6c2ae0a268b534552889edd26b648b691d2ff",
+      "frontend/src/pages/DashboardPage.tsx": "6bd5d28f45a5411326fe1b3665b933891000ef21",
+      "frontend/src/pages/JobDetailPage.tsx": "5d39db0c72be520fc043778f03df4f6a8f192679",
+      "frontend/src/pages/JobsPage.tsx": "bba28dc44fed9575efd9221e58bdf195cf6a2ce0",
+      "frontend/src/pages/LoginPage.tsx": "3e25a34ced3711d0d8dcc5a218d6738edbceb299",
+      "frontend/src/pages/MatchingPage.tsx": "c566ad0e68b45df6597b941f74e72f16529e7620",
+      "frontend/src/pages/NotificationsPage.tsx": "fb403318a0535bc8330f1b3b81cfc31b2ffefa71",
+      "frontend/src/pages/PipelinePage.tsx": "0b2dd0eda0f9a18e7ac3ad8ad7b80c50fd4197bc",
+      "frontend/src/pages/ProcessingPage.tsx": "eeda096702f0bcd2f8b3e7ffb4e198de4e9489f0",
+      "frontend/src/pages/SearchPage.tsx": "7c993f267a07128de5025afdac8a32f8f3020462",
+      "frontend/src/pages/SettingsPage.tsx": "9e5780277148edf2a1942f54f09ebde84fa7f467",
+      "frontend/src/pages/UploadPage.tsx": "3bbd39edcb164cba600091a88fdde584474e5a4c"
+    },
+    "removed": [
+      "frontend/src/components/CommandPalette.tsx"
+    ]
+  }
+}

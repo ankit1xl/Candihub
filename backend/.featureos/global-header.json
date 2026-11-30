@@ -1,0 +1,156 @@
+{
+  "feature": "global-header",
+  "version": "1.0.0",
+  "marker": "featureos:global-header@1.0.0",
+  "files": [
+    "backend/app/migrations/009_global_header.sql",
+    "backend/app/models.py",
+    "backend/app/services/search.py",
+    "backend/app/services/notifications.py",
+    "backend/app/api/search.py",
+    "backend/app/api/notifications.py",
+    "backend/app/services/rate_limit.py",
+    "backend/app/main.py",
+    "backend/app/cli.py",
+    "backend/app/worker/runner.py",
+    "backend/app/mail/poller.py",
+    "backend/app/processing/cv_pipeline.py",
+    "backend/tests/test_global_header.py",
+    "backend/tests/test_global_header_integration.py",
+    "backend/tests/test_rate_limit.py",
+    "backend/tests/test_roles_integration.py",
+    "backend/tests/test_integration.py",
+    "docs/global-header-findings.md",
+    "README.md"
+  ],
+  "implementedAt": "2026-11-30",
+  "notes": {
+    "project": "FastAPI + SQLAlchemy 2 on PostgreSQL/pgvector, numbered SQL migrations run on start-up, cookie session with roles super_admin/recruiter/viewer, PostgreSQL rate limiter; no companies",
+    "hashedWith": "git hash-object",
+    "places": [
+      {
+        "place": "GET /api/search/palette",
+        "file": "backend/app/api/search.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/search",
+        "file": "backend/app/api/search.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/search/modules",
+        "file": "backend/app/api/search.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/notifications/unread-count",
+        "file": "backend/app/api/notifications.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/notifications",
+        "file": "backend/app/api/notifications.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/notifications/{id}/read",
+        "file": "backend/app/api/notifications.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/notifications/read-all",
+        "file": "backend/app/api/notifications.py",
+        "status": "FULL"
+      }
+    ],
+    "parts": [
+      {
+        "part": "notifications and search_documents tables",
+        "at": "backend/app/migrations/009_global_header.sql:6"
+      },
+      {
+        "part": "fixed ranking",
+        "at": "backend/app/services/search.py:95"
+      },
+      {
+        "part": "permission filter on the index",
+        "at": "backend/app/services/search.py:123"
+      },
+      {
+        "part": "facet counts excluding their own selection, withheld",
+        "at": "backend/app/services/search.py:508"
+      },
+      {
+        "part": "palette groups",
+        "at": "backend/app/services/search.py:422"
+      },
+      {
+        "part": "providers: candidates, jobs, people",
+        "at": "backend/app/services/search.py:207"
+      },
+      {
+        "part": "index kept fresh after every commit",
+        "at": "backend/app/services/search.py:296"
+      },
+      {
+        "part": "search-backfill on start-up",
+        "at": "backend/app/main.py:59"
+      },
+      {
+        "part": "search-reconcile nightly at 02:00",
+        "at": "backend/app/worker/runner.py:232"
+      },
+      {
+        "part": "search rate limit 30 per 10 s",
+        "at": "backend/app/services/rate_limit.py:76"
+      },
+      {
+        "part": "notify() helper",
+        "at": "backend/app/services/notifications.py:44"
+      },
+      {
+        "part": "new CVs from Gmail",
+        "at": "backend/app/mail/poller.py:205"
+      },
+      {
+        "part": "inbox disconnected",
+        "at": "backend/app/mail/poller.py:222"
+      },
+      {
+        "part": "CV failed",
+        "at": "backend/app/worker/runner.py:61"
+      },
+      {
+        "part": "possible duplicate",
+        "at": "backend/app/processing/cv_pipeline.py:525"
+      },
+      {
+        "part": "backend tests",
+        "at": "backend/tests/test_global_header_integration.py:201"
+      }
+    ],
+    "hashes": {
+      "README.md": "fcd4c72493126e018d3331ae8c4f01f78b257e1d",
+      "backend/app/api/notifications.py": "1c9d05c3a1e19252adf022d990e81ccafb7a42a0",
+      "backend/app/api/search.py": "7121fd0319dd68df9c0a61ec301854ff4206fc45",
+      "backend/app/cli.py": "408d9bc7b8b0339e5e21ef4cd9ec0e423d1c24d1",
+      "backend/app/mail/poller.py": "9348d4b36bb9fd4d01ddcd7dfb823cf2b1cbff3f",
+      "backend/app/main.py": "3e748e353687c16cae29a1e8459b7a1dcbe74531",
+      "backend/app/migrations/009_global_header.sql": "a9bc6d6a3032d5dd736724a8b9fc3d96a66422af",
+      "backend/app/models.py": "c788f1c6f0ad130e5bf101d3e35868d186128377",
+      "backend/app/processing/cv_pipeline.py": "e63e299e0b032e22ff4d099a186c476d8e430d6b",
+      "backend/app/services/notifications.py": "270a97fb4b0d811115acf61dcdc3125a6db9471e",
+      "backend/app/services/rate_limit.py": "ac7e859b28c42d0f74a93baa5976b3a18fe7be4d",
+      "backend/app/services/search.py": "7cb70ee49a04c23a9639ca91a5e393a237d85273",
+      "backend/app/worker/runner.py": "8484b84c3322ad916f1e29ca1feff5a046f2a273",
+      "backend/tests/test_global_header.py": "3044881c5978f7368555d81f1d0285c5482cd466",
+      "backend/tests/test_global_header_integration.py": "5f02ded46d5a4c787698c8117a01cd49f4a4fe4a",
+      "backend/tests/test_integration.py": "a11f0bb80de685d3c35c9ebceadcbbe1a0d4d570",
+      "backend/tests/test_rate_limit.py": "e4c0a9e81dfb9523da2cf1ad6c6ca067db47b960",
+      "backend/tests/test_roles_integration.py": "eab41df1a4ef27a9c77757c02fcb468c4ff3a229",
+      "docs/global-header-findings.md": "33241aac4cd72886f393736c874f8c7895ac69a0"
+    },
+    "removed": []
+  }
+}

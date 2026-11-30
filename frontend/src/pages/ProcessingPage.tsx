@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import { Link } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -79,7 +80,7 @@ export default function ProcessingPage() {
       <Card data-list>
         <FilterBar isFiltered={filtered} onClear={clear} className="border-b border-border">
           <Tabs value={tab} onChange={(v) => list.setFilter("tab", v)} items={[{ value: "active", label: "Pending & active" }, { value: "failed", label: "Failed" }, { value: "completed", label: "Completed" }, { value: "all", label: "All" }]} />
-          <SearchInput className="min-w-[200px] flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search file, job or error" label="Search processing jobs" />
+          <SearchInput className="min-w-50 flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search file, job or error" label="Search processing jobs" />
           <Select size="sm" className="w-48" value={type} onChange={(v) => list.setFilter("type", v)} options={TYPE_OPTIONS} aria-label="Job type" />
         </FilterBar>
         {q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => q.refetch()} /></div> : q.isLoading ? <div className="p-4"><Skeleton className="h-40" /></div> : !q.data?.items.length ? (

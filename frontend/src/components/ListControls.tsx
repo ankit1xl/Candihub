@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, SearchX, X } from "lucide-react";
 import { PAGE_SIZES } from "@/lib/listState";
@@ -65,7 +66,7 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
 
   return (
     <nav ref={ref} aria-label="Pagination"
-      className={cn("flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-border px-5 py-3 text-[13px] text-muted-foreground", className)}>
+      className={cn("flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-border px-5 py-3 text-[0.8125rem] text-muted-foreground", className)}>
       <div className="flex items-center gap-4">
         <span className="tabular" aria-live="polite">
           {from.toLocaleString()}–{to.toLocaleString()} <span className="text-faint">of</span> {total.toLocaleString()} <span className="text-faint">{noun}</span>
@@ -73,7 +74,7 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
         {onPageSizeChange && (
           <label className="hidden items-center gap-2 sm:flex">
             <span className="text-faint">Rows</span>
-            <Select size="sm" className="w-[72px]" aria-label="Rows per page" value={String(pageSize)}
+            <Select size="sm" className="w-18" aria-label="Rows per page" value={String(pageSize)}
               options={SIZE_OPTIONS} onChange={(v) => onPageSizeChange(Number(v))} />
           </label>
         )}
@@ -87,7 +88,7 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
                 {p === null ? <span aria-hidden className="inline-grid h-8 w-6 place-items-center text-faint">…</span> : (
                   <button type="button" onClick={() => go(p)} aria-label={`Page ${p}`} aria-current={p === page ? "page" : undefined}
                     className={cn(
-                      "tabular inline-grid h-8 min-w-8 place-items-center rounded-lg px-2 text-[13px] transition-colors duration-150",
+                      "tabular inline-grid h-8 min-w-8 place-items-center rounded-lg px-2 text-[0.8125rem] transition-colors duration-150",
                       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       p === page ? "bg-primary-soft font-medium text-primary" : "text-muted-foreground hover:bg-hover hover:text-foreground",
                     )}>
@@ -135,7 +136,7 @@ export function SearchInput({ value, onChange, placeholder = "Search", label, cl
   };
 
   return (
-    <div className={cn("relative min-w-0", className)}>
+    <div data-search className={cn("relative min-w-0", className)}>
       <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
       <Input
         type="search"
@@ -174,7 +175,15 @@ export function FilterBar({ children, isFiltered, onClear, className }: {
   className?: string;
 }) {
   return (
-    <div role="search" className={cn("flex flex-wrap items-center gap-2 px-5 py-3", className)}>
+    <div
+      role="search"
+      className={cn(
+        "flex flex-wrap items-center gap-2 px-5 py-3",
+        // Phones: search boxes take a full row, the other filters share rows two by two at equal widths.
+        "max-sm:px-4 max-sm:[&>*]:!w-auto max-sm:[&>*]:!min-w-0 max-sm:[&>*]:flex-[1_1_8.5rem] max-sm:[&>[data-search]]:basis-full",
+        className,
+      )}
+    >
       {children}
       {isFiltered && onClear && (
         <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground" onClick={onClear}>

@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -65,7 +66,7 @@ export default function JobsPage() {
     <>
       <PageHeader
         title="Job descriptions"
-        description="Each JD is processed once. Every candidate is then scored against it from stored CV data — no AI calls."
+        description="Each JD is processed once. Every candidate is then scored against it from stored CV data, with no AI calls."
         actions={
           <>
             {can("recruiter") && <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> New job</Button>}
@@ -74,7 +75,7 @@ export default function JobsPage() {
       />
       <Card data-list>
         <FilterBar isFiltered={filtered} onClear={clear} className="border-b border-border">
-          <SearchInput className="min-w-[220px] flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search title, department or location" label="Search jobs" />
+          <SearchInput className="min-w-55 flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search title, department or location" label="Search jobs" />
           <Select className="w-44" value={status} onChange={(v) => list.setFilter("status", v)} aria-label="Status"
             options={STATUS_FILTER_OPTIONS.map((o) => ({ ...o, meta: statusCount(q.data?.status_counts, o.value) }))} />
           <Select className="w-44" value={sort} onChange={(v) => list.setFilter("sort", v)} options={SORT_OPTIONS} aria-label="Sort" />
@@ -105,7 +106,7 @@ export default function JobsPage() {
                     <Td className="text-xs text-muted-foreground">
                       {(rc.required_skill ?? 0)} required groups · {(rc.preferred_skill ?? 0)} preferred · {(rc.responsibility ?? 0)} duties
                     </Td>
-                    <Td className="tabular">{j.min_experience_months ? formatMonths(j.min_experience_months) : "—"}</Td>
+                    <Td className="tabular">{j.min_experience_months ? formatMonths(j.min_experience_months) : "Not specified"}</Td>
                     <Td className="tabular">{j.shortlisted ?? 0}</Td>
                     <Td className="text-xs text-muted-foreground">{j.last_search_at ? relativeTime(j.last_search_at) : "Never"}</Td>
                     <Td className="text-right">
@@ -167,7 +168,7 @@ function NewJobDialog({ open, onClose }: { open: boolean; onClose: () => void })
       <div className="space-y-4">
         <Tabs value={mode} onChange={setMode} items={[{ value: "paste", label: "Paste text" }, { value: "upload", label: "Upload file" }, { value: "manual", label: "Enter manually" }]} />
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="sm:col-span-3"><Label htmlFor="jt" hint={mode !== "manual" ? "(optional — detected from the JD)" : undefined}>Job title</Label><Input id="jt" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
+          <div className="sm:col-span-3"><Label htmlFor="jt" hint={mode !== "manual" ? "(optional, detected from the JD)" : undefined}>Job title</Label><Input id="jt" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
           <div className="sm:col-span-2"><Label htmlFor="jd">Department</Label><Input id="jd" value={department} onChange={(e) => setDepartment(e.target.value)} /></div>
           <div><Label htmlFor="jl">Location</Label><Input id="jl" value={location} onChange={(e) => setLocation(e.target.value)} /></div>
         </div>

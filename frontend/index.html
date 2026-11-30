@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- featureos:global-header@1.0.0 -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -9,11 +10,40 @@
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#0b1f4d" />
     <meta name="description" content="Candihub: CVs read once, scored against every open job, ranked with evidence" />
-    <title>Candihub — ATS</title>
+    <title>Candihub · ATS</title>
     <script>
+      /* Display settings, applied before the first paint so no page load flashes the default theme first.
+         Same rules as src/lib/display.ts (keep the accent table in step; src/lib/display.test.ts checks it). */
       (function () {
-        var t = localStorage.getItem("ats-theme");
-        if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark");
+        var A = { candihub: ["#0c8276", "#2fc4b2"], blue: ["#3d71d6", "#7fa6ef"], indigo: ["#7e62d2", "#ab9beb"], violet: ["#9b58c0", "#c295df"], fuchsia: ["#b84c9a", "#db8dc2"], rose: ["#c84769", "#e88b9c"], coral: ["#c84d24", "#e88f74"], amber: ["#a26900", "#d49b4f"], citron: ["#7f7700", "#afa94c"], lime: ["#37850a", "#7eb46c"], emerald: ["#008653", "#5cb886"], teal: ["#008379", "#2eb9ab"], cyan: ["#008096", "#30b5cf"] };
+        var d = {}, saved = null, old = null, sys = false, parsed = false;
+        try { saved = localStorage.getItem("candihub.display"); old = localStorage.getItem("ats-theme"); } catch (e) {}
+        try { sys = window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) {}
+        try { if (saved !== null) { d = JSON.parse(saved); parsed = true; } } catch (e) {}
+        if (!d || typeof d !== "object") d = {};
+        var hex = /^#?[0-9a-fA-F]{6}$/;
+        var theme;
+        if (d.theme === "dark" || d.theme === "light") theme = d.theme;
+        else if (parsed) theme = "light"; /* a saved choice with a bad theme: the default */
+        else if (saved === null && (old === "dark" || old === "light")) theme = old; /* the old header's dark-mode key */
+        else theme = sys ? "dark" : "light";
+        var custom = typeof d.custom === "string" && hex.test(d.custom) ? "#" + d.custom.replace("#", "").toUpperCase() : null;
+        var pair = d.accent === "custom" && custom ? [custom, custom] : Object.prototype.hasOwnProperty.call(A, d.accent) ? A[d.accent] : A.candihub;
+        function lum(h) {
+          var c = [1, 3, 5].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+          return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        }
+        function fg(h) { var l = lum(h); return 1.05 / (l + 0.05) >= (l + 0.05) / (lum("#0c0c0e") + 0.05) ? "#ffffff" : "#0c0c0e"; }
+        var r = document.documentElement;
+        r.setAttribute("data-theme", theme);
+        r.setAttribute("data-size", d.size === "s" || d.size === "l" ? d.size : "m");
+        r.setAttribute("data-density", d.density === "compact" || d.density === "roomy" ? d.density : "default");
+        if (theme === "dark") r.classList.add("dark");
+        r.style.colorScheme = theme;
+        r.style.setProperty("--acc-light", pair[0]);
+        r.style.setProperty("--acc-dark", pair[1]);
+        r.style.setProperty("--acc-fg-light", fg(pair[0]));
+        r.style.setProperty("--acc-fg-dark", fg(pair[1]));
       })();
     </script>
   </head>

@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock, Copy, Download, HelpCircle, Loader2, XCircle } from "lucide-react";
@@ -111,7 +112,7 @@ export function CriterionBar({ label, score, upper, applicable, weight }: { labe
   const mounted = useMountedFlag(150);
   if (!applicable) {
     return (
-      <div className="flex items-center justify-between text-[13px] text-faint">
+      <div className="flex items-center justify-between text-[0.8125rem] text-faint">
         <span>{label}</span>
         <span>Not applicable</span>
       </div>
@@ -121,7 +122,7 @@ export function CriterionBar({ label, score, upper, applicable, weight }: { labe
   const u = Math.max(v, Math.min(100, upper) / 100);
   return (
     <div>
-      <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
+      <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[0.8125rem]">
         <span className="text-foreground">
           {label}
           {weight !== undefined && <span className="tabular ml-2 text-faint">{weight}%</span>}
@@ -151,14 +152,14 @@ export function SkillChip({ name, status }: { name: string; status: "documented"
   }[status];
   const title = {
     documented: "Evidenced in work or project history",
-    self_reported: "Listed without supporting detail — verify",
-    related: "Related technology only — does not satisfy the requirement",
+    self_reported: "Listed without supporting detail, needs checking",
+    related: "Related technology only, does not meet the requirement",
     missing: "Not found in the CV",
     preferred: "Preferred skill present",
   }[status];
   return (
     <span title={title} className={cn(
-      "inline-flex min-h-[22px] max-w-full items-center gap-1.5 rounded-md px-[7px] py-[3px] text-xs leading-4 transition-colors [overflow-wrap:anywhere]",
+      "inline-flex min-h-5.5 max-w-full items-center gap-1.5 rounded-md px-1.75 py-0.75 text-xs leading-4 transition-colors [overflow-wrap:anywhere]",
       status === "missing" ? "text-faint outline outline-1 -outline-offset-1 outline-dashed outline-input" : "text-foreground shadow-[inset_0_0_0_1px_var(--input)]",
     )}>
       {dot && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dot)} />}
@@ -215,8 +216,8 @@ export function DocumentPreview({ documentId, open, onClose, initialPage = 1, hi
       title={q.data?.filename ?? "Document"}
       description={total ? `Page ${page} of ${total}` : undefined}
       footer={
-        <div className="flex w-full items-center justify-between">
-          <div className="flex gap-1">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1">
             {q.data?.is_pdf && (
               <>
                 <Button variant={view === "page" ? "secondary" : "ghost"} size="sm" onClick={() => setView("page")}>Original</Button>
@@ -229,7 +230,7 @@ export function DocumentPreview({ documentId, open, onClose, initialPage = 1, hi
               </a>
             )}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1">
             <Button variant="outline" size="icon" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} aria-label="Previous page">
               <ChevronLeft className="h-4 w-4" />
             </Button>

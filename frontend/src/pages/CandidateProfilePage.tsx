@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -55,7 +56,7 @@ export default function CandidateProfilePage() {
 
   return (
     <>
-      <Link to="/candidates" className="group mb-3 inline-flex items-center gap-1 text-[13px] text-faint transition-colors hover:text-foreground"><ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" /> Candidates</Link>
+      <Link to="/candidates" className="group mb-3 inline-flex items-center gap-1 text-[0.8125rem] text-faint transition-colors hover:text-foreground"><ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" /> Candidates</Link>
 
       <Card className="mb-6 p-6">
         {/* Name and title keep their natural width; the buttons sit beside them and move below only when the
@@ -65,7 +66,7 @@ export default function CandidateProfilePage() {
             <Avatar name={c.full_name} size={56} />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h1 className="text-[28px] font-medium leading-9 tracking-[-0.02em] [overflow-wrap:anywhere]">{c.full_name || `Candidate #${c.id}`}</h1>
+                <h1 className="text-[1.75rem] font-medium leading-9 tracking-[-0.02em] [overflow-wrap:anywhere]">{c.full_name || `Candidate #${c.id}`}</h1>
                 {c.status === "archived" && <Badge>Archived</Badge>}
               </div>
               <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{c.current_title || "No current title"}</p>
@@ -83,7 +84,7 @@ export default function CandidateProfilePage() {
             {can("recruiter") && <Button variant="ghost" className="text-destructive" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> Delete</Button>}
           </div>
         </div>
-        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-muted-foreground sm:pl-[72px]">
+        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-[0.8125rem] text-muted-foreground sm:pl-18">
           {c.email && <span className="inline-flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]"><Mail className="h-3.5 w-3.5 shrink-0" />{c.email}</span>}
           {c.phone && <span className="inline-flex items-center gap-1.5"><Phone className="h-3.5 w-3.5 shrink-0" />{c.phone}</span>}
           {c.location && <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 shrink-0" />{c.location}</span>}
@@ -224,7 +225,7 @@ export default function CandidateProfilePage() {
                       <span className="[overflow-wrap:anywhere]">{d.filename}</span>
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {d.is_duplicate ? "Duplicate upload" : `Version ${d.version_number ?? "—"}`}{d.is_active && " · Active"} · {formatDate(d.created_at)}
+                      {d.is_duplicate ? "Duplicate upload" : `Version ${d.version_number ?? "unknown"}`}{d.is_active && " · Active"} · {formatDate(d.created_at)}
                       {d.source === "email" && " · received by e-mail"}
                     </p>
                   </div>
@@ -272,7 +273,7 @@ export default function CandidateProfilePage() {
             <Card>
               <CardHeader title="Extraction checks" description="Values the AI returned that could not be found in the CV were discarded" />
               <CardBody>
-                <ul className="space-y-1 text-xs text-muted-foreground">{c.verification_notes.map((n, i) => <li key={i}>{n.replace(/_/g, " ")}</li>)}</ul>
+                <ul className="space-y-1 text-xs text-muted-foreground">{c.verification_notes.map((n, i) => <li key={i} className="[overflow-wrap:anywhere]">{readableNote(n)}</li>)}</ul>
               </CardBody>
             </Card>
           )}
@@ -340,4 +341,10 @@ function EditCandidate({ c, onClose }: { c: CandidateProfile; onClose: () => voi
       </div>
     </Dialog>
   );
+}
+
+/** "skill_not_in_source:content creation" -> "Skill not in source: content creation" */
+function readableNote(note: string): string {
+  const text = note.replace(/_/g, " ").replace(/\s*:\s*/, ": ").trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

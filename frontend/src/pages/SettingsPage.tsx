@@ -1,5 +1,5 @@
-/* featureos:sign-in-code@1.0.0 */
-import { useEffect, useRef, useState } from "react";
+/* featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 */
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -61,7 +61,8 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" description={isAdmin ? "Platform settings and accounts, managed by the super admin. Changes are recorded in the audit log" : "Your account. Platform settings are managed by the super admin"} actions={<Tabs value={tab} onChange={setTab} items={tabs} />} />
+      <PageHeader title="Settings" description={isAdmin ? "Platform settings and accounts, managed by the super admin. Changes are recorded in the audit log" : "Your account. Platform settings are managed by the super admin"} actions={tabs.length > 1 ? undefined : <Tabs value={tab} onChange={setTab} items={tabs} />} />
+      {tabs.length > 1 && <SectionSwitcher value={tab} onChange={setTab} items={tabs} />}
       {tab === "account" || !isAdmin ? <Account /> : tab === "platform" ? <PlatformOverview /> : tab === "gmail" ? <GmailSettings /> : tab === "email" ? <MailSettingsCard /> : q.isError ? <ErrorState error={q.error} /> : !q.data ? <Skeleton className="h-80" /> : (
         <>
           {tab === "scoring" && <ScoringInfo />}
@@ -186,7 +187,7 @@ function GmailSettings() {
             } />
           {g.mailboxes.length === 0 ? (
             <CardBody className="pt-1">
-              <div className="flex items-center gap-3 rounded-lg bg-sunken px-4 py-3 text-[13px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+              <div className="flex items-center gap-3 rounded-lg bg-sunken px-4 py-3 text-[0.8125rem] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
                 <Mail className="h-4 w-4 shrink-0" />
                 {g.configured ? "No mailbox yet. Click Add Gmail account and sign in with the HR mailbox" : "Save your Google credentials below, then add the HR mailbox"}
               </div>
@@ -199,7 +200,7 @@ function GmailSettings() {
                 return (
                   <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border px-5 py-3.5 last:border-b-0">
                     <span className={cn("live-dot shrink-0", TONE_TEXT[st.tone], st.live && "pulse")} />
-                    <div className="min-w-[200px] flex-1">
+                    <div className="min-w-50 flex-1">
                       <p className="text-sm font-medium [overflow-wrap:anywhere]">
                         {mailboxName(m)}
                         {m.label && <span className="ml-2 font-normal text-faint">{m.email}</span>}
@@ -212,12 +213,12 @@ function GmailSettings() {
                         <p className={cn("mt-1 text-xs [overflow-wrap:anywhere]", m.status === "reauth_required" ? "text-destructive" : "text-warning")}>{m.last_error}</p>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 max-sm:w-full max-sm:flex-nowrap max-sm:pl-6">
                       {m.connected ? (
                         <>
                           <Switch checked={m.enabled} label={`Import from ${m.email}`} disabled={update.isPending && busy(update.variables?.id)}
                             onChange={(v) => update.mutate({ id: m.id, body: { enabled: v } })} />
-                          <span className="mr-1 w-[52px] text-xs text-muted-foreground">{m.enabled ? "On" : "Paused"}</span>
+                          <span className="mr-1 text-xs text-muted-foreground sm:w-13">{m.enabled ? "On" : "Paused"}</span>
                           <Button variant="ghost" size="sm" disabled={!m.enabled} loading={check.isPending && busy(check.variables)}
                             onClick={() => check.mutate(m.id)}><RefreshCw className="h-3.5 w-3.5" /> Check now</Button>
                         </>
@@ -225,7 +226,7 @@ function GmailSettings() {
                         <Button size="sm" disabled={!g.configured} loading={connect.isPending && busy(connect.variables)}
                           onClick={() => connect.mutate(m.id)}><Mail className="h-3.5 w-3.5" /> Reconnect</Button>
                       )}
-                      <Button variant="ghost" size="icon" aria-label={`Edit ${m.email}`} onClick={() => setEditing(m)}><Pencil className="h-3.5 w-3.5" /></Button>
+                      <Button variant="ghost" size="icon" className="max-sm:ml-auto" aria-label={`Edit ${m.email}`} onClick={() => setEditing(m)}><Pencil className="h-3.5 w-3.5" /></Button>
                       <Button variant="ghost" size="icon" aria-label={`Remove ${m.email}`} className="text-faint hover:text-destructive"
                         onClick={() => setRemoving(m)}><Trash2 className="h-3.5 w-3.5" /></Button>
                     </div>
@@ -246,7 +247,7 @@ function GmailSettings() {
                 onChange={(e) => setClientId(e.target.value)} />
             </div>
             <div>
-              <Label htmlFor="gcs" hint={g.has_client_secret ? "(saved — leave empty to keep it)" : undefined}>Client secret</Label>
+              <Label htmlFor="gcs" hint={g.has_client_secret ? "(saved, leave empty to keep it)" : undefined}>Client secret</Label>
               <Input id="gcs" type="password" value={secret} autoComplete="new-password"
                 placeholder={g.has_client_secret ? "••••••••••••••••" : "GOCSPX-..."} onChange={(e) => setSecret(e.target.value)} />
             </div>
@@ -277,7 +278,7 @@ function GmailSettings() {
           <ol className="list-decimal space-y-2.5 pl-4 text-xs leading-relaxed text-muted-foreground">
             <li>Open <strong className="text-foreground">console.cloud.google.com</strong>, create a project, then go to <em>APIs &amp; Services → Library</em> and enable the <strong className="text-foreground">Gmail API</strong>.</li>
             <li>Open <em>OAuth consent screen</em>. Choose <strong className="text-foreground">Internal</strong> for a Google Workspace account, or <strong className="text-foreground">External</strong> for personal Gmail accounts. Add the scope <code className="text-foreground">gmail.readonly</code>.</li>
-            <li>External only: click <strong className="text-foreground">Publish app</strong> so the status is <em>In production</em>. In “Testing” mode Google expires the access every 7 days. Google shows an “unverified app” notice once per mailbox — choose <em>Advanced → Continue</em>.</li>
+            <li>External only: click <strong className="text-foreground">Publish app</strong> so the status is <em>In production</em>. In “Testing” mode Google expires the access every 7 days. Google shows an “unverified app” notice once per mailbox: choose <em>Advanced → Continue</em>.</li>
             <li>Open <em>Credentials → Create credentials → OAuth client ID</em>, type <strong className="text-foreground">Web application</strong>, and add the redirect URI shown on the left under <em>Authorized redirect URIs</em>.</li>
             <li>Paste the Client ID and Client secret here and save. Then click <strong className="text-foreground">Add Gmail account</strong> and sign in with an HR mailbox. Repeat for every mailbox that receives CVs, up to {g.max_mailboxes}.</li>
           </ol>
@@ -402,7 +403,7 @@ function AIKeyCard() {
       <CardHeader title="OpenAI API key"
         description="Used to read CVs and job descriptions, create embeddings and write AI summaries. Stored encrypted; it is never shown again or sent to the browser" />
       <CardBody className="space-y-4 pt-1 text-sm">
-        <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3.5 py-2.5 text-[13px]",
+        <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3.5 py-2.5 text-[0.8125rem]",
           c.configured ? "bg-sunken shadow-[inset_0_0_0_1px_var(--border)]" : "bg-warning-soft text-warning")}>
           {c.configured ? <CheckCircle2 className="h-4 w-4 shrink-0 text-success" /> : <AlertTriangle className="h-4 w-4 shrink-0" />}
           {c.configured ? (
@@ -416,7 +417,7 @@ function AIKeyCard() {
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
           <div>
             <Label htmlFor="aikey" hint={c.configured ? "(leave empty to keep the saved key)" : undefined}>{c.configured ? "Replace the API key" : "API key"}</Label>
-            <Input id="aikey" type="password" autoComplete="off" spellCheck={false} value={key} placeholder={c.configured ? `${c.key_hint} — saved` : "sk-..."}
+            <Input id="aikey" type="password" autoComplete="off" spellCheck={false} value={key} placeholder={c.configured ? `${c.key_hint} (saved)` : "sk-..."}
               onChange={(e) => setKey(e.target.value)} onKeyDown={(e) => e.key === "Enter" && canSave && save.mutate()} />
           </div>
           <div className="flex flex-wrap gap-2">
@@ -654,7 +655,7 @@ function AISettings({ data }: { data: SettingsData }) {
           </div>
           <div className="border-t border-border pt-4">
             <p className="text-sm font-medium">Re-embed all candidates</p>
-            <p className="mt-1 text-xs text-muted-foreground">Only needed if stored embeddings were made with another model (a warning appears above when they were). Uses stored structured data — CVs are not re-extracted.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Only needed if stored embeddings were made with another model (a warning appears above when they were). Uses stored structured data, so CVs are not re-extracted.</p>
             <Button variant="outline" className="mt-3" loading={reembed.isPending} onClick={() => reembed.mutate()}>Queue re-embedding</Button>
           </div>
         </CardBody>
@@ -733,7 +734,7 @@ function Users() {
         description="Super admin: platform settings and accounts (one only) · Recruiter: uploads, jobs, scoring, shortlists and deletions · User: read-only"
         action={<Button size="sm" onClick={() => setOpen(true)}>Add account</Button>} />
       <FilterBar isFiltered={list.isFiltered} onClear={list.clear} className="pt-0">
-        <SearchInput className="min-w-[200px] flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search name or email" label="Search accounts" />
+        <SearchInput className="min-w-50 flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search name or email" label="Search accounts" />
         <Select className="w-40" value={role} onChange={(v) => list.setFilter("role", v)} options={ROLE_FILTER_OPTIONS} aria-label="Role" />
         <Select className="w-36" value={active} onChange={(v) => list.setFilter("active", v)} options={ACTIVE_FILTER_OPTIONS} aria-label="Account status" />
       </FilterBar>
@@ -749,14 +750,14 @@ function Users() {
                 <Td>
                   <div className="flex min-w-0 items-center gap-3">
                     <Avatar name={u.full_name} size={28} />
-                    <span className="font-medium [overflow-wrap:anywhere]">{u.full_name}</span>
+                    <span className="min-w-32 font-medium [overflow-wrap:anywhere]">{u.full_name}</span>
                     {u.id === me?.id && <Badge>You</Badge>}
                   </div>
                 </Td>
                 <Td className="[overflow-wrap:anywhere]">{u.email}</Td>
                 <Td>
                   {u.role === "super_admin" ? (
-                    <span className="inline-flex items-center gap-1.5 text-[13px]"
+                    <span className="inline-flex items-center gap-1.5 text-[0.8125rem]"
                       title={u.managed_by_env ? "There is only one super admin. Its sign-in is set by SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD in the server's .env" : "There is only one super admin. Hand the role over with the server command transfer-super-admin."}>
                       <Lock className="h-3.5 w-3.5 text-faint" /> Super admin
                     </span>
@@ -841,7 +842,7 @@ function AuditLog() {
     <Card data-list>
       <CardHeader title="Audit log" description="Sign-ins, uploads, profile views, downloads, searches, deletions and configuration changes" />
       <FilterBar isFiltered={list.isFiltered} onClear={list.clear} className="pt-0">
-        <SearchInput className="min-w-[200px] flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search action, entity, details or IP" label="Search the audit log" />
+        <SearchInput className="min-w-50 flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search action, entity, details or IP" label="Search the audit log" />
         <Select className="w-48" value={action} onChange={(v) => list.setFilter("action", v)} options={categoryOptions} aria-label="Action type" />
         <Select className="w-44" value={user} onChange={(v) => list.setFilter("user", v)} options={userOptions} aria-label="User" />
         <Select className="w-40" value={period} onChange={(v) => list.setFilter("period", v)} options={PERIOD_OPTIONS} aria-label="Time period" />
@@ -858,7 +859,7 @@ function AuditLog() {
                 <Td className="whitespace-nowrap text-xs text-muted-foreground">{formatDate(a.created_at, true)}</Td>
                 <Td className="text-xs">{a.user ?? "System"}</Td>
                 <Td><Badge>{a.action}</Badge></Td>
-                <Td className="text-xs text-muted-foreground">{a.entity_type ? `${a.entity_type} ${a.entity_id ?? ""}` : "—"}</Td>
+                <Td className="text-xs text-muted-foreground">{a.entity_type ? `${a.entity_type} ${a.entity_id ?? ""}` : "None"}</Td>
                 <Td className="max-w-sm font-mono text-xs text-muted-foreground [word-break:break-all]">{Object.keys(a.details).length ? JSON.stringify(a.details) : ""}</Td>
               </tr>
             ))}
@@ -885,7 +886,7 @@ function Account() {
       <CardHeader title="My account" description={`${user?.full_name} · ${user?.email}`} action={<Badge tone="primary"><ShieldCheck className="h-3 w-3" />{roleLabel(user?.role)}</Badge>} />
       {user?.managed_by_env ? (
         <CardBody>
-          <div className="flex gap-3 rounded-xl bg-sunken p-4 text-[13px] leading-5 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+          <div className="flex gap-3 rounded-xl bg-sunken p-4 text-[0.8125rem] leading-5 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
             <Lock className="mt-0.5 h-4 w-4 shrink-0 text-faint" />
             <p>
               Your sign-in is set in the server's environment file. To change the password, edit{" "}
@@ -928,7 +929,7 @@ function PlatformOverview() {
   const total = Math.max(1, p.cvs_evaluated);
   const fig = (label: string, value: number, note?: React.ReactNode, i = 0) => (
     <div className="rise min-w-0 rounded-2xl bg-card px-4 py-3.5 shadow-card" style={{ ["--i" as string]: i }}>
-      <p className="text-[12.5px] text-faint">{label}</p>
+      <p className="text-[0.78125rem] text-faint">{label}</p>
       <p className="mt-1 text-2xl font-medium tracking-[-0.02em]"><CountUp value={value} delay={i * 50} /></p>
       {note && <p className="mt-0.5 text-xs text-faint [overflow-wrap:anywhere]">{note}</p>}
     </div>
@@ -937,16 +938,16 @@ function PlatformOverview() {
     <div className="space-y-3">
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="kpi-card kpi-lead rise min-h-0" style={{ ["--i" as string]: 0 }}>
-          <p className="text-[13px] text-white/75">CVs evaluated since the start</p>
-          <p className="mt-2 text-[44px] font-medium leading-[48px] tracking-[-0.035em]"><CountUp value={p.cvs_evaluated} /></p>
-          <p className="mt-1 text-[12.5px] text-white/70"><span className="font-medium text-white">{p.cvs_evaluated_last_30_days.toLocaleString()}</span> in the last 30 days</p>
+          <p className="text-[0.8125rem] text-white/75">CVs evaluated since the start</p>
+          <p className="mt-2 text-[2.75rem] font-medium leading-[3rem] tracking-[-0.035em]"><CountUp value={p.cvs_evaluated} /></p>
+          <p className="mt-1 text-[0.78125rem] text-white/70"><span className="font-medium text-white">{p.cvs_evaluated_last_30_days.toLocaleString()}</span> in the last 30 days</p>
           <div className="mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full bg-white/10">
             <span className="anim-grow-x h-full bg-white/85" style={{ width: `${(p.cvs_evaluated_by_source.upload / total) * 100}%` }} />
-            <span className="anim-grow-x h-full bg-[#7ee0d2]" style={{ width: `${(p.cvs_evaluated_by_source.email / total) * 100}%`, ["--i" as string]: 1 }} />
+            <span className="anim-grow-x h-full bg-[color-mix(in_oklab,var(--acc)_45%,white)]" style={{ width: `${(p.cvs_evaluated_by_source.email / total) * 100}%`, ["--i" as string]: 1 }} />
           </div>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/75">
             <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-white/85" />Uploaded {p.cvs_evaluated_by_source.upload.toLocaleString()}</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#7ee0d2]" />From the Gmail inbox {p.cvs_evaluated_by_source.email.toLocaleString()}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[color-mix(in_oklab,var(--acc)_45%,white)]" />From the Gmail inbox {p.cvs_evaluated_by_source.email.toLocaleString()}</span>
           </div>
         </div>
         <Card className="rise" style={{ ["--i" as string]: 1 }}>
@@ -977,7 +978,7 @@ function PlatformOverview() {
         <ul className="px-2 pb-2 text-sm">
           <li className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5">
             <span className="inline-flex items-center gap-2"><Mail className="h-4 w-4 text-faint" /> Gmail {p.gmail.mailboxes > 1 ? "inboxes" : "inbox"}</span>
-            <span className={cn("inline-flex items-center gap-1.5 text-[13px] [overflow-wrap:anywhere]", p.gmail.connected ? "text-foreground" : "text-faint")}>
+            <span className={cn("inline-flex items-center gap-1.5 text-[0.8125rem] [overflow-wrap:anywhere]", p.gmail.connected ? "text-foreground" : "text-faint")}>
               <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", p.gmail.connected ? (p.gmail.enabled ? "bg-success" : "bg-faint") : "bg-faint")} />
               {p.gmail.connected
                 ? `${p.gmail.mailboxes > 1 ? `${p.gmail.connected_mailboxes} of ${p.gmail.mailboxes} connected` : p.gmail.email}${p.gmail.enabled ? "" : " · paused"}${p.gmail.last_success_at ? ` · last import check ${relativeTime(p.gmail.last_success_at)}` : ""}`
@@ -986,7 +987,7 @@ function PlatformOverview() {
           </li>
           <li className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5">
             <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-faint" /> AI provider</span>
-            <span className={cn("inline-flex items-center gap-1.5 text-[13px]", p.ai_configured ? "text-foreground" : "text-warning")}>
+            <span className={cn("inline-flex items-center gap-1.5 text-[0.8125rem]", p.ai_configured ? "text-foreground" : "text-warning")}>
               <span className={cn("h-1.5 w-1.5 rounded-full", p.ai_configured ? "bg-success" : "bg-warning")} />
               {p.ai_configured ? `Configured · ${p.embedding_model}` : "No API key (Settings → AI & processing)"}
             </span>
@@ -1010,6 +1011,35 @@ function NumberField({ id, label, hint, min, max, value, onChange, note }: {
         onChange={(e) => onChange(e.target.value === "" ? Number.NaN : Number(e.target.value))} />
       {invalid ? <p className="mt-1.5 text-xs text-destructive">Enter a whole number from {min} to {max}</p>
         : note && <p className="mt-1.5 text-xs text-faint">{note}</p>}
+    </div>
+  );
+}
+
+/**
+ * The settings sections: tabs when all of them fit the page's width, otherwise (phones, tablets, a wide sidebar) one
+ * dropdown, so no section is ever hidden off the edge.
+ */
+function SectionSwitcher<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const measure = useRef<HTMLDivElement>(null);
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const check = () => setFits((measure.current?.scrollWidth ?? 0) <= el.clientWidth);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [items.length]);
+  return (
+    <div ref={box} className="relative -mt-3 mb-6 min-w-0">
+      {/* An invisible copy of the tabs, measured to decide (hidden from screen readers and the keyboard) */}
+      <div ref={measure} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 h-0 w-max overflow-hidden">
+        <Tabs value={value} onChange={() => undefined} items={items} />
+      </div>
+      {fits ? <Tabs value={value} onChange={onChange} items={items} />
+        : <Select className="w-full sm:w-72" value={value} onChange={onChange} options={items} aria-label="Settings section" />}
     </div>
   );
 }

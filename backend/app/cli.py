@@ -1,3 +1,4 @@
+# featureos:global-header@1.0.0
 """Administrative CLI (run on the server, from the backend folder).
 
     python -m app.cli migrate
@@ -75,6 +76,9 @@ def transfer_super_admin(email: str) -> None:
 
 
 def main() -> None:
+    from app.services.search import install_index_hooks
+
+    install_index_hooks()  # accounts created here appear in global search at once
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "migrate":
         print("Applied:", run_migrations() or "nothing (up to date)")

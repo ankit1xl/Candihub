@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -104,8 +105,8 @@ export default function MatchingPage() {
           <FilterBar isFiltered={list.isFiltered} onClear={list.clear} className="py-3.5">
             <Tabs value={(["", "50", "65", "80"].includes(minScore) ? minScore : "") as ScoreFilter} onChange={(v) => list.setFilter("min", v)}
               items={[{ value: "", label: "All" }, { value: "50", label: "Partial 50+" }, { value: "65", label: "Good 65+" }, { value: "80", label: "Strong 80+" }]} />
-            <SearchInput className="min-w-[180px] flex-1" value={q} onChange={(v) => list.setFilter("q", v)} placeholder="Search candidates" />
-            <Select size="sm" className="w-auto min-w-[220px]" value={mandatory} onChange={(v) => list.setFilter("mandatory", v)}
+            <SearchInput className="min-w-45 flex-1" value={q} onChange={(v) => list.setFilter("q", v)} placeholder="Search candidates" />
+            <Select size="sm" className="w-auto min-w-55" value={mandatory} onChange={(v) => list.setFilter("mandatory", v)}
               options={MANDATORY_OPTIONS} aria-label="Mandatory status filter" />
           </FilterBar>
 
@@ -122,14 +123,14 @@ export default function MatchingPage() {
             ) : <NoMatches noun="candidates" onClear={list.clear} />
           ) : (
             <>
-              <Table className={cn("transition-opacity duration-150", data.isPlaceholderData && "opacity-60")}>
+              <Table className={cn("tbl-wide transition-opacity duration-150", data.isPlaceholderData && "opacity-60")}>
                 <thead>
                   <tr>
                     <Th className="w-10 pr-0"><span className="sr-only">Select</span></Th>
                     <Th className="w-10 pl-2">#</Th>
                     <Th>Candidate</Th>
                     <Th>Score</Th>
-                    <Th className="min-w-[180px]">Breakdown</Th>
+                    <Th className="min-w-45">Breakdown</Th>
                     <Th>Skill groups</Th>
                     <Th className="w-12 px-2"><span className="sr-only">Shortlist</span></Th>
                   </tr>
@@ -147,7 +148,7 @@ export default function MatchingPage() {
                           <Avatar name={r.candidate_name} size={34} />
                           <div className="min-w-0">
                             <p className="[overflow-wrap:anywhere] font-medium">{r.candidate_name || `Candidate #${r.candidate_id}`}</p>
-                            <p className="max-w-[220px] [overflow-wrap:anywhere] text-[12.5px] text-faint">{r.current_role || "—"} · {formatMonths(r.relevant_experience_months)} relevant</p>
+                            <p className="max-w-[13.75rem] [overflow-wrap:anywhere] text-[0.78125rem] text-faint">{r.current_role || "No role listed"} · {formatMonths(r.relevant_experience_months)} relevant</p>
                             <div className="mt-1"><MandatoryBadge status={r.mandatory_requirement_status} /></div>
                           </div>
                         </div>
@@ -159,7 +160,7 @@ export default function MatchingPage() {
                         </div>
                       </Td>
                       <Td>
-                        <div className="grid w-[180px] grid-cols-[44px_1fr_22px] items-center gap-x-2 gap-y-1 text-[11.5px]">
+                        <div className="grid w-45 grid-cols-[44px_1fr_22px] items-center gap-x-2 gap-y-1 text-[0.71875rem]">
                           {CRITERIA.filter((c) => r.criteria[c.key]?.applicable).map((c) => (
                             <Fragment key={c.key}>
                               <span className="[overflow-wrap:anywhere] text-faint">{c.short}</span>
@@ -172,7 +173,7 @@ export default function MatchingPage() {
                         </div>
                       </Td>
                       <Td>
-                        <div className="flex max-w-[250px] flex-wrap gap-1">
+                        <div className="flex max-w-[15.625rem] flex-wrap gap-1">
                           {r.required_groups.filter((g) => g.credit >= 25).sort((a, b) => b.credit - a.credit).slice(0, 4).map((g) => <GroupChip key={g.id} name={g.name} status={g.status} />)}
                           {r.missing_skills.length > 0 && <span className="w-full text-xs text-faint">{r.missing_skills.length} of {r.required_groups.length} without evidence</span>}
                         </div>
@@ -199,16 +200,16 @@ export default function MatchingPage() {
                     <Link to={`/candidates/${s.candidate_id}`} className="flex items-center gap-3 rounded-[10px] px-3 py-2 text-sm transition-colors hover:bg-hover">
                       <Avatar name={s.candidate_name} size={26} />
                       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{s.candidate_name || `Candidate #${s.candidate_id}`}</span>
-                      <span className="tabular text-xs text-faint">{s.match_score !== null ? Math.round(s.match_score) : "—"}</span>
+                      <span className="tabular text-xs text-faint">{s.match_score !== null ? Math.round(s.match_score) : "Not scored"}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
-            ) : <CardBody><p className="text-[13px] text-faint">Star candidates in the ranking to shortlist them</p></CardBody>}
+            ) : <CardBody><p className="text-[0.8125rem] text-faint">Star candidates in the ranking to shortlist them</p></CardBody>}
           </Card>
           <Card className="rise" style={{ ["--i" as string]: 4 }}>
             <CardHeader title="Requirements" />
-            <CardBody className="space-y-4 text-[13px]">
+            <CardBody className="space-y-4 text-[0.8125rem]">
               <ReqGroups title="Required skill groups" items={groups("required_skill")} />
               <ReqGroups title="Preferred skill groups" items={groups("preferred_skill")} />
               {groups("responsibility").length > 0 && (
@@ -232,7 +233,7 @@ type ScoreFilter = "" | "50" | "65" | "80";
 
 function Pill({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-[7px] bg-sunken px-2.5 py-0.5 text-[12.5px] leading-[18px] [overflow-wrap:anywhere] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+    <span className="inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-[7px] bg-sunken px-2.5 py-0.5 text-[0.78125rem] leading-[1.125rem] [overflow-wrap:anywhere] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
       {children}
     </span>
   );
@@ -297,7 +298,7 @@ function ResultDrawer({ r, onClose, onShortlist, canEdit }: { r: MatchResultItem
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2"><span className="tabular text-xs text-faint">Rank #{r.rank}</span><BandBadge band={r.band} label={r.band_label} /></div>
             <h2 className="[overflow-wrap:anywhere] text-xl font-medium leading-7 tracking-[-0.01em]">{r.candidate_name || `Candidate #${r.candidate_id}`}</h2>
-            <p className="[overflow-wrap:anywhere] text-[13px] text-faint">{r.current_role || "—"}{r.location ? ` · ${r.location}` : ""}</p>
+            <p className="[overflow-wrap:anywhere] text-[0.8125rem] text-faint">{r.current_role || "No role listed"}{r.location ? ` · ${r.location}` : ""}</p>
           </div>
           <Button variant="ghost" size="icon" onClick={close} aria-label="Close" className="text-faint hover:text-foreground"><X /></Button>
         </div>
@@ -309,13 +310,13 @@ function ResultDrawer({ r, onClose, onShortlist, canEdit }: { r: MatchResultItem
           </div>
 
           <section>
-            <h3 className="mb-3 text-[13px] font-medium text-muted-foreground">Why this score</h3>
-            <ul className="space-y-2 text-sm leading-6">{r.summary.map((s, i) => <li key={i} className="flex gap-3"><span className="mt-[11px] h-1 w-1 shrink-0 rounded-full bg-faint" />{s}</li>)}</ul>
+            <h3 className="mb-3 text-[0.8125rem] font-medium text-muted-foreground">Why this score</h3>
+            <ul className="space-y-2 text-sm leading-6">{r.summary.map((s, i) => <li key={i} className="flex gap-3"><span className="mt-2.75 h-1 w-1 shrink-0 rounded-full bg-faint" />{s}</li>)}</ul>
             <p className="mt-2 text-xs leading-5 text-faint">The score measures documented alignment with the job requirements, not the probability of success in the role.</p>
           </section>
 
           <section className="space-y-3.5">
-            <h3 className="text-[13px] font-medium text-muted-foreground">Criterion breakdown</h3>
+            <h3 className="text-[0.8125rem] font-medium text-muted-foreground">Criterion breakdown</h3>
             {CRITERIA.map((c) => {
               const cr = r.criteria[c.key];
               return cr ? <CriterionBar key={c.key} label={c.label} score={cr.score} upper={cr.upper} applicable={cr.applicable} weight={cr.weight} /> : null;
@@ -324,7 +325,7 @@ function ResultDrawer({ r, onClose, onShortlist, canEdit }: { r: MatchResultItem
 
           {r.mandatory_items.length > 0 && (
             <section>
-              <h3 className="mb-3 text-[13px] font-medium text-muted-foreground">Mandatory requirements</h3>
+              <h3 className="mb-3 text-[0.8125rem] font-medium text-muted-foreground">Mandatory requirements</h3>
               <ul className="space-y-2">
                 {r.mandatory_items.map((m) => (
                   <li key={m.requirement} className="flex items-center justify-between gap-2 text-sm">
@@ -334,13 +335,13 @@ function ResultDrawer({ r, onClose, onShortlist, canEdit }: { r: MatchResultItem
                 ))}
               </ul>
               {r.mandatory_items.some((m) => m.status === "missing_evidence") && (
-                <p className="mt-2 text-xs text-faint">"{mandatoryItemLabel("missing_evidence")}" means the CV does not mention it — not a confirmed mismatch.</p>
+                <p className="mt-2 text-xs text-faint">"{mandatoryItemLabel("missing_evidence")}" means the CV does not mention it. That is not a confirmed mismatch.</p>
               )}
             </section>
           )}
 
           <section className="space-y-3">
-            <h3 className="text-[13px] font-medium text-muted-foreground">Skill groups</h3>
+            <h3 className="text-[0.8125rem] font-medium text-muted-foreground">Skill groups</h3>
             <GroupList groups={r.required_groups} />
             {r.preferred_groups.length > 0 && (
               <>
@@ -352,7 +353,7 @@ function ResultDrawer({ r, onClose, onShortlist, canEdit }: { r: MatchResultItem
           </section>
 
           <section>
-            <h3 className="mb-3 text-[13px] font-medium text-muted-foreground">Supporting evidence from the CV</h3>
+            <h3 className="mb-3 text-[0.8125rem] font-medium text-muted-foreground">Supporting evidence from the CV</h3>
             {r.supporting_evidence.length === 0 ? <p className="text-sm text-faint">No direct evidence quotes available</p> : (
               <ul className="space-y-2.5">
                 {r.supporting_evidence.map((e, i) => (
@@ -364,7 +365,7 @@ function ResultDrawer({ r, onClose, onShortlist, canEdit }: { r: MatchResultItem
                       </span>
                     </div>
                     {e.matched_items && e.matched_items.length > 0 && <p className="mb-1 text-xs text-faint">Matched: {e.matched_items.join(", ")}</p>}
-                    <p className="text-[13.5px] leading-[22px] text-muted-foreground">“<span className="evidence-mark">{e.cv_text}</span>”</p>
+                    <p className="text-[0.84375rem] leading-[1.375rem] text-muted-foreground">“<span className="evidence-mark">{e.cv_text}</span>”</p>
                     {r.active_document_id && (
                       <button type="button" className="mt-2 text-xs text-primary hover:underline" onClick={() => setPreview({ text: e.cv_text.replace(/^…|…$/g, "").slice(0, 80) })}>Find in CV</button>
                     )}

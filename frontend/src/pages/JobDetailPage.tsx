@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,6 +7,7 @@ import { AlertTriangle, ArrowLeft, Archive, CheckCircle2, Loader2, Plus, Refresh
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { JobDetail, Requirement, RequirementKind } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { Badge, Button, Card, CardBody, CardHeader, ErrorState, Input, Label, Skeleton, Switch, Textarea } from "@/components/ui";
 import { ScoringModelCard } from "@/components/ScoringModel";
 import { JOB_STATUS } from "./JobsPage";
@@ -14,7 +16,7 @@ type Group = { kind: RequirementKind; title: string; hint: string; skill: boolea
 
 const GROUPS: Group[] = [
   { kind: "required_skill", title: "Required skill groups", skill: true, mandatory: true, placeholder: "e.g. Vector databases",
-    hint: "Each group lists interchangeable skills — a candidate needs one of them. Core groups count double." },
+    hint: "Each group lists interchangeable skills, and a candidate needs one of them. Core groups count double." },
   { kind: "preferred_skill", title: "Preferred skill groups", skill: true, mandatory: false, placeholder: "e.g. Frontend",
     hint: "Nice-to-have skills." },
   { kind: "responsibility", title: "Responsibilities", skill: false, mandatory: false, placeholder: "e.g. Build and maintain REST APIs",
@@ -114,11 +116,11 @@ export default function JobDetailPage() {
 
   return (
     <>
-      <Link to="/jobs" className="group mb-3 inline-flex items-center gap-1 text-[13px] text-faint transition-colors hover:text-foreground"><ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" /> Jobs</Link>
+      <Link to="/jobs" className="group mb-3 inline-flex items-center gap-1 text-[0.8125rem] text-faint transition-colors hover:text-foreground"><ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" /> Jobs</Link>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-[28px] font-medium leading-9 tracking-[-0.02em]">{job.title}</h1>
+            <h1 className="text-[1.75rem] font-medium leading-9 tracking-[-0.02em]">{job.title}</h1>
             <Badge tone={JOB_STATUS[job.status].tone}>{busy && <Loader2 className="h-3 w-3 animate-spin" />}{JOB_STATUS[job.status].label}</Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -131,7 +133,7 @@ export default function JobDetailPage() {
         <div className="flex flex-wrap gap-2">
           {editable && job.raw_text && job.status !== "processing" && <Button variant="ghost" onClick={() => reextract.mutate()} loading={reextract.isPending}><RefreshCw className="h-4 w-4" /> Re-extract</Button>}
           {editable && <Button variant="ghost" onClick={() => archive.mutate(job.status !== "archived")}><Archive className="h-4 w-4" /> {job.status === "archived" ? "Restore" : "Archive"}</Button>}
-          {editable && dirty && <Button variant="outline" loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => toast.success("Changes saved — confirm again to update the search"), onError: (e) => toast.error(e instanceof Error ? e.message : "Save failed") })}>Save changes</Button>}
+          {editable && dirty && <Button variant="outline" loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => toast.success("Changes saved. Confirm again to update the search"), onError: (e) => toast.error(e instanceof Error ? e.message : "Save failed") })}>Save changes</Button>}
           {editable && (job.status === "review" || job.status === "failed" || (job.status === "ready" && dirty)) && (
             <Button loading={confirm.isPending} onClick={() => confirm.mutate()}><CheckCircle2 className="h-4 w-4" /> Confirm requirements</Button>
           )}
@@ -143,11 +145,11 @@ export default function JobDetailPage() {
         <div className="mb-6 flex gap-2 rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive"><AlertTriangle className="h-4 w-4 shrink-0" />{job.error_message}</div>
       )}
       {job.embedded_instructions_detected && (
-        <div className="mb-6 flex gap-2 rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning"><AlertTriangle className="h-4 w-4 shrink-0" />The job description contained text that looked like instructions to the AI. It was ignored — please double-check the requirements.</div>
+        <div className="mb-6 flex gap-2 rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning"><AlertTriangle className="h-4 w-4 shrink-0" />The job description contained text that looked like instructions to the AI. It was ignored, so please double-check the requirements.</div>
       )}
 
       {job.status === "processing" ? (
-        <Card className="p-10 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" /><p className="mt-3 text-sm text-muted-foreground">Extracting requirements — this usually takes a few seconds.</p></Card>
+        <Card className="p-10 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" /><p className="mt-3 text-sm text-muted-foreground">Extracting requirements. This usually takes a few seconds.</p></Card>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-6">
@@ -185,7 +187,7 @@ export default function JobDetailPage() {
                       g.skill ? (
                         <div key={i} className="rounded-lg border border-border p-3">
                           <div className="flex flex-wrap items-center gap-2">
-                            <Input className="min-w-[180px] flex-1 font-medium" value={r.text} placeholder={g.placeholder} disabled={!editable}
+                            <Input className="min-w-0 flex-1 basis-full font-medium sm:min-w-45 sm:basis-0" value={r.text} placeholder={g.placeholder} disabled={!editable}
                               onChange={(e) => update(i, { text: e.target.value })} aria-label="Group name" />
                             <label className="flex items-center gap-1.5 text-xs text-muted-foreground" title="Core groups define the role and count double">
                               <Switch checked={r.is_core} disabled={!editable} onChange={(v) => update(i, { is_core: v })} label="Core" /> Core
@@ -195,20 +197,20 @@ export default function JobDetailPage() {
                                 <Switch checked={r.is_mandatory} disabled={!editable} onChange={(v) => update(i, { is_mandatory: v })} label="Mandatory" /> Mandatory
                               </label>
                             )}
-                            {editable && <Button variant="ghost" size="icon" onClick={() => remove(i)} aria-label="Remove group"><Trash2 className="h-4 w-4" /></Button>}
+                            {editable && <Button variant="ghost" size="icon" className="ml-auto sm:ml-0" onClick={() => remove(i)} aria-label="Remove group"><Trash2 className="h-4 w-4" /></Button>}
                           </div>
                           <Input className="mt-2 text-xs" value={r.itemsText ?? ""} disabled={!editable} placeholder="Alternatives, comma separated (e.g. Pinecone, Qdrant, ChromaDB)"
                             onChange={(e) => update(i, { itemsText: e.target.value })} aria-label="Skills in this group" />
                         </div>
                       ) : (
-                        <div key={i} className="flex items-center gap-2">
-                          <Input value={r.text} placeholder={g.placeholder} disabled={!editable} onChange={(e) => update(i, { text: e.target.value })} aria-label={g.title} />
+                        <div key={i} className={cn("flex items-center gap-2", g.mandatory && "flex-wrap sm:flex-nowrap")}>
+                          <Input className={cn("min-w-0", g.mandatory && "basis-full sm:basis-auto")} value={r.text} placeholder={g.placeholder} disabled={!editable} onChange={(e) => update(i, { text: e.target.value })} aria-label={g.title} />
                           {g.mandatory && (
                             <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                               <Switch checked={r.is_mandatory} disabled={!editable} onChange={(v) => update(i, { is_mandatory: v })} label="Mandatory" /> Mandatory
                             </label>
                           )}
-                          {editable && <Button variant="ghost" size="icon" onClick={() => remove(i)} aria-label="Remove"><Trash2 className="h-4 w-4" /></Button>}
+                          {editable && <Button variant="ghost" size="icon" className={cn("shrink-0", g.mandatory && "ml-auto sm:ml-0")} onClick={() => remove(i)} aria-label="Remove"><Trash2 className="h-4 w-4" /></Button>}
                         </div>
                       ),
                     )}

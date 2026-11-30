@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 @import "tailwindcss";
 @import "@fontsource-variable/google-sans/wght.css";
 @import "@fontsource-variable/google-sans-code/wght.css";
@@ -24,13 +25,26 @@
   --hover: rgb(0 0 0 / 0.035);
   --border: rgb(0 0 0 / 0.075);
   --input: rgb(0 0 0 / 0.12);
-  --primary: #0d8a7e;
-  --primary-hover: #0b7a6f;
-  --primary-foreground: #ffffff;
-  --primary-soft: color-mix(in oklab, #0d8a7e 11%, white);
-  --primary-mid: color-mix(in oklab, #0d8a7e 55%, white);
+  /* Accent (Display settings in the global header). The chosen colour arrives as --acc-light / --acc-dark and the text
+     colour that reads on it as --acc-fg-light / --acc-fg-dark, set on <html> before first paint (index.html) and live
+     by src/lib/display.ts. These defaults are Candihub teal. Every brand token below derives from --acc, so the whole
+     app follows the choice, including pages drawn in a forced-dark frame. */
+  --acc-light: #0c8276;
+  --acc-dark: #2fc4b2;
+  --acc-fg-light: #ffffff;
+  --acc-fg-dark: #0c0c0e;
+  --acc: var(--acc-light);
+  --acc-fg: var(--acc-fg-light);
+  --acc-ink: color-mix(in srgb, var(--acc) 72%, #000);
+  --acc-soft: color-mix(in srgb, var(--acc) 10%, #fff);
+  --acc-line: color-mix(in srgb, var(--acc) 30%, rgb(0 0 0 / 0.12));
+  --primary: var(--acc);
+  --primary-hover: color-mix(in oklab, var(--acc) 88%, #000);
+  --primary-foreground: var(--acc-fg);
+  --primary-soft: color-mix(in oklab, var(--acc) 11%, white);
+  --primary-mid: color-mix(in oklab, var(--acc) 55%, white);
   --accent: #ececee;
-  --ring: rgb(13 138 126 / 0.35);
+  --ring: color-mix(in srgb, var(--acc) 35%, transparent);
   --destructive: #c9302c;
   --destructive-soft: #fcefee;
   --success: #18884a;
@@ -44,7 +58,19 @@
   --sh-card: 0 0 0 1px rgb(0 0 0 / 0.07);
   --sh-raise: 0 0 0 1px rgb(0 0 0 / 0.07), 0 1px 2px rgb(0 0 0 / 0.05);
   --sh-pop: 0 0 0 1px rgb(0 0 0 / 0.06), 0 12px 32px -6px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.05);
-  --ink: #0b2a27;
+  --ink: color-mix(in oklab, var(--acc) 22%, #041311);
+  /* Search match highlight: never the accent, so "matched" never reads as "selected" */
+  --mark-bg: #fde68a;
+  --mark-fg: #5b3d00;
+  --online: #22a06b;
+  --scrim: rgb(15 17 19 / 0.45);
+  /* Global header: the raised pill, its tooltips and the unread badge (the badge keeps one red in both themes) */
+  --sh-pill: 0 0 0 1px rgb(0 0 0 / 0.07), 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 16px -10px rgb(0 0 0 / 0.25);
+  --tooltip-bg: #1c1c20;
+  --tooltip-fg: #f3f3f4;
+  --badge-from: #e0634b;
+  --badge-to: #c13f28;
+  --badge-glow: 0 2px 6px -1px rgb(193 63 40 / 0.5);
 }
 
 .dark {
@@ -60,13 +86,18 @@
   --hover: rgb(255 255 255 / 0.045);
   --border: rgb(255 255 255 / 0.075);
   --input: rgb(255 255 255 / 0.12);
-  --primary: #2fc4b2;
-  --primary-hover: #4fd3c2;
-  --primary-foreground: #04201d;
-  --primary-soft: color-mix(in oklab, #2fc4b2 14%, #18181b);
-  --primary-mid: color-mix(in oklab, #2fc4b2 55%, #18181b);
+  --acc: var(--acc-dark);
+  --acc-fg: var(--acc-fg-dark);
+  --acc-ink: color-mix(in srgb, var(--acc) 50%, #fff);
+  --acc-soft: color-mix(in srgb, var(--acc) 16%, transparent);
+  --acc-line: color-mix(in srgb, var(--acc) 42%, transparent);
+  --primary: var(--acc);
+  --primary-hover: color-mix(in oklab, var(--acc) 82%, #fff);
+  --primary-foreground: var(--acc-fg);
+  --primary-soft: color-mix(in oklab, var(--acc) 14%, #18181b);
+  --primary-mid: color-mix(in oklab, var(--acc) 55%, #18181b);
   --accent: #26262a;
-  --ring: rgb(47 196 178 / 0.45);
+  --ring: color-mix(in srgb, var(--acc) 45%, transparent);
   --destructive: #f26d6d;
   --destructive-soft: #2b1617;
   --success: #4ade80;
@@ -80,7 +111,31 @@
   --sh-card: 0 0 0 1px rgb(255 255 255 / 0.07);
   --sh-raise: 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.04);
   --sh-pop: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 40px -8px rgb(0 0 0 / 0.7);
-  --ink: #0d2421;
+  --ink: color-mix(in oklab, var(--acc) 20%, #06100f);
+  --mark-bg: #5c4708;
+  --mark-fg: #ffe9a3;
+  --scrim: rgb(0 0 0 / 0.55);
+  --sh-pill: 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.04), 0 6px 16px -10px rgb(0 0 0 / 0.7);
+  --tooltip-bg: #2c2c31;
+  --tooltip-fg: #f3f3f4;
+}
+
+/* Text size (Display settings): every size in the app is in rem, so the root size scales every page.
+   Medium is the browser's own size (normally 16px), exactly as before; Small and Large follow the spec's 13.5 / 15 /
+   16.6 ratio. */
+html[data-size="s"] {
+  font-size: 90%;
+}
+html[data-size="l"] {
+  font-size: 110.667%;
+}
+/* Spacing (Display settings): Tailwind's --spacing drives every padding, gap and control height in the app.
+   Compact, Default and Roomy give 32 / 36 / 40px controls. */
+html[data-density="compact"] {
+  --spacing: 0.2222rem;
+}
+html[data-density="roomy"] {
+  --spacing: 0.2778rem;
 }
 
 @theme inline {
@@ -138,8 +193,8 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -214,7 +269,7 @@ svg.lucide {
 
 /* Card header followed by a body: one gap, not two paddings */
 .card-h + .card-b {
-  padding-top: 4px;
+  padding-top: var(--spacing);
 }
 
 /* ---------------------------------------------------------------- motion */
@@ -372,12 +427,12 @@ svg.lucide {
   position: relative;
   display: flex;
   min-width: 0;
-  min-height: 148px;
+  min-height: 9.25rem;
   flex-direction: column;
   overflow: hidden;
   border-radius: 16px;
   background: var(--card);
-  padding: 16px 16px 14px;
+  padding: calc(var(--spacing) * 4) calc(var(--spacing) * 4) calc(var(--spacing) * 3.5);
   box-shadow: var(--sh-card), 0 1px 2px rgb(0 0 0 / 0.03);
   transition: box-shadow 250ms cubic-bezier(0.23, 1, 0.32, 1), translate 250ms cubic-bezier(0.23, 1, 0.32, 1);
 }
@@ -458,7 +513,7 @@ svg.lucide {
   height: 11px;
   margin-bottom: 2px;
   border-radius: 9999px;
-  background: #d7efeb;
+  background: color-mix(in srgb, var(--acc-light) 16%, #fff);
 }
 .cv-sheet:nth-child(1) { transform: rotate(-13deg) translateX(-8px); animation-delay: 150ms; }
 .cv-sheet:nth-child(2) { transform: rotate(-2deg); animation-delay: 250ms; }
@@ -495,6 +550,22 @@ svg.lucide {
 .tbl tbody tr:nth-child(n + 9) { animation-delay: 280ms; }
 .tbl tbody tr:last-child td {
   border-bottom: 0;
+}
+/* A long word in a table may still break when it has to, but no column is squeezed below its longest word: with
+   overflow-wrap: anywhere, a narrow screen squeezed names down to one letter per line. On phones a table keeps a
+   readable width and scrolls sideways inside its card instead. */
+.tbl td,
+.tbl td * {
+  overflow-wrap: break-word !important;
+}
+@media (max-width: 767px) {
+  .tbl {
+    min-width: 40rem;
+  }
+  /* The candidate scores table has seven columns, one of them a list of skill groups */
+  .tbl-wide .tbl {
+    min-width: 60rem;
+  }
 }
 
 /* Hatched band for "up to, if unknown evidence is confirmed" in score bars */

@@ -1,3 +1,4 @@
+# featureos:global-header@1.0.0
 """Background worker: polls the job queue and runs the CV / JD pipelines.
 
 Run standalone with ``python -m app.worker.runner`` or embedded in the API process
@@ -22,6 +23,7 @@ from app.models import Candidate, CandidateDocument, JobDescription, ProcessingJ
 from app.processing.cv_pipeline import PipelineError, process_cv_document, reembed_candidate
 from app.processing.jd_pipeline import embed_job, extract_job
 from app.processing.text_extraction import ExtractionError
+from app.services import notifications, search
 from app.worker import queue
 
 log = logging.getLogger("ats.worker")
@@ -47,9 +49,25 @@ def _on_final_failure(job, message: str) -> None:
         if job["document_id"]:
             db.execute(update(CandidateDocument).where(CandidateDocument.id == job["document_id"])
                        .values(status="failed", error_message=message[:2000], updated_at=func.now()))
+            if job["job_type"] == "cv_process":
+                _notify_cv_failed(db, job["document_id"])
         if job["job_description_id"]:
             db.execute(update(JobDescription).where(JobDescription.id == job["job_description_id"])
                        .values(status="failed", error_message=message[:2000]))
+    if job["job_description_id"]:
+        search.refresh([("jobs", job["job_description_id"])])  # a bulk update is not seen by the ORM hooks
+
+
+def _notify_cv_failed(db, document_id: int) -> None:
+    """Bell: the person who uploaded the CV hears that it failed; CVs from the HR inbox go to the super admin."""
+    doc = db.get(CandidateDocument, document_id)
+    if doc is None:
+        return
+    to = [doc.uploaded_by] if doc.uploaded_by else notifications.admin_ids(db)
+    notifications.notify(db, to, "cv_failed", [
+        notifications.part(doc.original_filename or "A CV", bold=True),
+        notifications.part(" could not be processed. Open the Processing center to see why or retry it"),
+    ], "/processing")
 
 
 def _on_retry(job, message: str) -> None:
@@ -211,6 +229,7 @@ class Worker:
         last_retention = last_rescore = 0.0
         while not self._stop.is_set():
             try:
+                search.reconcile_nightly()  # search-reconcile: once a night from 02:00, in one process
                 with session_scope() as db:
                     n = queue.recover_stale(db)
                 if n:
@@ -243,6 +262,7 @@ class Worker:
             self._stop.wait(5)
 
     def start(self) -> None:
+        search.install_index_hooks()  # documents processed here appear in global search at once
         n = self.scale()
         services = [(self._maintenance, "ats-maintenance"), (self._mailbox, "ats-mailbox")]
         if not self.fixed_threads:

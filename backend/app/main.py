@@ -1,3 +1,4 @@
+# featureos:global-header@1.0.0
 """FastAPI application entry point: ``uvicorn app.main:app``."""
 
 from __future__ import annotations
@@ -13,12 +14,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
 
-from app.api import admin, auth, candidates, documents, jobs, matching, pipeline
+from app.api import admin, auth, candidates, documents, jobs, matching, notifications, pipeline
+from app.api import search as search_api
 from app.config import get_settings
 from app.db import session_scope
 from app.migrate import run_migrations
 from app.models import User
-from app.services import ai_credentials, settings_service
+from app.services import ai_credentials, search, settings_service
 from app.services.super_admin import sync_super_admin
 
 log = logging.getLogger("ats")
@@ -53,6 +55,10 @@ def bootstrap() -> None:
         if adopted:
             log.info("Adopted %s from the environment into Settings → AI & processing; "
                      "remove WORKER_THREADS / AI_MAX_CONCURRENCY from .env", adopted)
+        # Global search: fill the index for modules that are empty or whose provider changed (search-backfill).
+        filled = search.backfill_if_needed(db)
+        if filled:
+            log.info("Search index filled: %s", ", ".join(f"{m} {n}" for m, n in filled.items()))
         if db.execute(select(func.count(User.id))).scalar_one() == 0:
             log.warning("No users exist. Set SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD in backend/.env "
                         "or run: python -m app.cli create-super-admin")
@@ -73,7 +79,7 @@ async def lifespan(app: FastAPI):
 
 
 settings = get_settings()
-app = FastAPI(title="Candihub — ATS & candidate matching", version="1.0.0", lifespan=lifespan,
+app = FastAPI(title="Candihub: ATS & candidate matching", version="1.0.0", lifespan=lifespan,
               docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.add_middleware(
     CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
@@ -96,7 +102,11 @@ async def security_middleware(request: Request, call_next):
     return response
 
 
-for r in (auth.router, documents.router, candidates.router, jobs.router, matching.router, admin.router, pipeline.router):
+# Keep the global search index in step with every write made through the ORM in this process.
+search.install_index_hooks()
+
+for r in (auth.router, documents.router, candidates.router, jobs.router, matching.router, admin.router, pipeline.router,
+          search_api.router, notifications.router):
     app.include_router(r, prefix="/api")
 
 

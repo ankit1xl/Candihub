@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import iconUrl from "@/assets/brand/candihub-icon.png";
 import logoUrl from "@/assets/brand/candihub-logo.svg";
 import logoDarkUrl from "@/assets/brand/candihub-logo-dark.svg";
@@ -32,7 +33,7 @@ export function Wordmark({ sub }: { sub?: string }) {
     <div className="flex items-center gap-3">
       <BrandMark className="h-9 w-9" />
       <div className="min-w-0">
-        <BrandLogo className="h-[22px]" />
+        <BrandLogo className="h-5.5" />
         {sub && <p className="mt-1 truncate text-xs leading-4 text-muted-foreground">{sub}</p>}
       </div>
     </div>

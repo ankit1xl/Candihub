@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import { useCallback, useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -68,7 +69,7 @@ export default function UploadPage() {
       setRejected((r) => [...res.results.filter((x) => x.status === "rejected"), ...r]);
       const { queued = 0, duplicate = 0, rejected: rej = 0 } = res.counts;
       toast.success(`${queued} queued for processing${duplicate ? `, ${duplicate} duplicate` : ""}${rej ? `, ${rej} rejected` : ""}.`, {
-        description: "Processing continues in the background — you can leave this page.",
+        description: "Processing continues in the background, so you can leave this page.",
       });
       qc.invalidateQueries({ queryKey: ["documents"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
@@ -126,7 +127,7 @@ export default function UploadPage() {
           tabIndex={0}
           onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && inputRef.current?.click()}
           className={cn(
-            "flex min-h-[220px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed bg-card px-6 text-center transition-colors",
+            "flex min-h-55 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed bg-card px-6 text-center transition-colors",
             dragging ? "border-primary bg-primary-soft" : "border-input hover:border-primary/60 hover:bg-muted/40",
           )}
         >
@@ -171,7 +172,7 @@ export default function UploadPage() {
         <Card className="mt-6 p-4">
           <div className="mb-2 flex items-center justify-between text-sm">
             <span className="font-medium">This session: <span className="tabular">{batchDone} of {batchTotal}</span> finished</span>
-            <span className="text-xs text-muted-foreground">Processing runs on the server — closing the browser will not stop it.</span>
+            <span className="text-xs text-muted-foreground">Processing runs on the server, so closing the browser will not stop it.</span>
           </div>
           <Progress value={(batchDone / batchTotal) * 100} tone={batchDone === batchTotal ? "success" : "primary"} />
         </Card>
@@ -198,7 +199,7 @@ export default function UploadPage() {
           action={<Link to="/processing" className="text-xs text-primary hover:underline">Processing center</Link>}
         />
         <FilterBar isFiltered={list.isFiltered} onClear={list.clear} className="pt-0">
-          <SearchInput className="min-w-[200px] flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search file or candidate" label="Search documents" />
+          <SearchInput className="min-w-50 flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search file or candidate" label="Search documents" />
           <Select className="w-40" value={status} onChange={(v) => list.setFilter("status", v)} options={STATUS_OPTIONS} aria-label="Status" />
           <Select className="w-40" value={source} onChange={(v) => list.setFilter("source", v)} options={SOURCE_OPTIONS} aria-label="Source" />
         </FilterBar>
@@ -222,15 +223,15 @@ export default function UploadPage() {
                     <div className="flex items-center gap-2">
                       <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <div className="min-w-0">
-                        <p className="max-w-[280px] [overflow-wrap:anywhere] font-medium">{d.filename}</p>
+                        <p className="max-w-[17.5rem] [overflow-wrap:anywhere] font-medium">{d.filename}</p>
                         <p className="text-xs text-muted-foreground">
-                          {formatBytes(d.file_size)}{d.page_count ? ` · ${d.page_count} pages` : ""}{d.used_ocr ? " · OCR" : ""}
+                          {formatBytes(d.file_size)}{d.page_count ? ` · ${d.page_count} page${d.page_count === 1 ? "" : "s"}` : ""}{d.used_ocr ? " · OCR" : ""}
                         </p>
                       </div>
                     </div>
                   </Td>
-                  <Td>
-                    {d.candidate_id ? <Link className="hover:underline" to={`/candidates/${d.candidate_id}`}>{d.candidate_name || `Candidate #${d.candidate_id}`}</Link> : <span className="text-muted-foreground">—</span>}
+                  <Td className="min-w-40">
+                    {d.candidate_id ? <Link className="hover:underline" to={`/candidates/${d.candidate_id}`}>{d.candidate_name || `Candidate #${d.candidate_id}`}</Link> : <span className="text-muted-foreground">No candidate yet</span>}
                     {d.version_number && d.version_number > 1 && <Badge className="ml-2" tone="primary">v{d.version_number}</Badge>}
                   </Td>
                   <Td>

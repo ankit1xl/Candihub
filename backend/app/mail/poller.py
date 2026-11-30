@@ -1,3 +1,4 @@
+# featureos:global-header@1.0.0
 """Gmail poller: every 2 minutes per mailbox, import CV attachments of new e-mails.
 
 Several mailboxes can be connected. Each one is checked on its own schedule:
@@ -13,7 +14,7 @@ For each new e-mail (oldest first):
   1. skip e-mails sent by the mailbox itself and delivery-failure notices;
   2. for each attachment: file-type/size check → malware & format validation → text extraction (no OCR, no AI) →
      rule-based CV detection;
-  3. "likely" and "possible" CVs go through :func:`ingest_cv_bytes` — exactly like a manual upload — into the one
+  3. "likely" and "possible" CVs go through :func:`ingest_cv_bytes`, exactly like a manual upload, into the one
      shared processing queue, so duplicates (also across mailboxes) cost no AI call;
   4. the decision for every attachment is recorded.
 
@@ -37,7 +38,7 @@ from app.models import CandidateDocument, MailAttachment, MailConnection, MailMe
 from app.processing.file_validation import FileRejected, safe_filename, validate_upload
 from app.processing.ingest import ingest_cv_bytes
 from app.processing.text_extraction import ExtractionError, extract_text
-from app.services import crypto, settings_service, storage
+from app.services import crypto, notifications, settings_service, storage
 
 log = logging.getLogger("ats.mail")
 
@@ -199,6 +200,13 @@ def _poll(connection_id: int) -> PollResult | None:
                 conn.watermark = newest
             if result.backlog:
                 conn.check_requested = True  # another turn right after the other mailboxes
+            if result.imported:
+                n = result.imported
+                notifications.notify(db, notifications.staff_ids(db), "cvs_received", [
+                    notifications.part(f"{n} new CV{'' if n == 1 else 's'}", bold=True),
+                    notifications.part(" arrived from "),
+                    notifications.part(own or "the HR inbox", bold=True),
+                ], "/pipeline")
     result.mailboxes = [connection_id]
     if result.processed:
         log.info("gmail %s: %s e-mails processed, %s CVs imported", own, result.processed, result.imported)
@@ -209,6 +217,12 @@ def _set_status(connection_id: int, status: str, message: str) -> None:
     with session_scope() as db:
         conn = db.get(MailConnection, connection_id)
         if conn is not None:
+            if status == "reauth_required" and conn.status != "reauth_required":
+                # Once per disconnection, not on every 2-minute check while it stays disconnected.
+                notifications.notify(db, notifications.admin_ids(db), "inbox_attention", [
+                    notifications.part("The inbox "), notifications.part(conn.email or "for CVs", bold=True),
+                    notifications.part(" was disconnected. Sign in to it again in Settings"),
+                ], "/settings?tab=gmail")
             conn.status = status
             conn.last_error = message[:1000]
             if status == "reauth_required":

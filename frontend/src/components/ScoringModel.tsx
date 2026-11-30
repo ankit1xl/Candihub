@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { api } from "@/lib/api";
@@ -23,7 +24,7 @@ export function ScoringModelCard({ compact }: { compact?: boolean }) {
     <Card>
       <CardHeader
         title="How scores are calculated"
-        description="One fixed, calibrated model for every job — not editable"
+        description="One fixed, calibrated model for every job. It cannot be edited"
         action={<Lock className="h-4 w-4 text-muted-foreground" aria-label="Fixed" />}
       />
       <CardBody className="space-y-3">
@@ -71,8 +72,8 @@ const BAND_DOT: Record<string, string> = {
 /** Bands read as a dot and a word, the dot echoing the score gauge color. */
 export function BandBadge({ band, label }: { band: string; label: string }) {
   return (
-    <span className="inline-flex h-5 items-center gap-1.5 whitespace-nowrap text-[12.5px] text-muted-foreground">
-      <span aria-hidden className={cn("h-[7px] w-[7px] shrink-0 rounded-full", BAND_DOT[band] ?? BAND_DOT.weak)} />
+    <span className="inline-flex h-5 items-center gap-1.5 whitespace-nowrap text-[0.78125rem] text-muted-foreground">
+      <span aria-hidden className={cn("h-1.75 w-1.75 shrink-0 rounded-full", BAND_DOT[band] ?? BAND_DOT.weak)} />
       <span className={band === "strong" || band === "good" ? "text-foreground" : undefined}>{label}</span>
     </span>
   );
@@ -80,7 +81,7 @@ export function BandBadge({ band, label }: { band: string; label: string }) {
 
 const GROUP_STYLE: Record<GroupStatus, { dot: string | null; title: string }> = {
   documented: { dot: "bg-success", title: "Evidenced in work or project history" },
-  listed: { dot: "bg-warning", title: "Mentioned in the CV without work detail — verify" },
+  listed: { dot: "bg-warning", title: "Mentioned in the CV without work detail, needs checking" },
   semantic: { dot: "shadow-[inset_0_0_0_1.5px_var(--success)] bg-transparent", title: "Similar work described, exact tool not named" },
   partial: { dot: "bg-faint/60", title: "Weak evidence" },
   missing: { dot: null, title: "No evidence in the CV" },
@@ -88,10 +89,10 @@ const GROUP_STYLE: Record<GroupStatus, { dot: string | null; title: string }> = 
 
 export function GroupChip({ name, status, matched, credit }: { name: string; status: GroupStatus; matched?: string[]; credit?: number }) {
   const s = GROUP_STYLE[status] ?? GROUP_STYLE.missing;
-  const detail = matched && matched.length ? ` — ${matched.join(", ")}` : "";
+  const detail = matched && matched.length ? `: ${matched.join(", ")}` : "";
   return (
     <span title={`${s.title}${detail}${credit !== undefined ? ` (${credit}%)` : ""}`} className={cn(
-      "inline-flex min-h-[22px] max-w-full items-center gap-1.5 rounded-md px-[7px] py-[3px] text-xs leading-4",
+      "inline-flex min-h-5.5 max-w-full items-center gap-1.5 rounded-md px-1.75 py-0.75 text-xs leading-4",
       s.dot ? "text-foreground shadow-[inset_0_0_0_1px_var(--input)]" : "text-faint outline outline-1 -outline-offset-1 outline-dashed outline-input",
     )}>
       {s.dot && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", s.dot)} />}

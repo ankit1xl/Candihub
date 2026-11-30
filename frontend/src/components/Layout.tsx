@@ -1,132 +1,175 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+/* featureos:global-header@1.0.0 */
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import {
-  Activity,
-  Briefcase,
-  ChevronsLeft,
-  ChevronsRight,
-  LayoutDashboard,
-  LogOut,
-  Mail,
-  Menu,
-  Moon,
-  Search,
-  Settings,
-  Sun,
-  Upload,
-  Users,
-} from "lucide-react";
-import { roleLabel, useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import type { PipelineSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { agoText, clock, inboxSummary, TONE_TEXT } from "@/lib/inbox";
 import { useActiveIndicator, useNow } from "@/lib/motion";
-import { Avatar, Button, Kbd } from "./ui";
+import { clampSidebarWidth, loadSidebarCollapsed, loadSidebarWidth, saveSidebarCollapsed, saveSidebarWidth, SIDEBAR } from "@/lib/display";
+import { ESC_RANK, useEscape } from "@/lib/escape";
+import { EXTRA_PAGES, isActive, visibleNav } from "@/lib/routes";
+import { typingInField } from "@/lib/searchUtil";
 import { APP_NAME, BrandLogo, BrandMark } from "./Brand";
-import { CommandPalette } from "./CommandPalette";
+import { GlobalHeader } from "./GlobalHeader";
+import { SearchPalette } from "./SearchPalette";
+import { SignOutDialog } from "./SignOutDialog";
 
-const NAV = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/upload", label: "Upload CVs", icon: Upload, role: "recruiter" as const },
-  { to: "/pipeline", label: "Pipeline", icon: Mail },
-  { to: "/candidates", label: "Candidates", icon: Users },
-  { to: "/jobs", label: "Jobs & matching", icon: Briefcase },
-  { to: "/processing", label: "Processing center", icon: Activity },
-  { to: "/settings", label: "Settings", icon: Settings },
-];
-
-function useTheme() {
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
-  const toggle = () => {
-    const next = !dark;
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("ats-theme", next ? "dark" : "light");
-    setDark(next);
-  };
-  return { dark, toggle };
-}
-
-function isActive(pathname: string, to: string, end?: boolean) {
-  if (end) return pathname === to;
-  return pathname === to || pathname.startsWith(to + "/");
-}
-
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+const rootPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+/** The widest the sidebar may be, in rem: the page keeps at least 60% of the window. */
+const maxWidth = () => Math.max(SIDEBAR.min, Math.min(SIDEBAR.max, (window.innerWidth * 0.4) / rootPx()));
 
 export function Layout() {
-  const { user, logout, can } = useAuth();
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("ats-sidebar") === "collapsed");
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const { can } = useAuth();
+  const [collapsed, setCollapsed] = useState(loadSidebarCollapsed);
+  const [width, setWidth] = useState(() => Math.min(loadSidebarWidth(), clampSidebarWidth(maxWidth()))); // rem, while open
+  const [dragging, setDragging] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [signOut, setSignOut] = useState<{ open: boolean; from: HTMLElement | null }>({ open: false, from: null });
   const [scrolled, setScrolled] = useState(false);
-  const { dark, toggle } = useTheme();
   const location = useLocation();
   const navRef = useRef<HTMLElement>(null);
   const mainRef = useRef<HTMLElement>(null);
-  const items = NAV.filter((n) => !n.role || can(n.role));
-  const indicator = useActiveIndicator(navRef, `${location.pathname}|${collapsed}|${mobileOpen}`);
+  const paletteFrom = useRef<HTMLElement | null>(null);
+  const items = visibleNav(can);
+  const pages = useMemo(() => [...visibleNav(can), ...EXTRA_PAGES], [can]);
+  const indicator = useActiveIndicator(navRef, `${location.pathname}|${collapsed}|${drawerOpen}|${width}`);
 
-  const setCollapse = (v: boolean) => {
-    setCollapsed(v);
-    localStorage.setItem("ats-sidebar", v ? "collapsed" : "expanded");
+  const toggleCollapse = useCallback(() => {
+    // Below 1024px the sidebar is a drawer: the same action opens it.
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      setDrawerOpen((o) => !o);
+      return;
+    }
+    setCollapsed((c) => {
+      saveSidebarCollapsed(!c);
+      return !c;
+    });
+  }, []);
+
+  /* ------------------------------------------------ resizing the sidebar by dragging its edge */
+  const apply = (next: { collapsed: boolean; width: number }, save: boolean) => {
+    setCollapsed(next.collapsed);
+    setWidth(next.width);
+    if (save) {
+      saveSidebarCollapsed(next.collapsed);
+      saveSidebarWidth(next.width);
+    }
   };
 
-  // Ctrl/⌘ K opens search from anywhere
+  const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    const left = asideRef.current?.getBoundingClientRect().left ?? 0;
+    const px = rootPx();
+    const limit = maxWidth();
+    const startWidth = width;
+    let cur = { collapsed, width };
+    handle.setPointerCapture(e.pointerId);
+    handle.focus({ preventScroll: true });
+    setDragging(true);
+    document.documentElement.classList.add("gh-resizing");
+    const move = (ev: PointerEvent) => {
+      const rem = (ev.clientX - left) / px;
+      // Folding keeps the width it had before this drag, so opening it again brings that width back
+      cur = rem < SIDEBAR.snap ? { collapsed: true, width: startWidth } : { collapsed: false, width: clampSidebarWidth(Math.min(rem, limit)) };
+      apply(cur, false);
+    };
+    const stop = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", stop);
+      handle.removeEventListener("pointercancel", stop);
+      document.documentElement.classList.remove("gh-resizing");
+      setDragging(false);
+      apply(cur, true);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+  };
+
+  const resizeKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 3 : 1; // rem
+    let next: { collapsed: boolean; width: number } | null = null;
+    if (e.key === "ArrowRight") next = collapsed ? { collapsed: false, width } : { collapsed: false, width: clampSidebarWidth(Math.min(width + step, maxWidth())) };
+    else if (e.key === "ArrowLeft") next = collapsed ? null : width <= SIDEBAR.min ? { collapsed: true, width } : { collapsed: false, width: clampSidebarWidth(width - step) };
+    else if (e.key === "Home") next = { collapsed: false, width: SIDEBAR.min };
+    else if (e.key === "End") next = { collapsed: false, width: clampSidebarWidth(maxWidth()) };
+    else if (e.key === "Enter" || e.key === " ") next = { collapsed: !collapsed, width };
+    if (!next) return;
+    e.preventDefault();
+    apply(next, true);
+  };
+
+  // Double-click: back to the default width, open
+  const resetWidth = () => apply({ collapsed: false, width: SIDEBAR.default }, true);
+
+  // A window made narrower never leaves the sidebar wider than 40% of it
+  useEffect(() => {
+    const onResize = () => setWidth((w) => Math.min(w, clampSidebarWidth(maxWidth())));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const openPalette = useCallback((from?: HTMLElement | null) => {
+    paletteFrom.current = from ?? (document.activeElement as HTMLElement | null);
+    setPaletteOpen(true);
+  }, []);
+  const closePalette = useCallback(() => {
+    setPaletteOpen(false);
+    const back = paletteFrom.current;
+    window.setTimeout(() => back?.isConnected && back.focus({ preventScroll: true }), 0);
+  }, []);
+  const askSignOut = useCallback((from: HTMLElement | null) => setSignOut({ open: true, from }), []);
+  const askSignOutFromPalette = useCallback(() => setSignOut({ open: true, from: paletteFrom.current }), []);
+
+  // Ctrl/⌘ K opens search from anywhere (and closes it again); "/" opens it when focus is not in a text field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setPaletteOpen((o) => !o);
+        if (paletteOpen) closePalette();
+        else openPalette();
+      } else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !paletteOpen && !typingInField(e.target)) {
+        e.preventDefault();
+        openPalette();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [paletteOpen, openPalette, closePalette]);
 
-  // Escape closes the mobile menu
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [mobileOpen]);
+  useEscape(drawerOpen, ESC_RANK.drawer, () => setDrawerOpen(false));
 
-  // New page: back to the top, close the mobile menu
+  // New page: back to the top, close the drawer
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
-    setMobileOpen(false);
+    setDrawerOpen(false);
   }, [location.pathname]);
 
-  const closePalette = useCallback(() => setPaletteOpen(false), []);
+  // The drawer is only for narrow screens: widening the window closes it
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = () => mq.matches && setDrawerOpen(false);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   const sidebar = (mobile: boolean) => {
     const wide = mobile || !collapsed;
     return (
       <div className={cn("flex h-full flex-col gap-1 py-3", wide ? "px-3" : "px-2")}>
-        <Link to="/" aria-label={`${APP_NAME} home`} title={wide ? undefined : APP_NAME}
-          className={cn("flex h-11 items-center gap-2.5 rounded-[10px] transition-colors hover:bg-hover", wide ? "px-2" : "justify-center")}>
+        <Link to="/dashboard" aria-label={`${APP_NAME} home`} title={wide ? undefined : APP_NAME}
+          className={cn("mb-2.5 flex h-11 shrink-0 items-center gap-2.5 rounded-[10px] transition-colors hover:bg-hover", wide ? "px-2" : "justify-center")}>
           <BrandMark />
-          {wide && <BrandLogo className="h-[19px]" />}
+          {wide && <BrandLogo className="h-4.75" />}
         </Link>
-
-        <button
-          type="button"
-          onClick={() => setPaletteOpen(true)}
-          title={wide ? undefined : "Search"}
-          className={cn(
-            "mb-2.5 mt-1.5 flex h-[34px] items-center gap-2 rounded-lg bg-panel text-faint shadow-raise transition-[color,box-shadow] hover:text-muted-foreground",
-            wide ? "px-2.5" : "justify-center",
-          )}
-        >
-          <Search className="h-4 w-4 shrink-0" />
-          {wide && <>
-            <span className="text-sm">Search</span>
-            <span className="ml-auto flex gap-0.5"><Kbd>{isMac ? "⌘" : "Ctrl"}</Kbd><Kbd>K</Kbd></span>
-          </>}
-        </button>
 
         <nav ref={mobile ? undefined : navRef} className="relative flex flex-col gap-0.5" aria-label="Main">
           {!mobile && (
@@ -148,8 +191,9 @@ export function Layout() {
                 end={n.end}
                 data-active={active}
                 title={wide ? undefined : n.label}
+                aria-label={wide ? undefined : n.label}
                 className={cn(
-                  "group relative z-[1] flex h-[34px] items-center gap-2.5 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "group relative z-[1] flex h-8.5 items-center gap-2.5 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   wide ? "px-2.5" : "justify-center",
                   active ? "text-foreground" : "text-muted-foreground hover:bg-hover hover:text-foreground",
                   mobile && active && "bg-panel shadow-raise dark:bg-muted",
@@ -165,47 +209,49 @@ export function Layout() {
 
         <div className="mt-auto" />
         <InboxCard compact={!wide} isAdmin={can("super_admin")} />
-
-        <div className={cn("mt-2 flex items-center gap-2 pt-1", wide ? "px-1" : "flex-col")}>
-          <Avatar name={user?.full_name} size={28} />
-          {wide && (
-            <div className="min-w-0 flex-1 leading-4">
-              <p className="truncate text-[13px] font-medium" title={user?.full_name}>{user?.full_name}</p>
-              <p className="truncate text-xs text-faint">{roleLabel(user?.role)}</p>
-            </div>
-          )}
-          <Button variant="ghost" size="icon" onClick={toggle} aria-label="Toggle dark mode" title={dark ? "Light mode" : "Dark mode"} className="text-muted-foreground">
-            {dark ? <Sun /> : <Moon />}
-          </Button>
-          <Button variant="ghost" size="icon" onClick={logout} aria-label="Sign out" title="Sign out" className="text-muted-foreground">
-            <LogOut />
-          </Button>
-        </div>
-        {!mobile && (
-          <button
-            type="button"
-            onClick={() => setCollapse(!collapsed)}
-            className="mt-1 hidden h-8 items-center justify-center gap-2 rounded-lg text-xs text-faint transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? <ChevronsRight className="h-4 w-4" /> : <><ChevronsLeft className="h-4 w-4" /> Collapse</>}
-          </button>
-        )}
       </div>
     );
   };
 
   return (
     <div className="flex h-full bg-background">
-      {/* Mobile navigation */}
-      {mobileOpen && (
+      {/* Below 1024px the sidebar is a drawer over the page */}
+      {drawerOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="anim-fade absolute inset-0 bg-black/35" onClick={() => setMobileOpen(false)} />
-          <aside className="anim-slide-in-left absolute inset-y-2 left-2 w-[272px] overflow-y-auto rounded-2xl bg-background shadow-pop">{sidebar(true)}</aside>
+          <div className="anim-fade absolute inset-0 bg-[var(--scrim)] backdrop-blur-[2px]" onClick={() => setDrawerOpen(false)} aria-hidden />
+          <aside aria-label="Main menu" className="anim-slide-in-left absolute inset-y-2 left-2 w-[min(280px,calc(100vw-16px))] overflow-y-auto rounded-2xl bg-background shadow-pop">
+            {sidebar(true)}
+          </aside>
         </div>
       )}
 
-      <aside className={cn("hidden shrink-0 lg:block", collapsed ? "w-[68px]" : "w-[252px]")}>{sidebar(false)}</aside>
+      <aside
+        ref={asideRef}
+        id="main-menu"
+        aria-label="Main menu"
+        data-dragging={dragging}
+        className="gh-aside hidden shrink-0 lg:block"
+        style={{ width: `${collapsed ? SIDEBAR.rail : width}rem` }}
+      >
+        <div className="h-full overflow-hidden">{sidebar(false)}</div>
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-controls="main-menu"
+          aria-label="Resize sidebar"
+          aria-valuemin={Math.round(SIDEBAR.rail * 16)}
+          aria-valuemax={Math.round(SIDEBAR.max * 16)}
+          aria-valuenow={Math.round((collapsed ? SIDEBAR.rail : width) * 16)}
+          aria-valuetext={collapsed ? "Folded to icons" : `${Math.round(width * 16)} pixels wide`}
+          tabIndex={0}
+          title="Drag to resize. Double-click for the default width"
+          className="gh-resize"
+          data-dragging={dragging}
+          onPointerDown={startResize}
+          onDoubleClick={resetWidth}
+          onKeyDown={resizeKey}
+        />
+      </aside>
 
       <div className="flex min-w-0 flex-1 flex-col lg:py-2 lg:pr-2">
         <main
@@ -213,60 +259,24 @@ export function Layout() {
           onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 4)}
           className="relative min-h-0 flex-1 overflow-y-auto bg-panel lg:rounded-2xl lg:shadow-panel"
         >
-          <header
-            className={cn(
-              "sticky top-0 z-20 flex h-[52px] items-center gap-3 border-b bg-panel/85 px-4 backdrop-blur-md backdrop-saturate-150 transition-colors lg:px-7",
-              scrolled ? "border-border" : "border-transparent",
-            )}
-          >
-            <Button variant="ghost" size="icon" className="-ml-1 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
-              <Menu />
-            </Button>
-            <Breadcrumb pathname={location.pathname} />
-            <div className="flex-1" />
-            <Button variant="ghost" size="icon" className="sm:hidden" onClick={() => setPaletteOpen(true)} aria-label="Search">
-              <Search />
-            </Button>
-            {can("recruiter") && location.pathname !== "/upload" && (
-              <Link to="/upload" className="hidden sm:block">
-                <Button variant="outline" size="sm"><Upload /> Upload CVs</Button>
-              </Link>
-            )}
-          </header>
-          <div key={location.pathname} className="page-enter mx-auto max-w-[1400px] px-4 pb-14 pt-5 lg:px-7">
+          <GlobalHeader
+            collapsed={collapsed}
+            onToggleCollapse={toggleCollapse}
+            onOpenDrawer={() => setDrawerOpen(true)}
+            paletteOpen={paletteOpen}
+            onOpenPalette={openPalette}
+            onSignOut={askSignOut}
+            scrolled={scrolled}
+          />
+          <div key={location.pathname} className="page-enter mx-auto max-w-[87.5rem] px-4 pb-14 pt-5 lg:px-7">
             <Outlet />
           </div>
         </main>
       </div>
 
-      <CommandPalette open={paletteOpen} onClose={closePalette} pages={items.map(({ to, label, icon }) => ({ to, label, icon }))} />
+      <SearchPalette open={paletteOpen} onClose={closePalette} pages={pages} onToggleSidebar={toggleCollapse} onSignOut={askSignOutFromPalette} />
+      <SignOutDialog open={signOut.open} onClose={() => setSignOut((s) => ({ ...s, open: false }))} returnFocus={signOut.from} />
     </div>
-  );
-}
-
-const CRUMBS: Record<string, string> = {
-  "": "Dashboard", upload: "Upload CVs", pipeline: "Pipeline", candidates: "Candidates", jobs: "Jobs & matching",
-  compare: "Candidate comparison", processing: "Processing center", settings: "Settings",
-};
-
-function Breadcrumb({ pathname }: { pathname: string }) {
-  const parts = pathname.split("/").filter(Boolean);
-  const root = CRUMBS[parts[0] ?? ""] ?? "";
-  let leaf: string | null = null;
-  if (parts[0] === "candidates" && parts[1]) leaf = "Profile";
-  if (parts[0] === "jobs" && parts[1]) leaf = parts[2] === "match" ? "Candidate scores" : "Job description";
-  return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
-      {leaf ? (
-        <>
-          <Link to={`/${parts[0]}`} className="truncate text-faint transition-colors hover:text-foreground">{root}</Link>
-          <span className="text-faint/60">/</span>
-          <span className="truncate font-medium">{leaf}</span>
-        </>
-      ) : (
-        <span className="truncate font-medium">{root}</span>
-      )}
-    </nav>
   );
 }
 
@@ -284,7 +294,7 @@ function usePipelineSummary() {
 function PipelineBadge() {
   const q = usePipelineSummary();
   if (!q.data?.mailboxes.some((m) => m.connected && m.enabled)) return null;
-  return <span className="ml-auto inline-flex h-[18px] items-center rounded-[5px] bg-primary-soft px-1.5 text-[11px] text-primary">Live</span>;
+  return <span className="ml-auto inline-flex h-4.5 items-center rounded-[5px] bg-primary-soft px-1.5 text-[0.6875rem] text-primary">Live</span>;
 }
 
 function InboxCard({ compact, isAdmin }: { compact: boolean; isAdmin: boolean }) {
@@ -305,6 +315,7 @@ function InboxCard({ compact, isAdmin }: { compact: boolean; isAdmin: boolean })
       });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       qc.invalidateQueries({ queryKey: ["dashboard-overview"] });
+      qc.invalidateQueries({ queryKey: ["notifications"] }); // the bell has news too
     }
     lastTotal.current = total;
   }, [q.data, qc]);
@@ -326,7 +337,7 @@ function InboxCard({ compact, isAdmin }: { compact: boolean; isAdmin: boolean })
 
   if (compact) {
     return (
-      <Link to={target} title={title} className="mx-auto grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-hover">
+      <Link to={target} title={title} aria-label={title} className="mx-auto grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-hover">
         <span className={cn("live-dot", TONE_TEXT[box.tone], pulse && "pulse")} />
       </Link>
     );
@@ -340,11 +351,11 @@ function InboxCard({ compact, isAdmin }: { compact: boolean; isAdmin: boolean })
       : q.data.mailboxes.map((m) => m.label || m.email).filter(Boolean).join(", ");
   return (
     <Link to={target} className="block rounded-xl bg-panel p-3 shadow-card transition-shadow hover:shadow-raise">
-      <div className="flex items-center gap-2 text-[13px]">
+      <div className="flex items-center gap-2 text-[0.8125rem]">
         <span className={cn("live-dot", TONE_TEXT[box.tone], pulse && "pulse")} />
         <span className="[overflow-wrap:anywhere] font-medium">{title}</span>
       </div>
-      <p className="mt-1.5 line-clamp-2 [overflow-wrap:anywhere] text-xs leading-[18px] text-faint">{sub}</p>
+      <p className="mt-1.5 line-clamp-2 [overflow-wrap:anywhere] text-xs leading-[1.125rem] text-faint">{sub}</p>
       {n > 0 && (
         <>
           <div className="mt-1 flex justify-between gap-2 text-xs text-faint">
@@ -353,7 +364,7 @@ function InboxCard({ compact, isAdmin }: { compact: boolean; isAdmin: boolean })
             </span>
             {!box.checking && box.nextIn !== null && <span className="tabular shrink-0">next {clock(box.nextIn)}</span>}
           </div>
-          <div className="mt-2.5 h-[3px] overflow-hidden rounded-full bg-muted">
+          <div className="mt-2.5 h-0.75 overflow-hidden rounded-full bg-muted">
             <div className={cn("h-full w-full origin-left rounded-full transition-transform duration-1000 ease-linear", box.checking ? "bg-warning" : "bg-primary")}
               style={{ transform: `scaleX(${progress})` }} />
           </div>

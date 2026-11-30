@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { prefersReducedMotion } from "@/lib/motion";
@@ -136,14 +137,14 @@ export function Columns3DChart({ current, previous, height = 330 }: { current: D
             <g key={v}>
               <path d={`M${g.L - 10 + g.fdx},${g.base + g.fdy - g.h(v)} L${width - g.R + 6 + g.fdx},${g.base + g.fdy - g.h(v)}`}
                 className="stroke-border" strokeDasharray={v ? "2 4" : undefined} />
-              <text x={g.L - 16 + g.fdx} y={g.base + g.fdy - g.h(v) + 4} textAnchor="end" className="tabular fill-faint text-[11px]">{v}</text>
+              <text x={g.L - 16 + g.fdx} y={g.base + g.fdy - g.h(v) + 4} textAnchor="end" className="tabular fill-faint text-[0.6875rem]">{v}</text>
             </g>
           ))}
           {prev.map((d, i) => ghost(i, d.count, progress))}
           {current.map((d, i) => prism(i, d.count, Math.min(1, Math.max(0, progress * 1.4 - i * (0.4 / Math.max(1, n))))))}
           {current.map((d, i) => (i % every === 0 || i === n - 1) && (
             <text key={d.key} x={g.x(i) + g.w / 2} y={height - 8} textAnchor="middle"
-              className={cn("tabular text-[11px]", i === n - 1 ? "fill-foreground" : "fill-faint")}>{d.date.getDate()}</text>
+              className={cn("tabular text-[0.6875rem]", i === n - 1 ? "fill-foreground" : "fill-faint")}>{d.date.getDate()}</text>
           ))}
           <rect x={g.L} y={0} width={Math.max(0, width - g.L - g.R)} height={height} fill="transparent" onMouseMove={onMove} onMouseLeave={() => setHover(null)} />
         </svg>

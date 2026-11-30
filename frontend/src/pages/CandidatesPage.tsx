@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -64,7 +65,7 @@ function CandidateTable() {
   return (
     <Card data-list>
       <FilterBar isFiltered={filtered} onClear={clear} className="border-b border-border">
-        <SearchInput className="min-w-[220px] flex-1" value={q} onChange={(v) => list.setFilter("q", v)} placeholder="Search name, email, title or keywords" label="Search candidates" />
+        <SearchInput className="min-w-55 flex-1" value={q} onChange={(v) => list.setFilter("q", v)} placeholder="Search name, email, title or keywords" label="Search candidates" />
         <SearchInput className="w-56" value={skill} onChange={(v) => list.setFilter("skill", v)} placeholder="Skills, comma separated" label="Filter by skills" />
         <Select className="w-40" value={years} onChange={(v) => list.setFilter("years", v)} options={EXPERIENCE_OPTIONS} aria-label="Minimum experience" />
         <Select className="w-36" value={status} onChange={(v) => list.setFilter("status", v)} options={STATUS_OPTIONS} aria-label="Status" />
@@ -91,16 +92,16 @@ function CandidateTable() {
                       <Avatar name={c.full_name} />
                       <div className="min-w-0">
                         <Link to={`/candidates/${c.id}`} className="font-medium hover:underline">{c.full_name || `Candidate #${c.id}`}</Link>
-                        <p className="max-w-[260px] [overflow-wrap:anywhere] text-[12.5px] text-faint">{[c.email, c.location].filter(Boolean).join(" · ") || "—"}</p>
+                        <p className="max-w-[16.25rem] [overflow-wrap:anywhere] text-[0.78125rem] text-faint">{[c.email, c.location].filter(Boolean).join(" · ") || "No contact details"}</p>
                       </div>
                     </div>
                   </Td>
-                  <Td className="max-w-[200px] [overflow-wrap:anywhere]">{c.current_title || <span className="text-muted-foreground">—</span>}</Td>
+                  <Td className="max-w-[12.5rem] [overflow-wrap:anywhere]">{c.current_title || <span className="text-muted-foreground">No title</span>}</Td>
                   <Td className="whitespace-nowrap tabular">
                     {formatMonths(c.total_experience_months)}
                   </Td>
                   <Td>
-                    <div className="flex max-w-[320px] flex-wrap gap-1">
+                    <div className="flex max-w-[20rem] flex-wrap gap-1">
                       {c.skills.slice(0, 5).map((s) => <Badge key={s}>{s}</Badge>)}
                       {c.skills.length > 5 && <Badge>+{c.skills.length - 5}</Badge>}
                     </div>
@@ -108,7 +109,7 @@ function CandidateTable() {
                   <Td className="whitespace-nowrap text-xs text-muted-foreground">{relativeTime(c.uploaded_at ?? c.created_at)}</Td>
                   <Td>
                     <div className="flex flex-col items-start gap-1">
-                      {c.processing_status ? <DocStatusBadge status={c.processing_status} /> : "—"}
+                      {c.processing_status ? <DocStatusBadge status={c.processing_status} /> : <span className="text-xs text-muted-foreground">Not processed</span>}
                       {c.status === "archived" && <Badge>Archived</Badge>}
                     </div>
                   </Td>
@@ -156,7 +157,7 @@ function DuplicateReview() {
     b && (
       <div className="min-w-0 flex-1 rounded-lg border border-border p-3">
         <Link to={`/candidates/${b.id}`} className="font-medium hover:underline">{b.full_name || `Candidate #${b.id}`}</Link>
-        <p className="text-xs text-muted-foreground">{b.current_title || "—"}</p>
+        <p className="text-xs text-muted-foreground">{b.current_title || "No title"}</p>
         <p className="mt-1 text-xs text-muted-foreground">{[b.email, b.phone, b.location].filter(Boolean).join(" · ") || "No contact details"}</p>
         <p className="text-xs text-muted-foreground">Added {relativeTime(b.created_at)}</p>
       </div>
@@ -175,7 +176,7 @@ function DuplicateReview() {
             <div className="mt-3 flex flex-wrap justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => dismiss.mutate(m.id)}>Different people</Button>
               <Button variant="outline" size="sm" loading={merge.isPending} onClick={() => merge.mutate({ id: m.id, keep: m.possible_match!.id })}>
-                Same person — merge into older record
+                Same person: merge into older record
               </Button>
             </div>
           )}

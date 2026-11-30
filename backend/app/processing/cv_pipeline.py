@@ -1,4 +1,5 @@
-"""Pipeline A — CV processing (runs in the background worker).
+# featureos:global-header@1.0.0
+"""Pipeline A: CV processing (runs in the background worker).
 
 uploaded → queued → extracting_text → processing_ai → generating_embeddings → completed
 """
@@ -39,7 +40,7 @@ from app.processing.embeddings import SectionText, content_hash, embed_with_reus
 from app.processing.experience import Interval, month_index, resolve_role_dates, total_months
 from app.processing.skills import SkillRegistry, canonical_name, comparison_key, mentioned_in
 from app.processing.text_extraction import extract_text, suspicious_instruction_flags
-from app.services import settings_service, storage
+from app.services import notifications, settings_service, storage
 from app.worker.queue import enqueue_once
 
 log = logging.getLogger(__name__)
@@ -327,7 +328,7 @@ def materialize_profile(
         if e.title:
             ok, page = locate_quote(e.title, pages)
             db.add(CandidateEvidence(candidate_id=cand.id, document_id=doc.id, evidence_type="experience",
-                                     reference_key=f"experience:{row.id}", text=" — ".join(t for t in [e.title, e.company] if t),
+                                     reference_key=f"experience:{row.id}", text=" at ".join(t for t in [e.title, e.company] if t),
                                      source_page=page, verified=ok))
 
     project_ids: dict[int, int] = {}
@@ -488,7 +489,7 @@ def process_cv_document(document_id: int, today: date | None = None) -> None:
             doc = db.get(CandidateDocument, document_id)
             path = doc.storage_path
             doc.status = "not_cv"
-            doc.error_message = "The AI check found that this attachment is not a CV — no candidate was created"
+            doc.error_message = "The AI check found that this attachment is not a CV, so no candidate was created"
             doc.storage_path = None
             doc.extracted_text = None
             doc.page_texts = None
@@ -496,7 +497,7 @@ def process_cv_document(document_id: int, today: date | None = None) -> None:
         storage.delete_file(path)
         return
 
-    # 3) Profile, identity, embeddings — one transaction
+    # 3) Profile, identity, embeddings: one transaction
     set_document_status(document_id, "generating_embeddings")
     with session_scope() as db:
         doc = db.get(CandidateDocument, document_id)
@@ -521,6 +522,11 @@ def process_cv_document(document_id: int, today: date | None = None) -> None:
             )).first()
             if not exists:
                 db.add(IdentityMatch(candidate_id=cand.id, possible_match_candidate_id=other_id, reason=reason))
+                notifications.notify(db, notifications.staff_ids(db), "possible_duplicate", [
+                    notifications.part("Possible duplicate: "),
+                    notifications.part(cand.full_name or f"Candidate #{cand.id}", bold=True),
+                    notifications.part(f" looks like candidate #{other_id}. Review it in Candidates"),
+                ], "/candidates?tab=duplicates")
         doc.status = "completed"
         doc.error_message = None
         doc.processed_at = datetime.now(timezone.utc)

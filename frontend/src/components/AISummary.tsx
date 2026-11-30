@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -82,7 +83,7 @@ export function AISummaryDialog({ ai, canWrite, scores, name }: {
 
   return (
     <Dialog open={ai.open} onClose={ai.close} wide
-      title={<span className="inline-flex items-center gap-2"><ScanText className="h-[18px] w-[18px] text-muted-foreground" /> AI summary · {name}</span>}
+      title={<span className="inline-flex items-center gap-2"><ScanText className="h-4.5 w-4.5 text-muted-foreground" /> AI summary · {name}</span>}
       description="Written by AI from the stored profile. Check important details against the CV">
       <div className="space-y-5" aria-busy={writing}>
       {write.isError && (
@@ -92,7 +93,7 @@ export function AISummaryDialog({ ai, canWrite, scores, name }: {
 
       {writing && !summary ? (
         <div aria-live="polite" className="space-y-4">
-          <p className="inline-flex items-center gap-2 text-[13px] text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Reading the profile and writing the summary</p>
+          <p className="inline-flex items-center gap-2 text-[0.8125rem] text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Reading the profile and writing the summary</p>
           <Skeleton className="h-5 w-2/3" />
           <Skeleton className="h-16" />
           <div className="grid gap-4 md:grid-cols-2"><Skeleton className="h-28" /><Skeleton className="h-28" /></div>
@@ -100,9 +101,9 @@ export function AISummaryDialog({ ai, canWrite, scores, name }: {
       ) : summary ? (
         <>
           {writing ? (
-            <p aria-live="polite" className="inline-flex items-center gap-2 text-[13px] text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Updating the summary for the changed profile</p>
+            <p aria-live="polite" className="inline-flex items-center gap-2 text-[0.8125rem] text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Updating the summary for the changed profile</p>
           ) : s?.stale && (
-            <p className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-warning">
+            <p className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[0.8125rem] text-warning">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {canWrite
                 ? (s.available ? "The profile changed since this summary was written" : `The profile changed since this summary was written. ${s.reason ?? ""}`)
@@ -111,7 +112,7 @@ export function AISummaryDialog({ ai, canWrite, scores, name }: {
           )}
           <div className={cn("space-y-5 transition-opacity duration-200", writing && "opacity-50")}>
             <div>
-              <p className="text-[15px] font-medium leading-6">{summary.headline}</p>
+              <p className="text-[0.9375rem] font-medium leading-6">{summary.headline}</p>
               <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{summary.overview}</p>
             </div>
 
@@ -196,7 +197,7 @@ export function AISummaryDialog({ ai, canWrite, scores, name }: {
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section>
-      <h4 className="mb-2 text-[13px] font-medium">
+      <h4 className="mb-2 text-[0.8125rem] font-medium">
         {title}
         {hint && <span className="ml-2 font-normal text-faint">{hint}</span>}
       </h4>
@@ -210,7 +211,7 @@ function Bullets({ items }: { items: string[] }) {
     <ul className="space-y-2">
       {items.map((t, i) => (
         <li key={i} className="flex gap-2.5 text-sm leading-5">
-          <span aria-hidden className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-faint" /><span>{t}</span>
+          <span aria-hidden className="mt-1.75 h-1 w-1 shrink-0 rounded-full bg-faint" /><span>{t}</span>
         </li>
       ))}
     </ul>

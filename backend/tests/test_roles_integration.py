@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0
 """Account types: one super admin, recruiters and read-only users ("viewer").
 
 Covers the 004 migration (admin → super admin / recruiter), the one-super-admin rule in the

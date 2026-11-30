@@ -1,0 +1,924 @@
+/* featureos:global-header@1.0.0 */
+/*
+ * The global header: collapse · breadcrumb · search · (space) · Upload CVs · a raised pill (notifications, display
+ * settings, profile) · a separate sign-out circle. Every colour is a Candihub token; every size is in rem or in
+ * Tailwind's --spacing, so the Text size and Spacing settings scale it with the rest of the app.
+ */
+
+/* ---------------------------------------------------------------- the bar */
+.gh {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 3);
+  min-width: 0;
+  padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 7);
+  border-bottom: 1px solid transparent;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  backdrop-filter: blur(12px) saturate(1.5);
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  transition: border-color 160ms var(--ease-out);
+}
+.gh[data-scrolled="true"] {
+  border-bottom-color: var(--border);
+}
+@media (max-width: 1023px) {
+  .gh {
+    padding-inline: calc(var(--spacing) * 4);
+    gap: calc(var(--spacing) * 2);
+  }
+}
+
+.gh-sq {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: calc(var(--spacing) * 9);
+  height: calc(var(--spacing) * 9);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--muted-foreground);
+  transition: background-color 160ms, color 160ms;
+}
+.gh-sq:hover {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.gh-sq svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  transition: transform 220ms var(--ease-out);
+}
+.gh-sq[aria-pressed="true"] svg {
+  transform: rotate(180deg);
+}
+.gh-menu {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .gh-collapse {
+    display: none;
+  }
+  .gh-menu {
+    display: inline-grid;
+  }
+}
+@media (pointer: coarse) {
+  .gh-sq {
+    width: calc(var(--spacing) * 10);
+    height: calc(var(--spacing) * 10);
+  }
+}
+
+/* ---------------------------------------------------------------- breadcrumb */
+.gh-crumbs {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: calc(var(--spacing) * 1.5);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+.gh-crumbs .lvl {
+  flex-shrink: 0;
+  color: var(--faint);
+}
+.gh-crumbs a.lvl:hover {
+  color: var(--foreground);
+}
+.gh-crumbs .sep {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+  color: var(--faint);
+}
+.gh-crumbs .cur {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.gh-crumbs .cur.record {
+  max-width: 22ch;
+}
+@media (min-width: 1024px) {
+  .gh-crumbs .cur.record {
+    max-width: 40ch;
+  }
+}
+@media (max-width: 639px) {
+  .gh-crumbs .lvl,
+  .gh-crumbs .sep {
+    display: none;
+  }
+}
+/* On a phone the header has room for its buttons only; the page's own heading, right below, names the page. */
+@media (max-width: 479px) {
+  .gh-crumbs {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- search trigger (a button, not an input) */
+.gh-search {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  width: calc(var(--spacing) * 65);
+  height: calc(var(--spacing) * 9.5);
+  margin-block: calc(var(--spacing) * -0.25); /* 38px tall without making the header taller */
+  padding: 0 calc(var(--spacing) * 2) 0 calc(var(--spacing) * 3.5);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--faint);
+  font-size: 0.8125rem;
+  transition: color 160ms, border-color 160ms, background-color 160ms;
+}
+.gh-search:hover {
+  border-color: var(--input);
+  color: var(--muted-foreground);
+}
+.gh-search[aria-expanded="true"] {
+  border-color: var(--acc-line);
+  background: var(--acc-soft);
+}
+.gh-search > svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+.gh-search .ph {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-search .kbds {
+  display: inline-flex;
+  gap: 2px;
+}
+@media (max-width: 1100px) {
+  .gh-search {
+    width: calc(var(--spacing) * 9.5);
+    justify-content: center;
+    padding: 0;
+  }
+  .gh-search .ph,
+  .gh-search .kbds {
+    display: none;
+  }
+}
+@media (max-width: 1100px) and (pointer: coarse) {
+  .gh-search {
+    width: calc(var(--spacing) * 11);
+    height: calc(var(--spacing) * 11);
+  }
+}
+
+/* ---------------------------------------------------------------- the pill */
+.gh-end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  /* The pill (44px) and the sign-out circle (46px) sit in the header's padding, so the header stays
+     control height + padding + border (57px at the default spacing). */
+  height: calc(var(--spacing) * 9);
+}
+.gh-pill {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--sh-pill);
+  animation: gh-drop 550ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.gh-pb {
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: calc(var(--spacing) * 9);
+  height: calc(var(--spacing) * 9);
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  transition: transform 180ms var(--ease-out), background-color 160ms, color 160ms;
+  animation: gh-rise 420ms var(--ease-out) both;
+  animation-delay: var(--d, 0ms);
+}
+.gh-pb > svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  transition: filter 180ms, transform 400ms var(--ease-out);
+}
+.gh-pb:hover {
+  transform: translateY(-1px);
+  color: var(--foreground);
+}
+.gh-pb:hover > svg {
+  filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--acc) 45%, transparent));
+}
+.gh-pb:active {
+  transform: scale(0.94);
+}
+.gh-pb[aria-expanded="true"],
+.gh-me[aria-expanded="true"] {
+  background: var(--acc-soft);
+  box-shadow: inset 0 0 0 1px var(--acc-line);
+  color: var(--acc-ink);
+}
+/* The sliders turn a quarter while hovered or open */
+.gh-sliders:hover > svg,
+.gh-sliders[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+.gh-sep {
+  width: 1px;
+  height: calc(var(--spacing) * 5);
+  margin: 0 calc(var(--spacing) * 1);
+  background: var(--border);
+  animation: gh-rise 420ms var(--ease-out) 280ms both;
+}
+
+/* Bell: shakes once after load when there is anything unread, and on hover */
+.gh-bell[data-unread="true"] > svg {
+  animation: gh-shake 700ms ease-in-out 600ms both;
+}
+.gh-bell[data-unread="true"]:hover > svg {
+  animation: gh-shake 700ms ease-in-out;
+}
+.gh-badge {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  display: inline-grid;
+  min-width: 1rem;
+  height: 1rem;
+  place-items: center;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--badge-from), var(--badge-to));
+  box-shadow: 0 0 0 2px var(--card), var(--badge-glow);
+  color: #fff;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  animation: gh-badge-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 700ms both;
+}
+.gh-badge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--badge-to) 55%, transparent);
+  animation: gh-badge-pulse 2.4s var(--ease-out) 1.2s infinite;
+}
+.gh-badge[data-bump="true"] {
+  animation: gh-bump 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ---------------------------------------------------------------- profile chip */
+.gh-me {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  height: calc(var(--spacing) * 9);
+  padding: 0 calc(var(--spacing) * 1.5) 0 4px;
+  border-radius: 999px;
+  text-align: left;
+  transition: background-color 160ms;
+  animation: gh-rise 420ms var(--ease-out) 320ms both;
+}
+.gh-me:hover {
+  background: var(--hover);
+}
+.gh-me .lines {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.gh-me .name {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.gh-me .co {
+  display: inline-flex;
+  max-width: 18ch;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  color: var(--faint);
+}
+.gh-me .co span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gh-me .co svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex-shrink: 0;
+}
+.gh-chev {
+  display: inline-grid;
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.gh-chev svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  transition: transform 220ms var(--ease-out);
+}
+.gh-me:hover:not([aria-expanded="true"]) .gh-chev svg {
+  animation: gh-bob 900ms ease-in-out infinite;
+}
+.gh-me[aria-expanded="true"] .gh-chev svg {
+  transform: rotate(180deg);
+}
+
+/* Avatar: initials on an accent gradient inside an accent ring, with an "online" dot */
+.gh-av-wrap {
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: calc(1.75rem + 7px);
+  height: calc(1.75rem + 7px);
+}
+.gh-av-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: conic-gradient(from 0deg, var(--acc), color-mix(in srgb, var(--acc) 35%, transparent), var(--acc));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3.5px));
+}
+.gh-me:hover .gh-av-wrap::before,
+.gh-me[aria-expanded="true"] .gh-av-wrap::before {
+  animation: gh-spin 2.4s linear infinite;
+}
+.gh-av {
+  display: inline-grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 999px;
+  background: linear-gradient(140deg, var(--acc), color-mix(in srgb, var(--acc) 62%, #000));
+  color: var(--acc-fg);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: transform 220ms var(--ease-out);
+}
+.gh-me:hover .gh-av,
+.gh-me[aria-expanded="true"] .gh-av {
+  transform: scale(1.06);
+}
+.gh-av.lg {
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 0.9375rem;
+}
+.gh-online {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--online);
+  box-shadow: 0 0 0 2px var(--card);
+}
+.gh-online::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--online);
+  animation: gh-breathe 2.6s var(--ease-out) infinite;
+}
+@media (max-width: 767px) {
+  .gh-me .lines,
+  .gh-me .gh-chev {
+    display: none;
+  }
+  .gh-me {
+    padding: 0 2px;
+  }
+  .gh-pb {
+    width: calc(var(--spacing) * 8.5);
+    height: calc(var(--spacing) * 8.5);
+  }
+}
+@media (pointer: coarse) {
+  .gh-pb {
+    width: calc(var(--spacing) * 10);
+    height: calc(var(--spacing) * 10);
+  }
+  .gh-me {
+    height: calc(var(--spacing) * 10);
+  }
+}
+
+/* ---------------------------------------------------------------- sign-out circle */
+.gh-out {
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: calc(var(--spacing) * 11.5);
+  height: calc(var(--spacing) * 11.5);
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--sh-pill);
+  color: var(--muted-foreground);
+  transition: background-color 180ms, color 180ms, box-shadow 180ms;
+  animation: gh-drop 550ms cubic-bezier(0.34, 1.56, 0.64, 1) 120ms both;
+}
+.gh-out > svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.gh-out:hover {
+  background: var(--destructive);
+  box-shadow: 0 0 0 1px var(--destructive), 0 6px 16px -8px color-mix(in srgb, var(--destructive) 70%, transparent);
+  color: #fff;
+}
+.dark .gh-out:hover {
+  color: var(--background);
+}
+.gh-out:hover > svg {
+  animation: gh-slide 900ms ease-in-out infinite;
+}
+.gh-out:active {
+  transform: scale(0.94);
+}
+@media (max-width: 767px) {
+  .gh-out {
+    width: calc(var(--spacing) * 10);
+    height: calc(var(--spacing) * 10);
+  }
+}
+@media (max-width: 340px) {
+  .gh-out {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- tooltips (bell, sliders, sign-out) */
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 5;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--tooltip-bg);
+  color: var(--tooltip-fg);
+  font-size: 0.71875rem;
+  font-weight: 500;
+  line-height: 1rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -2px);
+  transition: opacity 120ms, transform 120ms;
+}
+[data-tip].tip-end::after {
+  right: 0;
+  left: auto;
+  transform: translateY(-2px);
+}
+[data-tip]:hover::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 350ms;
+}
+[data-tip].tip-end:hover::after {
+  transform: none;
+}
+[data-tip]:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 0ms;
+}
+[data-tip].tip-end:focus-visible::after {
+  transform: none;
+}
+[data-tip][aria-expanded="true"]::after {
+  display: none;
+}
+@media (hover: none) {
+  [data-tip]::after {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- ripple */
+.gh-ripple-host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.gh-ripple {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--acc);
+  animation: gh-ripple 550ms var(--ease-out) forwards;
+}
+.gh-out .gh-ripple {
+  box-shadow: 0 0 0 2px var(--destructive);
+}
+
+/* ---------------------------------------------------------------- panels (notifications, display, profile) */
+.gh-pop {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  max-width: calc(100vw - 16px);
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--sh-pop);
+  transform-origin: 100% 0;
+  animation: gh-spring 320ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+.gh-pop-body {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.gh-stagger > * {
+  animation: gh-row 360ms var(--ease-out) both;
+  animation-delay: calc(80ms + var(--i, 0) * 40ms);
+}
+
+/* Notification dot: shrinks away when read */
+.gh-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--acc);
+  transition: transform 260ms var(--ease-out), opacity 260ms;
+}
+.gh-dot[data-read="true"] {
+  transform: scale(0);
+  opacity: 0;
+}
+
+/* Search match: never the accent, so "matched" never reads as "selected" */
+mark.gh-mark {
+  border-radius: 3px;
+  background: var(--mark-bg);
+  color: var(--mark-fg);
+  padding: 0 1px;
+}
+
+/* ---------------------------------------------------------------- display panel */
+.gh-mini {
+  display: flex;
+  height: 3.25rem;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+  border-radius: 7px;
+  padding: 7px 8px;
+}
+.gh-mini i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+}
+.gh-mini-light {
+  background: #f4f4f5;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.07);
+}
+.gh-mini-light i {
+  background: #dcdce0;
+}
+.gh-mini-dark {
+  background: #18181b;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+.gh-mini-dark i {
+  background: #34343a;
+}
+.gh-mini .mini-acc {
+  width: 40%;
+  background: var(--sw);
+}
+.gh-sw {
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--sw);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+  transition: transform 180ms var(--ease-out), box-shadow 180ms;
+}
+.gh-sw:hover {
+  transform: scale(1.08);
+}
+.gh-sw[aria-checked="true"] {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--sw);
+}
+.gh-sw.custom {
+  display: inline-grid;
+  place-items: center;
+  background: conic-gradient(from 180deg, #e53935, #fb8c00, #fdd835, #43a047, #00897b, #1e88e5, #5e35b1, #d81b60, #e53935);
+  color: #fff;
+}
+.gh-sw.custom[data-set="true"] {
+  background: var(--sw);
+}
+.gh-sw.custom svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
+}
+.gh-dens {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  justify-content: center;
+  height: 1.75rem;
+}
+.gh-dens i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.45;
+}
+
+/* ---------------------------------------------------------------- colour picker */
+.cp-sv,
+.cp-hue {
+  position: relative;
+  border-radius: 8px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.cp-sv {
+  width: 9.375rem;
+  height: 9.375rem;
+  background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
+}
+.cp-hue {
+  width: 14px;
+  height: 9.375rem;
+  background: linear-gradient(to bottom, #f00 0%, #f0f 17%, #00f 33%, #0ff 50%, #0f0 67%, #ff0 83%, #f00 100%);
+}
+.cp-sv:focus-visible,
+.cp-hue:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.cp-knob {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgb(0 0 0 / 0.35), 0 2px 4px rgb(0 0 0 / 0.3);
+  pointer-events: none;
+}
+.cp-hue .cp-knob {
+  left: 50%;
+  background: transparent;
+}
+.cp-cell {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  transition: transform 140ms var(--ease-out);
+}
+.cp-cell:hover {
+  transform: scale(1.12);
+}
+.cp-cell:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.cp-cell[data-tick="dark"] {
+  color: #111;
+}
+.cp-cell[data-tick="light"] {
+  color: #fff;
+}
+
+/* ---------------------------------------------------------------- sidebar collapse */
+.gh-aside {
+  position: relative;
+  transition: width 220ms var(--ease-out);
+}
+.gh-aside[data-dragging="true"] {
+  transition: none;
+}
+/* The sidebar's edge: drag to resize (below 144px it folds into the icon rail), double-click for the default width,
+   or focus it and use the arrow keys. */
+.gh-resize {
+  position: absolute;
+  top: 0;
+  right: -6px;
+  bottom: 0;
+  z-index: 5;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.gh-resize::after {
+  content: "";
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 5px;
+  width: 2px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background-color 150ms;
+}
+.gh-resize:hover::after {
+  background: var(--input);
+  transition-delay: 120ms;
+}
+.gh-resize[data-dragging="true"]::after,
+.gh-resize:focus-visible::after {
+  background: var(--acc);
+  transition-delay: 0ms;
+}
+html.gh-resizing,
+html.gh-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+/* ---------------------------------------------------------------- motion */
+@keyframes gh-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+}
+@keyframes gh-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes gh-shake {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(9deg); }
+  60% { transform: rotate(-6deg); }
+  75% { transform: rotate(3deg); }
+}
+@keyframes gh-badge-in {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes gh-badge-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--badge-to) 55%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--badge-to) 0%, transparent);
+  }
+}
+@keyframes gh-bump {
+  40% {
+    transform: scale(1.35);
+  }
+}
+@keyframes gh-breathe {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  80%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@keyframes gh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes gh-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(2px); }
+}
+@keyframes gh-slide {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(3px); }
+}
+@keyframes gh-ripple {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(9);
+  }
+}
+@keyframes gh-spring {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.94);
+  }
+}
+@keyframes gh-row {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes gh-sheet {
+  from {
+    transform: translateY(100%);
+  }
+}
+.gh-sheet {
+  animation: gh-sheet 360ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-pill,
+  .gh-out,
+  .gh-pb,
+  .gh-me,
+  .gh-sep,
+  .gh-badge,
+  .gh-badge::after,
+  .gh-online::after,
+  .gh-pop,
+  .gh-sheet,
+  .gh-stagger > *,
+  .gh-bell > svg,
+  .gh-out > svg,
+  .gh-chev svg,
+  .gh-av-wrap::before {
+    animation: none !important;
+  }
+  .gh-ripple {
+    display: none;
+  }
+  .gh-pb:hover,
+  .gh-sw:hover,
+  .cp-cell:hover {
+    transform: none;
+  }
+}

@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import {
   forwardRef,
   useCallback,
@@ -63,10 +64,11 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 }
 export function CardHeader({ title, description, action, className }: { title: ReactNode; description?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cn("card-h flex items-start justify-between gap-4 px-5 pb-3 pt-4", className)}>
-      <div className="min-w-0">
+    <div className={cn("card-h flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 pb-3 pt-4", className)}>
+      {/* The text keeps a readable width; on a narrow card the action moves below it instead of squeezing it */}
+      <div className="min-w-0 flex-[1_1_12rem]">
         <h3 className="text-sm font-medium leading-5">{title}</h3>
-        {description && <p className="mt-0.5 text-[12.5px] leading-[18px] text-faint">{description}</p>}
+        {description && <p className="mt-0.5 text-[0.78125rem] leading-[1.125rem] text-faint">{description}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
@@ -100,7 +102,7 @@ export function Dot({ tone = "neutral", className }: { tone?: Tone; className?: 
 
 export function Badge({ tone = "neutral", className, children, title }: { tone?: Tone; className?: string; children: ReactNode; title?: string }) {
   return (
-    <span title={title} className={cn("inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-xs font-medium leading-none [&_svg]:h-3 [&_svg]:w-3", tones[tone], className)}>
+    <span title={title} className={cn("inline-flex h-5.5 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-xs font-medium leading-none [&_svg]:h-3 [&_svg]:w-3", tones[tone], className)}>
       {children}
     </span>
   );
@@ -109,7 +111,7 @@ export function Badge({ tone = "neutral", className, children, title }: { tone?:
 /** Keyboard key, for shortcuts. */
 export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <kbd className={cn("inline-grid h-[18px] min-w-[18px] place-items-center rounded px-1 font-sans text-[11px] leading-none text-faint shadow-[inset_0_-1px_0_var(--input),0_0_0_1px_var(--border)] bg-sunken", className)}>
+    <kbd className={cn("inline-grid h-4.5 min-w-4.5 place-items-center rounded px-1 font-sans text-[0.6875rem] leading-none text-faint shadow-[inset_0_-1px_0_var(--input),0_0_0_1px_var(--border)] bg-sunken", className)}>
       {children}
     </kbd>
   );
@@ -121,8 +123,9 @@ const AVATAR_DARK = [["#1b2440", "#9db4ff"], ["#3a2116", "#ffb08a"], ["#15301f",
 
 export function initialsOf(name: string | null | undefined): string {
   if (!name) return "?";
-  const parts = name.split(/\s+/).filter(Boolean);
-  return parts.slice(0, 2).map((p) => p[0]!.toUpperCase()).join("") || "?";
+  // Words without a letter or digit ("...", "-") are skipped, so they never become an avatar.
+  const parts = name.split(/\s+/).map((p) => p.match(/[\p{L}\p{N}]/u)?.[0]).filter(Boolean) as string[];
+  return parts.slice(0, 2).map((p) => p.toUpperCase()).join("") || "?";
 }
 
 /** Initials on a soft tint picked from the name, so each candidate keeps one color everywhere. */
@@ -379,7 +382,7 @@ export function Select<V extends string>({
         className={cn(
           field,
           "relative flex cursor-pointer items-center gap-2 pr-8 text-left",
-          size === "sm" ? "h-8 text-[13px]" : "h-9",
+          size === "sm" ? "h-8 text-[0.8125rem]" : "h-9",
           open && "border-primary ring-[3px] ring-ring",
           className,
         )}
@@ -413,7 +416,7 @@ export function Select<V extends string>({
                 onMouseMove={() => !o.disabled && active !== i && setActive(i)}
                 onClick={() => choose(i)}
                 className={cn(
-                  "flex min-h-8 cursor-pointer items-start gap-2 rounded-md py-1.5 pl-2 pr-2.5 text-[13px] leading-5 transition-colors duration-100",
+                  "flex min-h-8 cursor-pointer items-start gap-2 rounded-md py-1.5 pl-2 pr-2.5 text-[0.8125rem] leading-5 transition-colors duration-100",
                   i === active && !o.disabled && "bg-hover",
                   o.disabled && "cursor-not-allowed opacity-50",
                 )}
@@ -421,7 +424,7 @@ export function Select<V extends string>({
                 <Check aria-hidden className={cn("mt-0.5 h-4 w-4 shrink-0 text-primary", !isSelected && "invisible")} />
                 <span className="min-w-0 flex-1">
                   <span className={cn("block", isSelected ? "font-medium text-foreground" : "text-foreground")}>{o.label}</span>
-                  {o.description && <span className="block text-xs leading-[18px] text-faint">{o.description}</span>}
+                  {o.description && <span className="block text-xs leading-[1.125rem] text-faint">{o.description}</span>}
                 </span>
                 {o.meta !== undefined && <span className="tabular ml-3 shrink-0 text-xs leading-5 text-faint">{o.meta}</span>}
               </div>
@@ -436,7 +439,7 @@ export function Select<V extends string>({
 
 export function Label({ children, htmlFor, hint }: { children: ReactNode; htmlFor?: string; hint?: ReactNode }) {
   return (
-    <label htmlFor={htmlFor} className="mb-2 block text-[13px] font-medium text-foreground">
+    <label htmlFor={htmlFor} className="mb-2 block text-[0.8125rem] font-medium text-foreground">
       {children}
       {hint && <span className="ml-1.5 font-normal text-faint">{hint}</span>}
     </label>
@@ -485,7 +488,7 @@ export function EmptyState({ icon, title, description, action }: { icon?: ReactN
         </div>
       )}
       <p className="text-sm font-medium">{title}</p>
-      {description && <p className="mt-1 max-w-md text-[13px] leading-5 text-faint">{description}</p>}
+      {description && <p className="mt-1 max-w-md text-[0.8125rem] leading-5 text-faint">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -551,17 +554,17 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
         aria-modal="true"
         className={cn("anim-enter relative flex max-h-[90vh] w-full flex-col rounded-2xl bg-panel shadow-pop outline-none", wide ? "max-w-5xl" : "max-w-lg")}
       >
-        <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-5">
+        <div className="flex items-start justify-between gap-4 px-4 pb-2 pt-5 sm:px-6">
           <div className="min-w-0">
-            <h2 className="text-[17px] font-medium leading-6">{title}</h2>
-            {description && <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{description}</p>}
+            <h2 className="text-[1.0625rem] font-medium leading-6">{title}</h2>
+            {description && <p className="mt-1 text-[0.8125rem] leading-5 text-muted-foreground">{description}</p>}
           </div>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close" className="-mr-2 -mt-1 text-faint hover:text-foreground">
             <X />
           </Button>
         </div>
-        <div className="overflow-y-auto px-6 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-border px-6 py-4">{footer}</div>}
+        <div className="overflow-y-auto px-4 py-4 sm:px-6">{children}</div>
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-3 sm:px-6 sm:py-4">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -573,7 +576,7 @@ export function Tabs<T extends string>({ value, onChange, items, className }: { 
   const ref = useRef<HTMLDivElement>(null);
   const box = useActiveIndicator(ref, `${value}|${items.length}`);
   return (
-    <div ref={ref} role="tablist" className={cn("relative inline-flex max-w-full items-center overflow-x-auto rounded-[10px] bg-sunken p-[3px] shadow-[inset_0_0_0_1px_var(--border)]", className)}>
+    <div ref={ref} role="tablist" className={cn("relative inline-flex max-w-full items-center overflow-x-auto rounded-[10px] bg-sunken p-0.75 shadow-[inset_0_0_0_1px_var(--border)]", className)}>
       <span
         aria-hidden
         className={cn("absolute left-0 top-0 rounded-[7px] bg-panel shadow-raise transition-[transform,width,opacity] duration-300 ease-drawer dark:bg-muted", !box.ready && "opacity-0")}
@@ -588,7 +591,7 @@ export function Tabs<T extends string>({ value, onChange, items, className }: { 
           aria-selected={value === it.value}
           onClick={() => onChange(it.value)}
           className={cn(
-            "relative z-[1] h-7 whitespace-nowrap rounded-[7px] px-3 text-[13px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "relative z-[1] h-7 shrink-0 whitespace-nowrap rounded-[7px] px-2 text-[0.8125rem] min-[400px]:px-2.5 sm:px-3 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             value === it.value ? "text-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -604,11 +607,11 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: Re
   return (
     <div className="rise mb-7 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        {eyebrow && <div className="mb-2 text-[13px] text-faint">{eyebrow}</div>}
-        <h1 className="text-[28px] font-medium leading-9 tracking-[-0.02em]">{title}</h1>
+        {eyebrow && <div className="mb-2 text-[0.8125rem] text-faint">{eyebrow}</div>}
+        <h1 className="text-[1.75rem] font-medium leading-9 tracking-[-0.02em]">{title}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 max-sm:w-full">{actions}</div>}
     </div>
   );
 }
@@ -618,17 +621,17 @@ export function StatCard({ label, value, hint, lead, index = 0 }: { label: strin
   return (
     <div
       className={cn(
-        "rise relative flex min-h-[124px] min-w-0 flex-col overflow-hidden rounded-[14px] px-[18px] py-4",
+        "rise relative flex min-h-31 min-w-0 flex-col overflow-hidden rounded-[14px] px-4.5 py-4",
         lead ? "bg-primary text-primary-foreground" : "bg-card shadow-card",
       )}
       style={{ ["--i" as string]: index }}
     >
       {lead && <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_100%_0%,rgb(255_255_255/0.2),transparent_60%)]" />}
-      <p className={cn("relative text-[13px] leading-[18px]", lead ? "text-primary-foreground/80" : "text-muted-foreground")}>{label}</p>
-      <p className="relative mt-auto pt-3 text-[32px] font-medium leading-9 tracking-[-0.02em]">
+      <p className={cn("relative text-[0.8125rem] leading-[1.125rem]", lead ? "text-primary-foreground/80" : "text-muted-foreground")}>{label}</p>
+      <p className="relative mt-auto pt-3 text-[2rem] font-medium leading-9 tracking-[-0.02em]">
         {typeof value === "number" ? <CountUp value={value} delay={index * 60} /> : value}
       </p>
-      <p className={cn("relative mt-1.5 min-h-[18px] text-[12.5px] leading-[18px]", lead ? "text-primary-foreground/80" : "text-faint")}>{hint}</p>
+      <p className={cn("relative mt-1.5 min-h-4.5 text-[0.78125rem] leading-[1.125rem]", lead ? "text-primary-foreground/80" : "text-faint")}>{hint}</p>
     </div>
   );
 }
@@ -647,7 +650,7 @@ export function Table({ children, className }: { children: ReactNode; className?
 }
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
   return (
-    <th className={cn("h-9 whitespace-nowrap border-b border-border px-4 text-left text-[12.5px] font-normal text-faint first:pl-5 last:pr-5", className)}>
+    <th className={cn("h-9 whitespace-nowrap border-b border-border px-4 text-left text-[0.78125rem] font-normal text-faint first:pl-5 last:pr-5", className)}>
       {children}
     </th>
   );

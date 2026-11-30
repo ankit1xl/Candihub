@@ -1,3 +1,4 @@
+/* featureos:global-header@1.0.0 */
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, ArrowUp, Briefcase, Gauge, Inbox, Star } from "lucide-react";
@@ -49,9 +50,9 @@ function Delta({ cur, prev, percent, onInk }: { cur: number; prev: number; perce
     <span
       title={`vs the previous period: ${prev}`}
       className={cn(
-        "ml-auto inline-flex h-[22px] shrink-0 items-center gap-0.5 rounded-[7px] px-[7px] text-xs font-medium",
+        "ml-auto inline-flex h-5.5 shrink-0 items-center gap-0.5 rounded-[7px] px-1.75 text-xs font-medium",
         onInk
-          ? tone === "up" ? "bg-white/12 text-[#b8f5e6]" : "bg-white/10 text-white/70"
+          ? tone === "up" ? "bg-white/12 text-[color-mix(in_oklab,var(--acc)_32%,white)]" : "bg-white/10 text-white/70"
           : tone === "up" ? "bg-success-soft text-success" : "bg-sunken text-faint",
       )}
     >
@@ -62,14 +63,14 @@ function Delta({ cur, prev, percent, onInk }: { cur: number; prev: number; perce
 
 function CardTop({ icon, label, children, onInk }: { icon: ReactNode; label: string; children?: ReactNode; onInk?: boolean }) {
   return (
-    <div className={cn("flex items-center gap-2 text-[13px]", onInk ? "text-white/75" : "text-muted-foreground")}>
+    <div className={cn("flex items-center gap-2 text-[0.8125rem]", onInk ? "text-white/75" : "text-muted-foreground")}>
       <span className={cn(
-        "grid h-[26px] w-[26px] shrink-0 place-items-center rounded-lg [&_svg]:h-3.5 [&_svg]:w-3.5",
+        "grid h-6.5 w-6.5 shrink-0 place-items-center rounded-lg [&_svg]:h-3.5 [&_svg]:w-3.5",
         onInk ? "bg-white/10 text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.14)]" : "bg-sunken text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]",
       )}>
         {icon}
       </span>
-      <span className="min-w-0 leading-[18px] [overflow-wrap:anywhere]">{label}</span>
+      <span className="min-w-0 leading-[1.125rem] [overflow-wrap:anywhere]">{label}</span>
       {children}
     </div>
   );
@@ -84,7 +85,7 @@ function CardLink({ to, label }: { to: string; label: string }) {
 }
 
 const Big = ({ value, delay }: { value: number; delay: number }) => (
-  <p className="text-[36px] font-medium leading-10 tracking-[-0.035em] sm:text-[40px]">
+  <p className="text-[2.25rem] font-medium leading-10 tracking-[-0.035em] sm:text-[2.5rem]">
     <CountUp value={value} delay={delay} />
   </p>
 );
@@ -101,7 +102,7 @@ function ReceivedCard({ d }: { d: KpiData }) {
       <div className="mt-auto flex items-end justify-between gap-3">
         <div className="min-w-0">
           <Big value={d.received} delay={60} />
-          <p className="mt-1.5 text-[12.5px] leading-4 text-white/70">
+          <p className="mt-1.5 text-[0.78125rem] leading-4 text-white/70">
             {d.prevReceived ? <><span className="font-medium text-white">{d.prevReceived}</span> in the previous {d.days} days</> : `None in the previous ${d.days} days`}
           </p>
         </div>
@@ -109,7 +110,7 @@ function ReceivedCard({ d }: { d: KpiData }) {
           {Array.from({ length: sheets }).map((_, i) => (
             <div key={i} className="cv-sheet">
               <span className="cv-photo" />
-              <i className="w-[70%] bg-[#9adfd5]" /><i /><i className="w-[85%]" /><i className="w-[60%]" /><i />
+              <i className="w-[70%] bg-[color-mix(in_oklab,var(--acc)_45%,white)]" /><i /><i className="w-[85%]" /><i className="w-[60%]" /><i />
             </div>
           ))}
         </div>
@@ -135,13 +136,13 @@ function ScoredCard({ d }: { d: KpiData }) {
       <div className="mt-auto flex items-end justify-between gap-3">
         <div className="min-w-0">
           <Big value={d.scored} delay={120} />
-          <p className="mt-1.5 text-[12.5px] leading-4 text-faint">
+          <p className="mt-1.5 text-[0.78125rem] leading-4 text-faint">
             {d.openJobs === 0 ? "No open jobs to score against"
               : d.pending ? <><span className="font-medium text-foreground">{d.pending}</span> still being read</>
               : <>of <span className="font-medium text-foreground">{d.read}</span> CVs read</>}
           </p>
         </div>
-        <div className="relative h-[70px] w-[70px] shrink-0" role="img" aria-label={`${pct}% of read CVs scored`}>
+        <div className="relative h-17.5 w-17.5 shrink-0" role="img" aria-label={`${pct}% of read CVs scored`}>
           <svg width={70} height={70} aria-hidden>
             {Array.from({ length: TICKS }).map((_, i) => {
               const a = ((-90 + (i / TICKS) * 360) * Math.PI) / 180;
@@ -155,7 +156,7 @@ function ScoredCard({ d }: { d: KpiData }) {
               );
             })}
           </svg>
-          <span className="tabular absolute inset-0 grid place-items-center text-[13.5px] font-medium">{pct}%</span>
+          <span className="tabular absolute inset-0 grid place-items-center text-[0.84375rem] font-medium">{pct}%</span>
         </div>
       </div>
     </div>
@@ -184,7 +185,7 @@ function StrongCard({ d }: { d: KpiData }) {
       <div className="mt-auto flex items-end justify-between gap-3">
         <div className="min-w-0">
           <Big value={d.strong} delay={180} />
-          <p className="mt-1.5 text-[12.5px] leading-4 text-faint [overflow-wrap:anywhere]">{caption}</p>
+          <p className="mt-1.5 text-[0.78125rem] leading-4 text-faint [overflow-wrap:anywhere]">{caption}</p>
         </div>
         {people.length > 0 && (
           <div className="kpi-above mb-1 flex shrink-0 items-center">
@@ -196,7 +197,7 @@ function StrongCard({ d }: { d: KpiData }) {
               </Link>
             ))}
             {more > 0 && (
-              <span className="kpi-face tabular grid h-[30px] min-w-[30px] place-items-center rounded-full bg-sunken px-1.5 text-[11px] text-muted-foreground ring-[2.5px] ring-card"
+              <span className="kpi-face tabular grid h-7.5 min-w-7.5 place-items-center rounded-full bg-sunken px-1.5 text-[0.6875rem] text-muted-foreground ring-[2.5px] ring-card"
                 style={{ marginLeft: -8, animationDelay: `${300 + people.length * 80}ms` }}>+{more}</span>
             )}
           </div>
@@ -217,19 +218,19 @@ function JobsCard({ d }: { d: KpiData }) {
       <div className="mt-auto flex items-end justify-between gap-3">
         <div className="shrink-0">
           <Big value={d.openJobs} delay={240} />
-          <p className="mt-1.5 text-[12.5px] leading-4 text-faint">
+          <p className="mt-1.5 text-[0.78125rem] leading-4 text-faint">
             {d.openJobs ? <><span className="font-medium text-foreground">{d.candidates}</span> candidates each</> : "Confirm a job to start"}
           </p>
         </div>
         {jobs.length > 0 && (
-          <div className="kpi-above flex min-w-0 max-w-[170px] flex-1 flex-col gap-1.5">
+          <div className="kpi-above flex min-w-0 max-w-[10.625rem] flex-1 flex-col gap-1.5">
             {jobs.map((j, k) => {
               const parts: [number, string][] = [[j.strong, "bg-primary"], [j.good, "bg-primary-mid"], [j.partial ?? 0, "bg-warning/70"], [j.weak ?? 0, "bg-muted"]];
               const total = parts.reduce((a, p) => a + p[0], 0);
               return (
                 <Link key={j.job_id} to={`/jobs/${j.job_id}/match`} className="group block min-w-0" title={`${j.job_title}: ${j.strong} strong, ${j.good} good, ${j.partial ?? 0} partial, ${j.weak ?? 0} weak`}>
-                  <span className="block [overflow-wrap:anywhere] text-[11px] leading-[14px] text-faint transition-colors group-hover:text-foreground">{j.job_title}</span>
-                  <span className="mt-[3px] flex h-[5px] gap-0.5 overflow-hidden rounded-full bg-muted">
+                  <span className="block [overflow-wrap:anywhere] text-[0.6875rem] leading-[0.875rem] text-faint transition-colors group-hover:text-foreground">{j.job_title}</span>
+                  <span className="mt-0.75 flex h-1.25 gap-0.5 overflow-hidden rounded-full bg-muted">
                     {total > 0 && parts.filter((p) => p[0] > 0).map(([n, cls], i) => (
                       <span key={i} className={cn("anim-grow-x h-full", cls)} style={{ width: `${(n / total) * 100}%`, ["--i" as string]: k }} />
                     ))}
@@ -238,7 +239,7 @@ function JobsCard({ d }: { d: KpiData }) {
               );
             })}
             {extra > 0 && (
-              <Link to="/jobs?status=ready" className="text-[11px] leading-[14px] text-faint transition-colors hover:text-foreground">+{extra} more</Link>
+              <Link to="/jobs?status=ready" className="text-[0.6875rem] leading-[0.875rem] text-faint transition-colors hover:text-foreground">+{extra} more</Link>
             )}
           </div>
         )}

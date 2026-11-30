@@ -1,4 +1,4 @@
-<!-- featureos:sign-in-code@1.0.0 -->
+<!-- featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 -->
 # Candihub: AI-powered ATS & candidate matching
 
 HR uploads CVs (or they arrive automatically from the HR Gmail inbox) and job descriptions.
@@ -65,7 +65,7 @@ production): `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` and optionally `SUPER_A
 (`ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` are accepted too). On every start of the API:
 
 - the account is created if it does not exist (or promoted and re-activated if it does);
-- its password is updated when `SUPER_ADMIN_PASSWORD` changed — so to change it, edit the value and restart;
+- its password is updated when `SUPER_ADMIN_PASSWORD` changed, so to change it, edit the value and restart;
 - a different `SUPER_ADMIN_EMAIL` hands the role over and the previous super admin becomes a recruiter.
 
 Each change is recorded in the audit log. Outside development the API refuses to start with only one of the
@@ -102,7 +102,14 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://ats:ats-dev-password@127.0.0.1:54
 .\.venv\Scripts\python -m pytest -m integration       # end-to-end, uses a synthetic AI stand-in
 ```
 
-The integration database's schema is **dropped and recreated** — only point it at `ats_test`.
+The integration database's schema is **dropped and recreated**. Only point it at `ats_test`.
+
+Frontend logic (colours, the badge, search ranking and highlighting, stored settings):
+
+```powershell
+cd frontend
+npm test
+```
 The synthetic provider in `tests/fakes.py` is clearly labelled and used only by tests.
 
 ### Scoring model calibration
@@ -168,7 +175,7 @@ No accuracy figure is claimed until measured on your own data.
 ## E-mail pipeline (Gmail) and automatic scoring
 
 CVs sent to the HR Gmail inbox are imported automatically and every CV is scored against every
-open job — nobody has to click "Match".
+open job, so nobody has to click "Match".
 
 1. **Settings → Gmail** (super admin): follow the one-time Google Cloud steps shown on the page
    (enable the Gmail API, OAuth consent screen, a *Web application* OAuth client with the redirect URI
@@ -176,7 +183,7 @@ open job — nobody has to click "Match".
    with the HR mailbox once. For a personal Gmail account set the consent screen to *In production*
    (in *Testing* mode Google expires the access every 7 days).
 2. The backend stores the refresh token encrypted, renews the 1-hour access tokens itself and checks
-   the inbox **every 2 minutes** (read-only `gmail.readonly` scope — nothing in the mailbox is changed).
+   the inbox **every 2 minutes** (read-only `gmail.readonly` scope, so nothing in the mailbox is changed).
 3. Each attachment is classified **without AI**: PDF/DOCX only → malware/format checks → text → CV
    likeness score (CV headings, contact details, date ranges, file name, application subject vs
    invoice / offer-letter / contract / job-description / brochure / cover-letter wording).
@@ -186,4 +193,4 @@ open job — nobody has to click "Match".
    every candidate is scored against it. Results are stored per (candidate, job) and shown on the
    **Pipeline** page, the job's scores page, the candidate profile and the dashboard.
 
-`PUBLIC_APP_URL` (backend/.env) must be the address users open the app at — it forms the redirect URI.
+`PUBLIC_APP_URL` (backend/.env) must be the address users open the app at, because it forms the redirect URI.

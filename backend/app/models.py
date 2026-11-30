@@ -1,3 +1,4 @@
+# featureos:global-header@1.0.0
 """ORM mappings. The SQL migrations in app/migrations are the schema source of truth."""
 
 from __future__ import annotations
@@ -8,7 +9,7 @@ from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Integer, Text, func
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.config import get_settings
@@ -470,3 +471,39 @@ class MailAttachment(Base):
     note: Mapped[str | None] = mapped_column(Text)
     document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Notification(Base):
+    """One notification for one person (the bell in the global header). ``parts`` is structured text, never HTML."""
+
+    __tablename__ = "notifications"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text)
+    parts: Mapped[list] = mapped_column(JSONB)
+    href: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SearchDocument(Base):
+    """One searchable record in the global search index (app/services/search.py)."""
+
+    __tablename__ = "search_documents"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    module: Mapped[str] = mapped_column(Text)
+    type: Mapped[str] = mapped_column(Text)
+    ref_id: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    sub: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(Text, default="")
+    date: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    href: Mapped[str] = mapped_column(Text)
+    owner_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    roles: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    title_norm: Mapped[str] = mapped_column(Text)
+    sub_norm: Mapped[str] = mapped_column(Text, default="")
+    ref_norm: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
