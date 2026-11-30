@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from app.db import session_scope
 from app.models import AppSetting
-from app.services import crypto
+from app.services import crypto, rate_limit
 
 log = logging.getLogger(__name__)
 
@@ -147,6 +147,13 @@ def status(db: Session) -> dict[str, Any]:
     }
 
 
+def _count_check(user_id: int | None) -> None:
+    """Only checks that reach the provider count against the super admin's limit; a key rejected for its format
+    does not. Raises rate_limit.RateLimited."""
+    if user_id is not None:
+        rate_limit.take([("ai_key", str(user_id), 1)])
+
+
 def save(db: Session, api_key: str | None, base_url: str | None, user_id: int | None) -> dict[str, Any]:
     """Check and store a new key and/or endpoint. ``api_key=None`` keeps the stored key."""
     v = _row(db)
@@ -154,6 +161,7 @@ def save(db: Session, api_key: str | None, base_url: str | None, user_id: int | 
     if key is None:
         raise CredentialsError("Enter the API key")
     creds = Credentials(api_key=key, base_url=clean_base_url(base_url))
+    _count_check(user_id)
     check(creds)
     now = datetime.now(timezone.utc).isoformat()
     _write(db, {**v, "api_key_enc": crypto.encrypt(key), "key_hint": key_hint(key), "base_url": creds.base_url,
@@ -165,6 +173,7 @@ def test_saved(db: Session, user_id: int | None) -> dict[str, Any]:
     creds = load(db)
     if creds.api_key is None:
         raise CredentialsError("No API key is saved")
+    _count_check(user_id)
     result = check(creds)
     _write(db, {**_row(db), "checked_at": datetime.now(timezone.utc).isoformat()}, user_id)
     return result

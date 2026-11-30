@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # Key for encrypting stored credentials (Gmail client secret / tokens). When empty it is
     # derived from JWT_SECRET; changing either then requires reconnecting Gmail.
     credentials_key: str | None = None
+    # Limits on sign-in attempts and on requests that start AI work (app/services/rate_limit.py). Leave on;
+    # switching them off is for emergencies only.
+    rate_limits_enabled: bool = True
 
     # The super admin (exactly one). When both are set, the account is kept in line with these values on
     # every start: created if missing, password updated when it changes here, and a different email

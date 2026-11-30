@@ -10,7 +10,7 @@ from app.processing.file_validation import FileRejected, safe_filename, validate
 from app.processing.jd_pipeline import REQUIREMENT_KINDS, replace_requirements
 from app.processing.text_extraction import ExtractionError, extract_text
 from app.security import DB, CurrentUser, Recruiter
-from app.services import settings_service, storage
+from app.services import rate_limit, settings_service, storage
 from app.services.audit import audit
 from app.worker import queue
 
@@ -108,6 +108,7 @@ def create_job(body: JobCreateIn, user: Recruiter, db: DB):
     else:
         if not body.text or len(body.text.strip()) < 50:
             raise HTTPException(400, "Paste the full job description (at least 50 characters)")
+        rate_limit.enforce("jd_ai", user.id)
         j = JobDescription(title=(body.title or "Untitled job").strip(), department=body.department, location=body.location,
                            status="processing", source_type="text", raw_text=body.text.strip(), created_by=user.id)
         db.add(j)
@@ -121,6 +122,7 @@ def create_job(body: JobCreateIn, user: Recruiter, db: DB):
 @router.post("/jobs/upload", status_code=201)
 def upload_job(user: Recruiter, db: DB, file: UploadFile = File(...), title: str | None = Form(None),
                department: str | None = Form(None), location: str | None = Form(None)):
+    rate_limit.enforce("jd_ai", user.id)
     limits = settings_service.get_section(db, "uploads")
     data = file.file.read(limits["max_file_mb"] * 1024 * 1024 + 1)
     name = safe_filename(file.filename or "job")
@@ -227,6 +229,7 @@ def confirm_job(job_id: int, user: Recruiter, db: DB):
     n = db.execute(select(func.count()).where(JobRequirement.job_id == job_id)).scalar_one()
     if n == 0 and not j.summary:
         raise HTTPException(400, "Add at least one requirement before confirming")
+    rate_limit.enforce("jd_ai", user.id)
     j.status = "embedding"
     j.confirmed_at = datetime.now(timezone.utc)
     j.confirmed_by = user.id
@@ -242,6 +245,7 @@ def reextract_job(job_id: int, user: Recruiter, db: DB):
     j = _get(db, job_id)
     if not j.raw_text:
         raise HTTPException(400, "This job has no source text to extract from")
+    rate_limit.enforce("jd_ai", user.id)
     j.status = "processing"
     j.error_message = None
     queue.enqueue(db, "jd_extract", job_description_id=job_id)

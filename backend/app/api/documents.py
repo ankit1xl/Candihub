@@ -9,7 +9,7 @@ from app.models import Candidate, CandidateDocument, ProcessingJob
 from app.processing.ingest import ingest_cv_bytes
 from app.processing.text_extraction import render_pdf_page_png
 from app.security import DB, CurrentUser, Recruiter, client_ip
-from app.services import settings_service, storage
+from app.services import rate_limit, settings_service, storage
 from app.services.audit import audit
 from app.services.deletion import delete_document
 from app.worker import queue
@@ -37,6 +37,7 @@ def upload(request: Request, user: Recruiter, db: DB, files: list[UploadFile] = 
     limits = settings_service.get_section(db, "uploads")
     if len(files) > limits["max_files_per_batch"]:
         raise HTTPException(400, f"At most {limits['max_files_per_batch']} files can be uploaded at once")
+    rate_limit.enforce("cv_upload", user.id, cost=max(1, len(files)))  # every file is read by the AI
     max_bytes = limits["max_file_mb"] * 1024 * 1024
     batch = uuid.uuid4()
     results = []
@@ -122,6 +123,7 @@ def retry_document(doc_id: int, user: Recruiter, db: DB):
         raise HTTPException(404, "Document not found")
     if d.status != "failed":
         raise HTTPException(400, "Only failed documents can be retried")
+    rate_limit.enforce("ai_retry", user.id)
     job = queue.latest_job_for_document(db, d.id)
     if job is None:
         job = queue.enqueue(db, "cv_process", document_id=d.id)

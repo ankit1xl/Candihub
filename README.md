@@ -124,6 +124,27 @@ No accuracy figure is claimed until measured on your own data.
   within seconds without a restart. The embedding model is fixed in code (`text-embedding-3-small`, 1536).
 - Run background processing as a separate process if preferred: `RUN_WORKER_IN_API=false` and
   `python -m app.worker.runner` (any number of instances; the queue uses `SKIP LOCKED`).
+- Rate limits (`backend/app/services/rate_limit.py`, stored in PostgreSQL so they hold across every API process):
+  - Sign-in: 5 wrong passwords per account from one address, 20 per account from anywhere, and 30 from one
+    address across all accounts, in any 15 minutes. Unknown emails count the same, so the limits reveal nothing.
+    A correct password does not count and clears that user's own typos.
+  - Changing your password: 5 wrong current passwords in 15 minutes.
+  - Requests that start AI work, per user. Reading data is never limited.
+
+    | What | Limit |
+    | --- | --- |
+    | AI summaries | 30 per 10 minutes |
+    | CV uploads | 1000 files per hour (every file counts) |
+    | Job descriptions: create from text, upload, re-extract, confirm | 30 per 10 minutes |
+    | Retrying failed CVs or processing jobs | 60 per 10 minutes |
+    | Manual mailbox checks | 20 per 10 minutes |
+    | AI key checks with the provider (super admin) | 10 per 10 minutes |
+    | Re-embedding everything (super admin) | 3 per hour |
+  - Over a limit the API answers `429` with a `Retry-After` header and a message such as "Too many sign-in attempts
+    for this account. Try again in 15 minutes".
+  - Behind a reverse proxy, start uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy address>` so the
+    per-address limits see each visitor's address, not the proxy's.
+  - `RATE_LIMITS_ENABLED=false` switches them off; for emergencies only.
 - Configure `CLAMAV_HOST` to add antivirus scanning to the built-in file validation.
 - Enable the retention policy in Settings to delete inactive candidate data automatically.
 

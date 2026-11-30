@@ -6,7 +6,7 @@ from sqlalchemy import exists, func, or_, select
 
 from app.ai.provider import AIError
 from app.api.listing import LIKE_ESCAPE, like, search_text
-from app.services import ai_summary
+from app.services import ai_summary, rate_limit
 from app.models import (
     Candidate,
     CandidateDocument,
@@ -195,6 +195,7 @@ def get_ai_summary(cid: int, _: CurrentUser, db: DB):
 @router.post("/candidates/{cid}/ai-summary")
 def create_ai_summary(cid: int, request: Request, user: Recruiter, db: DB):
     """Write the AI summary, or return the saved one when the profile has not changed (no AI call)."""
+    rate_limit.enforce("ai_summary", user.id)
     try:
         row, written = ai_summary.generate(db, cid, user.id)
     except ai_summary.SummaryUnavailable as exc:

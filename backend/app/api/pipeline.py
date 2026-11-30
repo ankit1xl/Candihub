@@ -36,7 +36,7 @@ from app.models import (
     MailMessage,
 )
 from app.security import DB, CurrentUser, Recruiter, SuperAdmin, get_current_user
-from app.services import crypto
+from app.services import crypto, rate_limit
 from app.services.audit import audit
 
 router = APIRouter(prefix="/pipeline", tags=["pipeline"])
@@ -302,8 +302,9 @@ def _request_check(conns: list[MailConnection]) -> int:
 
 
 @router.post("/gmail/check")
-def check_all(_: Recruiter, db: DB):
+def check_all(user: Recruiter, db: DB):
     """Check every connected mailbox now."""
+    rate_limit.enforce("mailbox_check", user.id)
     if not _request_check(mailboxes(db)):
         raise HTTPException(400, "No mailbox is connected and switched on")
     db.commit()
@@ -311,12 +312,13 @@ def check_all(_: Recruiter, db: DB):
 
 
 @router.post("/gmail/mailboxes/{mailbox_id}/check")
-def check_mailbox(mailbox_id: int, _: Recruiter, db: DB):
+def check_mailbox(mailbox_id: int, user: Recruiter, db: DB):
     conn = _mailbox(db, mailbox_id)
     if not is_connected(conn):
         raise HTTPException(400, "This mailbox is not connected")
     if not conn.enabled:
         raise HTTPException(400, "This mailbox is switched off")
+    rate_limit.enforce("mailbox_check", user.id)
     _request_check([conn])
     db.commit()
     return {"ok": True}

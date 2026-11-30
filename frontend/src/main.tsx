@@ -25,7 +25,8 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 15_000,
-      retry: (count, err) => !(err instanceof ApiError && [400, 401, 403, 404].includes(err.status)) && count < 2,
+      // A 429 (rate limited) says when to try again; retrying at once would only be refused again.
+      retry: (count, err) => !(err instanceof ApiError && [400, 401, 403, 404, 429].includes(err.status)) && count < 2,
       refetchOnWindowFocus: false,
     },
   },
