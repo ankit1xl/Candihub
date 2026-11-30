@@ -1,4 +1,4 @@
-/* featureos:global-header@1.0.0 */
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
 import {
   forwardRef,
   useCallback,
@@ -279,12 +279,22 @@ export function Select<V extends string>({
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(place);
     };
+    // Escape closes the menu wherever focus is (Safari leaves it on the page when a button is clicked); from the
+    // field itself the key handler below does it
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || trigger.current?.contains(e.target as Node)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    };
     document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onEscape, true);
     window.addEventListener("scroll", onMove, true);
     window.addEventListener("resize", onMove);
     window.addEventListener("blur", close);
     return () => {
       document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onEscape, true);
       window.removeEventListener("scroll", onMove, true);
       window.removeEventListener("resize", onMove);
       window.removeEventListener("blur", close);

@@ -1,0 +1,140 @@
+{
+  "feature": "export-anywhere",
+  "version": "1.0.1",
+  "marker": "featureos:export-anywhere@1.0.1",
+  "files": [
+    "backend/app/migrations/010_exports.sql",
+    "backend/app/models.py",
+    "backend/app/services/exports.py",
+    "backend/app/services/storage.py",
+    "backend/app/services/rate_limit.py",
+    "backend/app/services/notifications.py",
+    "backend/app/api/exports.py",
+    "backend/app/main.py",
+    "backend/app/worker/runner.py",
+    "backend/tests/test_exports_integration.py",
+    "backend/tests/test_integration.py",
+    "backend/tests/test_roles_integration.py",
+    "docs/export-anywhere-findings.md",
+    "README.md"
+  ],
+  "implementedAt": "2026-11-30",
+  "notes": {
+    "project": "FastAPI + SQLAlchemy 2 on PostgreSQL/pgvector, numbered SQL migrations run on start-up, cookie session with roles super_admin/recruiter/viewer, PostgreSQL rate limiter, audit log, notifications, mailer",
+    "hashedWith": "git hash-object",
+    "places": [
+      {
+        "place": "GET /api/exports/sources/{key}",
+        "file": "backend/app/api/exports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/exports/rows",
+        "file": "backend/app/api/exports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/exports/log",
+        "file": "backend/app/api/exports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/exports/artefacts",
+        "file": "backend/app/api/exports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/exports/artefacts/{id}",
+        "file": "backend/app/api/exports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/exports/artefacts/{id}/file",
+        "file": "backend/app/api/exports.py",
+        "status": "FULL"
+      }
+    ],
+    "parts": [
+      {
+        "part": "export_artefacts table",
+        "at": "backend/app/migrations/010_exports.sql:4"
+      },
+      {
+        "part": "ExportArtefact model",
+        "at": "backend/app/models.py:510"
+      },
+      {
+        "part": "limits: 50,000 rows, 1,000 selected, 24 hours, 200 MB",
+        "at": "backend/app/services/exports.py:36"
+      },
+      {
+        "part": "sources reuse each screen's list query",
+        "at": "backend/app/services/exports.py:496"
+      },
+      {
+        "part": "role check on sources and columns",
+        "at": "backend/app/services/exports.py:504"
+      },
+      {
+        "part": "typed rows and the filter summary",
+        "at": "backend/app/services/exports.py:558"
+      },
+      {
+        "part": "background file saved, safe names only",
+        "at": "backend/app/services/exports.py:628"
+      },
+      {
+        "part": "owner only, 410 after 24 hours",
+        "at": "backend/app/services/exports.py:649"
+      },
+      {
+        "part": "expired files deleted by the worker",
+        "at": "backend/app/worker/runner.py:234"
+      },
+      {
+        "part": "rows endpoint with rate limit and audit",
+        "at": "backend/app/api/exports.py:64"
+      },
+      {
+        "part": "download log",
+        "at": "backend/app/api/exports.py:95"
+      },
+      {
+        "part": "background upload, bell and e-mail",
+        "at": "backend/app/api/exports.py:115"
+      },
+      {
+        "part": "rate limits",
+        "at": "backend/app/services/rate_limit.py:78"
+      },
+      {
+        "part": "export_ready notification",
+        "at": "backend/app/services/notifications.py:26"
+      },
+      {
+        "part": "router registered",
+        "at": "backend/app/main.py:109"
+      },
+      {
+        "part": "backend tests",
+        "at": "backend/tests/test_exports_integration.py:77"
+      }
+    ],
+    "hashes": {
+      "README.md": "9d9934c1e3f2f6e774a73c4047078c7e9e3e90fb",
+      "backend/app/api/exports.py": "7533e33b2a67eb69a9da6bec7665a59fbd750f29",
+      "backend/app/main.py": "6321e0ca274d3764365894c2bbdccab809f0550f",
+      "backend/app/migrations/010_exports.sql": "a73b1c0b1da24e28ddb30b262aabfe24caaf520a",
+      "backend/app/models.py": "48e54bdf04bc6ffad107a1cc3ed8268b79969c8c",
+      "backend/app/services/exports.py": "af57f7f8b0218735def3f7042b3a82e3e46917a9",
+      "backend/app/services/notifications.py": "55138b0b6cd0fca060db5521b21e5616951a3db6",
+      "backend/app/services/rate_limit.py": "b8a540080332551f2d456b226fc39ea899b01eda",
+      "backend/app/services/storage.py": "e1f2506c034a749f8f37058288a01e777c561e93",
+      "backend/app/worker/runner.py": "47fd4bf075dbdc9e79f6695d9cbe6a1902c9c883",
+      "backend/tests/test_exports_integration.py": "be6c09ea9c892e2ba9b2f5a0c601274cdb26c285",
+      "backend/tests/test_integration.py": "ae3ac1d1fa67bfb56e3b27f2d442a380bf602d4a",
+      "backend/tests/test_roles_integration.py": "aa74962e918fcdfca04941cd00741fbb2acc39fd",
+      "docs/export-anywhere-findings.md": "3bbf110fef105cae1a2f23f262eae8bdc5bc77fd"
+    }
+  }
+}

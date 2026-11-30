@@ -1,4 +1,4 @@
-/* featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 */
+/* featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import "./index.css";
 import "./header.css";
+import "./export.css";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { DisplayProvider } from "@/lib/displayContext";
 import { ApiError } from "@/lib/api";
@@ -27,6 +28,7 @@ import ProcessingPage from "@/pages/ProcessingPage";
 import SettingsPage from "@/pages/SettingsPage";
 import SearchPage from "@/pages/SearchPage";
 import NotificationsPage from "@/pages/NotificationsPage";
+import ExportDownloadPage from "@/pages/ExportDownloadPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -88,6 +90,7 @@ function App() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="exports/:id" element={<ExportDownloadPage />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
     </Routes>

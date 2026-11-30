@@ -1,4 +1,4 @@
-# featureos:global-header@1.0.0
+# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1
 """FastAPI application entry point: ``uvicorn app.main:app``."""
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
 
-from app.api import admin, auth, candidates, documents, jobs, matching, notifications, pipeline
+from app.api import admin, auth, candidates, documents, exports, jobs, matching, notifications, pipeline
 from app.api import search as search_api
 from app.config import get_settings
 from app.db import session_scope
@@ -106,7 +106,7 @@ async def security_middleware(request: Request, call_next):
 search.install_index_hooks()
 
 for r in (auth.router, documents.router, candidates.router, jobs.router, matching.router, admin.router, pipeline.router,
-          search_api.router, notifications.router):
+          search_api.router, notifications.router, exports.router):
     app.include_router(r, prefix="/api")
 
 

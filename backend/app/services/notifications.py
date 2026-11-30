@@ -1,4 +1,4 @@
-# featureos:global-header@1.0.0
+# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1
 """Notifications for the bell in the global header.
 
 Modules call :func:`notify` inside the transaction that makes the change, so a rolled-back write never notifies
@@ -11,6 +11,7 @@ Kinds in Candihub (the recipients are worked out by the caller, with :func:`staf
 * ``cv_failed``           a CV could not be processed (whoever uploaded it; the super admin for e-mailed CVs)
 * ``possible_duplicate``  a new CV looks like a candidate already on file (recruiters and the super admin)
 * ``inbox_attention``     a Gmail inbox was disconnected and needs signing in again (the super admin)
+* ``export_ready``        a large export finished in the background (the person who started it)
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Notification, User
 
-KINDS = ("cvs_received", "cv_failed", "possible_duplicate", "inbox_attention")
+KINDS = ("cvs_received", "cv_failed", "possible_duplicate", "inbox_attention", "export_ready")
 MAX_TEXT = 300
 
 

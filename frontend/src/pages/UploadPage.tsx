@@ -1,4 +1,4 @@
-/* featureos:global-header@1.0.0 */
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
 import { useCallback, useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,6 +11,7 @@ import { cn, formatBytes, relativeTime } from "@/lib/utils";
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, PageHeader, Progress, Select, Skeleton, Table, Td, Th } from "@/components/ui";
 import { FilterBar, NoMatches, Pagination, SearchInput } from "@/components/ListControls";
 import { DocStatusBadge, DocumentPreview, PENDING_STATUSES } from "@/components/domain";
+import { describeFilters, ExportButton, exportParams } from "@/components/export/ExportDialog";
 
 const ACCEPT = ".pdf,.docx,.png,.jpg,.jpeg";
 
@@ -202,6 +203,8 @@ export default function UploadPage() {
           <SearchInput className="min-w-50 flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search file or candidate" label="Search documents" />
           <Select className="w-40" value={status} onChange={(v) => list.setFilter("status", v)} options={STATUS_OPTIONS} aria-label="Status" />
           <Select className="w-40" value={source} onChange={(v) => list.setFilter("source", v)} options={SOURCE_OPTIONS} aria-label="Source" />
+          <ExportButton className="ml-auto" request={{ source: "documents", params: exportParams(qs),
+            filters: describeFilters([["Search", search], ["Status", status, STATUS_OPTIONS], ["Source", source, SOURCE_OPTIONS]]) }} />
         </FilterBar>
         {docs.isError ? (
           <div className="px-5 pb-5"><ErrorState error={docs.error} onRetry={() => docs.refetch()} /></div>

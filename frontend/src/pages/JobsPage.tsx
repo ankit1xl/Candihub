@@ -1,4 +1,4 @@
-/* featureos:global-header@1.0.0 */
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,6 +11,7 @@ import type { Job, JobStatus, Paged } from "@/lib/types";
 import { cn, formatMonths, relativeTime } from "@/lib/utils";
 import { Badge, Button, Card, Dialog, EmptyState, ErrorState, Input, Label, PageHeader, Select, Skeleton, Table, Tabs, Td, Textarea, Th } from "@/components/ui";
 import { FilterBar, NoMatches, Pagination, SearchInput } from "@/components/ListControls";
+import { describeFilters, ExportButton, exportParams } from "@/components/export/ExportDialog";
 
 /** Jobs per status for a status filter option ("ready", "draft,processing", "" = all but archived, "all"). */
 function statusCount(counts: Record<string, number> | undefined, value: string): number | undefined {
@@ -79,6 +80,8 @@ export default function JobsPage() {
           <Select className="w-44" value={status} onChange={(v) => list.setFilter("status", v)} aria-label="Status"
             options={STATUS_FILTER_OPTIONS.map((o) => ({ ...o, meta: statusCount(q.data?.status_counts, o.value) }))} />
           <Select className="w-44" value={sort} onChange={(v) => list.setFilter("sort", v)} options={SORT_OPTIONS} aria-label="Sort" />
+          <ExportButton className="ml-auto" request={{ source: "jobs", params: exportParams(qs),
+            filters: describeFilters([["Search", search], ["Status", status, STATUS_FILTER_OPTIONS]]) }} />
         </FilterBar>
         {q.isError ? (
           <div className="p-4"><ErrorState error={q.error} onRetry={() => q.refetch()} /></div>

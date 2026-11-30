@@ -1,0 +1,368 @@
+/* featureos:export-anywhere@1.0.1 */
+/*
+ * Export anywhere: the export dialog, its format cards and the preview. Every colour is a Candihub token; the preview
+ * is drawn in the dark theme (its root carries .dark) and the previewed document on light "paper" (.xp-paper), because
+ * it reproduces a file that is never opened in dark mode.
+ */
+
+/* ---------------------------------------------------------------- layers */
+.xp-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  backdrop-filter: blur(2px);
+}
+.xp-dialog {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  width: min(58.75rem, calc(100vw - 32px));
+  max-height: min(94vh, 950px);
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--sh-pop);
+  transform: translate(-50%, -50%);
+  animation: xp-in 220ms var(--ease-out) both;
+}
+.xp-dialog:focus {
+  outline: none;
+}
+@keyframes xp-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px)) scale(0.98);
+  }
+}
+@media (max-width: 599px) {
+  .xp-dialog {
+    inset: 0;
+    width: 100%;
+    max-height: none;
+    border-radius: 0;
+    transform: none;
+    animation: gh-sheet 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+}
+
+/* ---------------------------------------------------------------- choice cards (scope) */
+.xp-choice {
+  position: relative;
+  display: flex;
+  min-height: 2.75rem;
+  cursor: pointer;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  transition: border-color 150ms, background-color 150ms, box-shadow 150ms;
+}
+.xp-choice:hover {
+  border-color: var(--input);
+}
+.xp-choice:has(input:checked) {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+  box-shadow: inset 0 0 0 1px var(--acc);
+}
+.xp-choice:has(input:checked) .xp-choice-title {
+  font-weight: 600;
+}
+.xp-choice:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.xp-choice:has(input:focus-visible),
+.xp-fmt:has(input:focus-visible) {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+/* Real radio inputs, visually hidden but present: arrow keys, Space and the group announcement still work */
+.xp-sr-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- format cards */
+.xp-fmt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 599px) {
+  .xp-fmt-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.xp-fmt {
+  position: relative;
+  display: flex;
+  min-height: 3.5rem;
+  cursor: pointer;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 0.8125rem;
+  transition: border-color 150ms, background-color 150ms, box-shadow 150ms;
+}
+.xp-fmt:hover {
+  border-color: var(--input);
+}
+.xp-fmt:has(input:checked) {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+  box-shadow: inset 0 0 0 1px var(--acc);
+  font-weight: 600;
+}
+.xp-fmt.is-locked {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.xp-icon {
+  width: 1.6rem;
+  height: 2rem;
+  flex-shrink: 0;
+}
+.xp-icon .body {
+  fill: var(--muted-foreground);
+}
+.xp-icon .fold {
+  fill: color-mix(in srgb, var(--muted-foreground) 70%, var(--panel));
+}
+.xp-icon .tag {
+  fill: var(--panel);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.xp-icon.is-on .body {
+  fill: var(--acc);
+}
+.xp-icon.is-on .fold {
+  fill: var(--acc-ink);
+}
+.xp-icon.is-on .tag {
+  fill: var(--acc-fg);
+}
+.xp-icon.is-locked .body,
+.xp-icon.is-locked .fold {
+  fill: var(--input);
+}
+
+/* ---------------------------------------------------------------- preview */
+.xp-preview {
+  width: min(75rem, calc(100vw - 32px));
+  height: min(92vh, 1000px);
+  max-height: none;
+  background: var(--background);
+  color: var(--foreground);
+}
+@media (max-width: 599px) {
+  .xp-preview {
+    width: 100%;
+    height: 100%;
+  }
+}
+.xp-pill {
+  display: inline-flex;
+  height: 1.875rem;
+  cursor: pointer;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 0 12px;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition: background-color 150ms, color 150ms;
+}
+.xp-pill:has(input:checked) {
+  background: var(--acc-soft);
+  color: var(--acc);
+  box-shadow: inset 0 0 0 1px var(--acc-line);
+}
+.xp-pill:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.xp-pill:has(input:focus-visible),
+.xp-pfmt:has(input:focus-visible) {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.xp-pfmt-row {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(4.5rem, 1fr));
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+}
+.xp-pfmt {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border-radius: 10px;
+  padding: 8px 4px 6px;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition: background-color 150ms, color 150ms;
+}
+.xp-pfmt:has(input:checked) {
+  background: var(--acc-soft);
+  color: var(--acc);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--acc-line);
+}
+.xp-pfmt .xp-icon {
+  width: 1.3rem;
+  height: 1.6rem;
+}
+.xp-filebar {
+  border-radius: 10px 10px 0 0;
+  background: color-mix(in oklab, var(--success) 82%, #000);
+  color: #fff;
+  padding: 7px 12px;
+  font-size: 0.78125rem;
+}
+
+/* The previewed document is paper: always light, whatever the theme */
+.xp-paper {
+  --paper: #ffffff;
+  --paper-ink: #0c0c0e;
+  --paper-muted: #56565e;
+  --paper-faint: #85858d;
+  --paper-line: #e4e4e7;
+  --paper-head: #f4f4f5;
+  --paper-sunken: #f7f7f8;
+  --paper-acc: #0b6e63;
+  --paper-tint: #e7f3f1;
+  --paper-mark: #fde68a;
+  background: var(--paper);
+  color: var(--paper-ink);
+  color-scheme: light;
+}
+/* A PDF is shown the way a PDF viewer shows it: pages on a grey desk */
+.xp-paper.xp-desk {
+  background: #525659;
+}
+.xp-paper table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.xp-grid th,
+.xp-grid td {
+  border-right: 1px solid var(--paper-line);
+  border-bottom: 1px solid var(--paper-line);
+  padding: 3px 8px;
+  white-space: pre;
+  font-size: 12px;
+  line-height: 18px;
+}
+.xp-grid .colhead,
+.xp-grid .rowhead {
+  background: var(--paper-head);
+  color: var(--paper-faint);
+  font-weight: 400;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.xp-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.xp-grid .frozen th,
+.xp-grid .frozen td {
+  position: sticky;
+  top: 25px;
+  z-index: 1;
+  background: var(--paper-sunken);
+  box-shadow: 0 1px 0 var(--paper-faint);
+}
+.xp-grid .rowhead {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.xp-grid .sel {
+  box-shadow: inset 0 0 0 2px var(--paper-acc);
+}
+.xp-code {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 19px;
+  white-space: pre;
+  tab-size: 4;
+}
+.xp-code .ln {
+  display: inline-block;
+  width: 3.5em;
+  padding-right: 1em;
+  color: var(--paper-faint);
+  text-align: right;
+  user-select: none;
+}
+.xp-code .hdr {
+  background: var(--paper-tint);
+}
+.xp-code .delim {
+  border-radius: 3px;
+  background: var(--paper-mark);
+  color: var(--paper-ink);
+  font-weight: 700;
+}
+.xp-code .k {
+  color: #6f42c1;
+}
+.xp-code .s {
+  color: #0b6e63;
+}
+.xp-code .n {
+  color: #b35900;
+}
+.xp-code .t {
+  color: #1f5fa8;
+}
+.xp-md table {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.xp-md th,
+.xp-md td {
+  border: 1px solid var(--paper-line);
+  padding: 4px 8px;
+}
+.xp-md th {
+  background: var(--paper-head);
+}
+.xp-page {
+  margin: 16px auto;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 8px 24px -8px rgb(0 0 0 / 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-dialog {
+    animation: none;
+  }
+  .xp-choice,
+  .xp-fmt,
+  .xp-pill,
+  .xp-pfmt {
+    transition-duration: 1ms;
+  }
+}

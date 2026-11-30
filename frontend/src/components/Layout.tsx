@@ -1,4 +1,4 @@
-/* featureos:global-header@1.0.0 */
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +17,7 @@ import { APP_NAME, BrandLogo, BrandMark } from "./Brand";
 import { GlobalHeader } from "./GlobalHeader";
 import { SearchPalette } from "./SearchPalette";
 import { SignOutDialog } from "./SignOutDialog";
+import { ExportProvider } from "./export/ExportDialog";
 
 const rootPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 /** The widest the sidebar may be, in rem: the page keeps at least 60% of the window. */
@@ -214,6 +215,7 @@ export function Layout() {
   };
 
   return (
+    <ExportProvider>
     <div className="flex h-full bg-background">
       {/* Below 1024px the sidebar is a drawer over the page */}
       {drawerOpen && (
@@ -277,6 +279,7 @@ export function Layout() {
       <SearchPalette open={paletteOpen} onClose={closePalette} pages={pages} onToggleSidebar={toggleCollapse} onSignOut={askSignOutFromPalette} />
       <SignOutDialog open={signOut.open} onClose={() => setSignOut((s) => ({ ...s, open: false }))} returnFocus={signOut.from} />
     </div>
+    </ExportProvider>
   );
 }
 

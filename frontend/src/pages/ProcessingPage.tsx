@@ -1,4 +1,4 @@
-/* featureos:global-header@1.0.0 */
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
 import { Link } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { listQuery, useListState } from "@/lib/listState";
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Select, Skeleton, StatCard, StatGroup, Table, Tabs, Td, Th } from "@/components/ui";
 import { FilterBar, NoMatches, Pagination, SearchInput } from "@/components/ListControls";
 import { DocStatusBadge } from "@/components/domain";
+import { describeFilters, ExportButton, exportParams } from "@/components/export/ExportDialog";
 
 interface Job {
   id: number;
@@ -37,6 +38,9 @@ const STATUS_TONE = { queued: "neutral", running: "primary", completed: "success
 
 type TabKey = "active" | "failed" | "completed" | "all";
 const TAB_STATUS: Record<TabKey, string> = { active: "queued,running", failed: "failed", completed: "completed", all: "" };
+const TAB_OPTIONS = [
+  { value: "active", label: "Pending & active" }, { value: "failed", label: "Failed" }, { value: "completed", label: "Completed" }, { value: "all", label: "All" },
+];
 const TYPE_OPTIONS = [
   { value: "", label: "All job types" },
   { value: "cv_process", label: TYPE_LABEL.cv_process },
@@ -82,6 +86,8 @@ export default function ProcessingPage() {
           <Tabs value={tab} onChange={(v) => list.setFilter("tab", v)} items={[{ value: "active", label: "Pending & active" }, { value: "failed", label: "Failed" }, { value: "completed", label: "Completed" }, { value: "all", label: "All" }]} />
           <SearchInput className="min-w-50 flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search file, job or error" label="Search processing jobs" />
           <Select size="sm" className="w-48" value={type} onChange={(v) => list.setFilter("type", v)} options={TYPE_OPTIONS} aria-label="Job type" />
+          <ExportButton className="ml-auto" request={{ source: "processing", params: exportParams(qs),
+            filters: describeFilters([["Showing", tab, TAB_OPTIONS], ["Search", search], ["Job type", type, TYPE_OPTIONS]]) }} />
         </FilterBar>
         {q.isError ? <div className="p-4"><ErrorState error={q.error} onRetry={() => q.refetch()} /></div> : q.isLoading ? <div className="p-4"><Skeleton className="h-40" /></div> : !q.data?.items.length ? (
           filtered ? <NoMatches noun="jobs" onClear={clear} />

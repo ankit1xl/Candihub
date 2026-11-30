@@ -1,4 +1,4 @@
-/* featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 */
+/* featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +14,7 @@ import { cn, formatDate, relativeTime } from "@/lib/utils";
 import { Avatar, Badge, Button, Card, CardBody, CardHeader, CountUp, Dialog, ErrorState, Input, Label, PageHeader, Select, Skeleton, Switch, Table, Tabs, Td, Th } from "@/components/ui";
 import { ScoringModelCard, useScoringModel } from "@/components/ScoringModel";
 import { FilterBar, NoMatches, Pagination, SearchInput } from "@/components/ListControls";
+import { describeFilters, ExportButton, exportParams } from "@/components/export/ExportDialog";
 
 interface SettingsData {
   ai: { extraction_model: string; ocr_mode: string; ocr_model: string };
@@ -737,6 +738,8 @@ function Users() {
         <SearchInput className="min-w-50 flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search name or email" label="Search accounts" />
         <Select className="w-40" value={role} onChange={(v) => list.setFilter("role", v)} options={ROLE_FILTER_OPTIONS} aria-label="Role" />
         <Select className="w-36" value={active} onChange={(v) => list.setFilter("active", v)} options={ACTIVE_FILTER_OPTIONS} aria-label="Account status" />
+        <ExportButton className="ml-auto" request={{ source: "users", params: exportParams(qs),
+          filters: describeFilters([["Search", search], ["Role", role, ROLE_FILTER_OPTIONS], ["Account status", active, ACTIVE_FILTER_OPTIONS]]) }} />
       </FilterBar>
       {q.isError ? <CardBody><ErrorState error={q.error} onRetry={() => q.refetch()} /></CardBody> : !q.data ? <CardBody><Skeleton className="h-32" /></CardBody> : !q.data.items.length ? (
         <NoMatches noun="accounts" onClear={list.clear} />
@@ -846,6 +849,8 @@ function AuditLog() {
         <Select className="w-48" value={action} onChange={(v) => list.setFilter("action", v)} options={categoryOptions} aria-label="Action type" />
         <Select className="w-44" value={user} onChange={(v) => list.setFilter("user", v)} options={userOptions} aria-label="User" />
         <Select className="w-40" value={period} onChange={(v) => list.setFilter("period", v)} options={PERIOD_OPTIONS} aria-label="Time period" />
+        <ExportButton className="ml-auto" request={{ source: "audit-log", params: exportParams(qs),
+          filters: describeFilters([["Search", search], ["Action", action, categoryOptions], ["User", user, userOptions], ["Period", period, PERIOD_OPTIONS]]) }} />
       </FilterBar>
       {q.isError ? <CardBody><ErrorState error={q.error} onRetry={() => q.refetch()} /></CardBody> : !q.data ? <CardBody><Skeleton className="h-40" /></CardBody> : !q.data.items.length ? (
         list.isFiltered ? <NoMatches noun="entries" onClear={list.clear} /> : <CardBody className="text-sm text-muted-foreground">Nothing recorded yet</CardBody>

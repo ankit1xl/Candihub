@@ -1,4 +1,4 @@
-/* featureos:global-header@1.0.0 */
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
@@ -15,6 +15,7 @@ import { useNow } from "@/lib/motion";
 import { Avatar, Badge, Button, Card, Dialog, EmptyState, ErrorState, PageHeader, Select, Skeleton, Tabs } from "@/components/ui";
 import { FilterBar, NoMatches, Pagination, SearchInput } from "@/components/ListControls";
 import { DocStatusBadge, DocumentPreview, PENDING_STATUSES, ScoreDial } from "@/components/domain";
+import { describeFilters, ExportButton, exportParams } from "@/components/export/ExportDialog";
 
 /* The Pipeline: the HR inbox, read and scored.
  * Header with the live inbox status → a flow strip of the stages every e-mailed CV moves through (each stage
@@ -146,6 +147,8 @@ export default function PipelinePage() {
               <Select size="sm" className="w-52" value={mailbox} onChange={(v) => list.setFilter("mailbox", v)} options={mailboxOptions}
                 aria-label="Mailbox" />
             )}
+            <ExportButton className="ml-auto" request={{ source: "pipeline", params: exportParams(qs),
+              filters: describeFilters([["Search", search], [view === "received" ? "Status" : "Reason", status, STATUS_OPTIONS[view]], ["Mailbox", mailbox, mailboxOptions]]) }} />
           </FilterBar>
           {cvs.isError ? <div className="p-4"><ErrorState error={cvs.error} onRetry={() => cvs.refetch()} /></div>
             : !cvs.data ? <div className="space-y-2 p-4">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</div>

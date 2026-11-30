@@ -1,4 +1,4 @@
-# featureos:global-header@1.0.0
+# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1
 """Background worker: polls the job queue and runs the CV / JD pipelines.
 
 Run standalone with ``python -m app.worker.runner`` or embedded in the API process
@@ -23,7 +23,7 @@ from app.models import Candidate, CandidateDocument, JobDescription, ProcessingJ
 from app.processing.cv_pipeline import PipelineError, process_cv_document, reembed_candidate
 from app.processing.jd_pipeline import embed_job, extract_job
 from app.processing.text_extraction import ExtractionError
-from app.services import notifications, search
+from app.services import exports, notifications, search
 from app.worker import queue
 
 log = logging.getLogger("ats.worker")
@@ -230,6 +230,10 @@ class Worker:
         while not self._stop.is_set():
             try:
                 search.reconcile_nightly()  # search-reconcile: once a night from 02:00, in one process
+                with session_scope() as db:
+                    gone = exports.remove_expired(db)  # large exports are kept for 24 hours
+                if gone:
+                    log.info("removed %s expired exports", gone)
                 with session_scope() as db:
                     n = queue.recover_stale(db)
                 if n:

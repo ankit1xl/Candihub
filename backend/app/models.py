@@ -1,4 +1,4 @@
-# featureos:global-header@1.0.0
+# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1
 """ORM mappings. The SQL migrations in app/migrations are the schema source of truth."""
 
 from __future__ import annotations
@@ -507,3 +507,17 @@ class SearchDocument(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class ExportArtefact(Base):
+    """A large export built in the background, kept for 24 hours for the person who made it."""
+
+    __tablename__ = "export_artefacts"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    source: Mapped[str] = mapped_column(Text)
+    filename: Mapped[str] = mapped_column(Text)
+    mime_type: Mapped[str] = mapped_column(Text)
+    size: Mapped[int] = mapped_column(BigInteger)
+    rows: Mapped[int] = mapped_column(Integer, default=0)
+    storage_path: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

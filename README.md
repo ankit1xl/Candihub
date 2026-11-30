@@ -1,4 +1,4 @@
-<!-- featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 -->
+<!-- featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 -->
 # Candihub: AI-powered ATS & candidate matching
 
 HR uploads CVs (or they arrive automatically from the HR Gmail inbox) and job descriptions.
@@ -92,6 +92,57 @@ email, or find out who can reset their password (the super admin, in Settings �
   a password (same session, same checks, audit entry with `method: email_code`) and a "signed in with an email code"
   notice follows.
 - `SIGN_IN_CODE_ENABLED=false` switches it off. Details and the security checklist: `docs/sign-in-code-findings.md`.
+
+## The header: search, notifications and display settings
+
+One header on every signed-in page: collapse the sidebar (a menu button below 1024px) · where you are · **Search
+everything** · Upload CVs · a pill with the bell, display settings and your profile · Sign out.
+
+- **Search** (`Ctrl K`, `⌘ K` or `/`): candidates, jobs, pages, actions and, for the super admin, accounts. Results are
+  ranked in a fixed order (exact name or reference, then starts with, then title contains, then the context line) and
+  filtered by role on the server; a match you may not open is never sent, only counted ("2 more records match but are
+  hidden by your role"). **See all** opens `/search` with Module, Type, Status and Updated filters; the address holds
+  every filter, so a search can be shared. Searching is limited to 30 requests per 10 seconds per person. The index
+  (`search_documents`) follows every change as it is saved, is filled on start-up and re-checked nightly at 02:00.
+  References are record numbers: `#42` or `42`.
+- **Notifications**: new CVs from Gmail (recruiters and the super admin), a CV that could not be processed (whoever
+  uploaded it; the super admin for e-mailed CVs), a possible duplicate (recruiters and the super admin) and a Gmail
+  inbox that was disconnected (the super admin). The badge refreshes every minute; opening the panel marks nothing
+  read. All of them: `/notifications`.
+- **Display settings**, saved on this device and applied before the page draws: light or dark, 13 accent colours or
+  your own (a picker that previews on the whole app as you drag), text size S / M / L and spacing Compact / Default /
+  Roomy. Every page follows the choice: all brand colours come from the accent, and sizes are in `rem`.
+- **Sidebar**: drag its right edge to make it wider or narrower (200 to 400px, never more than 40% of the window);
+  drag it nearly closed to fold it into the icon rail, double-click the edge for the default width, or focus the edge
+  and use the arrow keys (Enter folds and opens). The width is saved on this device.
+- The dashboard lives at `/dashboard`; `/` and unknown addresses go there.
+- Details, the spec's checklist and the old header's controls: `docs/global-header-findings.md`.
+
+## Export
+
+Every list has an **Export** button at the right of its filter bar: Candidates, the candidate scores of a job
+(Matching), Jobs, Pipeline, Upload CVs (uploaded documents), the Processing center, and for the super admin Settings →
+Users and Settings → Audit log.
+
+- **What**: the current filter (exactly what the list shows, in its sort order), all records, or the rows ticked on
+  the Matching page (up to 1,000). Columns can be unticked; columns your role may not see are never offered or sent.
+- **Formats**: Excel, CSV, TSV, JSON, NDJSON, XML, PDF, HTML, Markdown, SQL (PostgreSQL), Parquet, or several of them
+  in one zip. Every file states its source, scope, filters, sort, row count, who exported it and when (an "Export
+  info" sheet, a header comment, a `-info.txt` next to it, or the PDF page header). CSV and TSV values that a
+  spreadsheet would run as a formula (`=`, `+`, `-`, `@`) start with a `'`.
+- **PDF, Excel and HTML carry the Candihub logo.** PDFs put the logo, title and filter summary on every page,
+  repeat the header row, band the rows and break lines only between words (an e-mail after its `@`). A table too wide
+  for A4 landscape is laid out on A3 landscape, which prints on A4 with "fit to page".
+- **Preview** shows the very file that Export will write, read back from its bytes: sheets with frozen header and
+  filters, the PDF's pages, the Parquet schema, the zip's entries (open one in place). Up to 200 rows, 2 MB or 5
+  pages are shown, and it says so when the file has more.
+- **Built in the browser**: the server only checks the role and sends the rows (`POST /api/exports/rows`, at most
+  50,000 rows, 60 exports per 10 minutes per person); a Web Worker builds the file, so the page never freezes.
+  Every export is in the audit log (`export.prepared`, `export.downloaded`).
+- **Large exports** (estimated at over 10 seconds) build in the background: keep working, and the bell (and an
+  e-mail, if mail is set up) brings a link to `/exports/<id>`. Only your account can download it, for 24 hours; the
+  worker deletes expired files. Up to 20 large exports an hour, 200 MB each.
+- Details, decisions and what was checked: `docs/export-anywhere-findings.md`.
 
 ## Tests
 

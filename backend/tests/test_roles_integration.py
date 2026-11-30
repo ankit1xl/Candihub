@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1
 """Account types: one super admin, recruiters and read-only users ("viewer").
 
 Covers the 004 migration (admin → super admin / recruiter), the one-super-admin rule in the
@@ -31,7 +31,11 @@ PW = "correct-horse-42"
 # Changing your own password and signing in or out are open to everyone.
 OPEN_MUTATIONS = {"/api/auth/login", "/api/auth/logout", "/api/auth/change-password",
                   # Sign in with an email code ("Try another way"): public, like the password sign-in
-                  "/api/auth/login/code", "/api/auth/login/code/verify"}
+                  "/api/auth/login/code", "/api/auth/login/code/verify",
+                  # Everyone marks their own notifications read (the bell in the global header)
+                  "/api/notifications/read-all", "/api/notifications/{notification_id}/read",
+                  # Exporting is reading: anyone may export what they can see (the server re-checks every column)
+                  "/api/exports/rows", "/api/exports/log", "/api/exports/artefacts"}
 # Platform settings, accounts and the audit trail belong to the super admin alone.
 SUPER_ADMIN_PREFIXES = ("/api/settings", "/api/users", "/api/audit-logs", "/api/platform")
 SUPER_ADMIN_EXACT = {

@@ -1,3 +1,4 @@
+# featureos:export-anywhere@1.0.1
 """Private, content-addressed file storage.
 
 Files live outside any web root under ``STORAGE_DIR`` and are only served through
@@ -35,6 +36,19 @@ def save_bytes(data: bytes, digest: str, extension: str, namespace: str = "cv") 
         tmp = path.with_suffix(path.suffix + ".tmp")
         tmp.write_bytes(data)
         os.replace(tmp, path)
+    return rel.as_posix()
+
+
+def save_unique(data: bytes, namespace: str, name: str) -> str:
+    """Store bytes under a caller-chosen unique name (letters, digits, dashes and one dot only)."""
+    if not name or len(name) > 100 or not all(c.isalnum() or c in "-." for c in name) or name.count(".") > 1:
+        raise ValueError("invalid file name")
+    rel = Path(namespace) / name
+    path = _resolve(rel.as_posix())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
     return rel.as_posix()
 
 

@@ -1,0 +1,290 @@
+{
+  "feature": "export-anywhere",
+  "version": "1.0.1",
+  "marker": "featureos:export-anywhere@1.0.1",
+  "files": [
+    "frontend/src/lib/export/types.ts",
+    "frontend/src/lib/export/formats.ts",
+    "frontend/src/lib/export/values.ts",
+    "frontend/src/lib/export/brand.ts",
+    "frontend/src/lib/export/build.ts",
+    "frontend/src/lib/export/decode.ts",
+    "frontend/src/lib/export/worker.ts",
+    "frontend/src/lib/export/client.ts",
+    "frontend/src/lib/export/build.test.ts",
+    "frontend/src/lib/export/builders/text.ts",
+    "frontend/src/lib/export/builders/xlsx.ts",
+    "frontend/src/lib/export/builders/pdf.ts",
+    "frontend/src/lib/export/builders/parquet.ts",
+    "frontend/src/components/export/FormatIcon.tsx",
+    "frontend/src/components/export/ExportDialog.tsx",
+    "frontend/src/components/export/ExportPreview.tsx",
+    "frontend/src/export.css",
+    "frontend/src/main.tsx",
+    "frontend/src/lib/routes.ts",
+    "frontend/src/lib/escape.ts",
+    "frontend/src/components/Layout.tsx",
+    "frontend/src/components/ui.tsx",
+    "frontend/vite.config.ts",
+    "frontend/package.json",
+    "frontend/package-lock.json",
+    "frontend/src/pages/CandidatesPage.tsx",
+    "frontend/src/pages/MatchingPage.tsx",
+    "frontend/src/pages/JobsPage.tsx",
+    "frontend/src/pages/PipelinePage.tsx",
+    "frontend/src/pages/UploadPage.tsx",
+    "frontend/src/pages/ProcessingPage.tsx",
+    "frontend/src/pages/SettingsPage.tsx",
+    "frontend/src/pages/ExportDownloadPage.tsx"
+  ],
+  "implementedAt": "2026-11-30",
+  "notes": {
+    "project": "React 19 + TypeScript + Vite 6, Tailwind v4 with CSS-variable tokens (src/index.css), .dark class theme switch, lucide icons, sonner, TanStack Query, React Router 7; files built in a Web Worker (ExcelJS, pdf-lib, hyparquet-writer, fflate)",
+    "hashedWith": "git hash-object",
+    "places": [
+      {
+        "place": "/candidates",
+        "file": "frontend/src/pages/CandidatesPage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/jobs/:id/match",
+        "file": "frontend/src/pages/MatchingPage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/jobs",
+        "file": "frontend/src/pages/JobsPage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/pipeline",
+        "file": "frontend/src/pages/PipelinePage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/upload",
+        "file": "frontend/src/pages/UploadPage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/processing",
+        "file": "frontend/src/pages/ProcessingPage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/settings?tab=users",
+        "file": "frontend/src/pages/SettingsPage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/settings?tab=audit",
+        "file": "frontend/src/pages/SettingsPage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/dashboard",
+        "file": "frontend/src/pages/DashboardPage.tsx",
+        "status": "SKIPPED",
+        "reason": "Not chosen by the user when asked which screens get Export (charts and counts, not a list)."
+      }
+    ],
+    "parts": [
+      {
+        "part": "Export button on each list (filter bar, right)",
+        "at": "frontend/src/components/export/ExportDialog.tsx:74"
+      },
+      {
+        "part": "current filter travels with the export",
+        "at": "frontend/src/components/export/ExportDialog.tsx:35"
+      },
+      {
+        "part": "filter summary labels",
+        "at": "frontend/src/components/export/ExportDialog.tsx:44"
+      },
+      {
+        "part": "export dialog",
+        "at": "frontend/src/components/export/ExportDialog.tsx:168"
+      },
+      {
+        "part": "scope: current filter, all records, selected rows",
+        "at": "frontend/src/components/export/ExportDialog.tsx:390"
+      },
+      {
+        "part": "column list with Clear all / Select all",
+        "at": "frontend/src/components/export/ExportDialog.tsx:406"
+      },
+      {
+        "part": "refusals: no columns, empty archive",
+        "at": "frontend/src/components/export/ExportDialog.tsx:210"
+      },
+      {
+        "part": "size estimate in the footer",
+        "at": "frontend/src/components/export/ExportDialog.tsx:208"
+      },
+      {
+        "part": "twelve formats",
+        "at": "frontend/src/lib/export/formats.ts:15"
+      },
+      {
+        "part": "options shown per format",
+        "at": "frontend/src/lib/export/formats.ts:47"
+      },
+      {
+        "part": "file names",
+        "at": "frontend/src/lib/export/formats.ts:79"
+      },
+      {
+        "part": "ready toast",
+        "at": "frontend/src/components/export/ExportDialog.tsx:89"
+      },
+      {
+        "part": "background handoff over 10 seconds",
+        "at": "frontend/src/lib/export/client.ts:111"
+      },
+      {
+        "part": "Web Worker",
+        "at": "frontend/src/lib/export/worker.ts:41"
+      },
+      {
+        "part": "formula injection guard",
+        "at": "frontend/src/lib/export/values.ts:63"
+      },
+      {
+        "part": "CSV and TSV",
+        "at": "frontend/src/lib/export/builders/text.ts:10"
+      },
+      {
+        "part": "JSON",
+        "at": "frontend/src/lib/export/builders/text.ts:34"
+      },
+      {
+        "part": "NDJSON",
+        "at": "frontend/src/lib/export/builders/text.ts:38"
+      },
+      {
+        "part": "XML",
+        "at": "frontend/src/lib/export/builders/text.ts:55"
+      },
+      {
+        "part": "HTML",
+        "at": "frontend/src/lib/export/builders/text.ts:78"
+      },
+      {
+        "part": "Markdown",
+        "at": "frontend/src/lib/export/builders/text.ts:141"
+      },
+      {
+        "part": "SQL (PostgreSQL)",
+        "at": "frontend/src/lib/export/builders/text.ts:168"
+      },
+      {
+        "part": "Excel",
+        "at": "frontend/src/lib/export/builders/xlsx.ts:51"
+      },
+      {
+        "part": "PDF",
+        "at": "frontend/src/lib/export/builders/pdf.ts:172"
+      },
+      {
+        "part": "PDF column fitting",
+        "at": "frontend/src/lib/export/builders/pdf.ts:127"
+      },
+      {
+        "part": "logo in PDF, Excel and HTML",
+        "at": "frontend/src/lib/export/brand.ts:25"
+      },
+      {
+        "part": "widest columns give way first",
+        "at": "frontend/src/lib/export/builders/pdf.ts:111"
+      },
+      {
+        "part": "Parquet",
+        "at": "frontend/src/lib/export/builders/parquet.ts:19"
+      },
+      {
+        "part": "All (zip) and Compress as .zip",
+        "at": "frontend/src/lib/export/build.ts:37"
+      },
+      {
+        "part": "preview dialog",
+        "at": "frontend/src/components/export/ExportPreview.tsx:22"
+      },
+      {
+        "part": "preview reads the built file back",
+        "at": "frontend/src/lib/export/decode.ts:142"
+      },
+      {
+        "part": "Excel preview with sheet tabs",
+        "at": "frontend/src/components/export/ExportPreview.tsx:248"
+      },
+      {
+        "part": "PDF preview pages",
+        "at": "frontend/src/components/export/ExportPreview.tsx:483"
+      },
+      {
+        "part": "Parquet preview",
+        "at": "frontend/src/components/export/ExportPreview.tsx:428"
+      },
+      {
+        "part": "zip preview, entries open in place",
+        "at": "frontend/src/components/export/ExportPreview.tsx:450"
+      },
+      {
+        "part": "Esc order: dropdown, preview, dialog",
+        "at": "frontend/src/lib/escape.ts:9"
+      },
+      {
+        "part": "styles, both themes, reduced motion",
+        "at": "frontend/src/export.css:15"
+      },
+      {
+        "part": "download page for large exports",
+        "at": "frontend/src/pages/ExportDownloadPage.tsx:20"
+      },
+      {
+        "part": "route /exports/:id",
+        "at": "frontend/src/main.tsx:93"
+      },
+      {
+        "part": "frontend tests",
+        "at": "frontend/src/lib/export/build.test.ts:231"
+      }
+    ],
+    "hashes": {
+      "frontend/package.json": "2412ba641d13dda01cf650a94d9bb9d1630cfff6",
+      "frontend/src/components/Layout.tsx": "27260c9d9b0595634ffd3d88b10e9f09cb8c8463",
+      "frontend/src/components/export/ExportDialog.tsx": "37291724fc273f59a7b5cfb4cf2a8a576f4714fc",
+      "frontend/src/components/export/ExportPreview.tsx": "90665b27cee4d7dc28abe20951579761e17108a0",
+      "frontend/src/components/export/FormatIcon.tsx": "17e4c223d4601f7dc14353d6775a6ce128dd8662",
+      "frontend/src/components/ui.tsx": "03a0d8a301e5efe0313ac041e752b0da45108a31",
+      "frontend/src/export.css": "b34970bba212d7176bdcbb04e40f17827f4271c1",
+      "frontend/src/lib/escape.ts": "d5c9a2d16ccd02ee88e8919378065cf8e27954aa",
+      "frontend/src/lib/export/brand.ts": "ac79fe91c3d83337e457d11f3ba76ba14092d4e6",
+      "frontend/src/lib/export/build.test.ts": "c6c137f334c9f53a3b8459fcb7bdc1c0482b4294",
+      "frontend/src/lib/export/build.ts": "43e6324d7972192fc6e54d00871d1194fd473ffc",
+      "frontend/src/lib/export/builders/parquet.ts": "f0a6cb7809efe3bff8a5836c3effb2c7167a0461",
+      "frontend/src/lib/export/builders/pdf.ts": "cec2fe3dbdd4452ec42272a2e2aaa90e25adf373",
+      "frontend/src/lib/export/builders/text.ts": "c21c7eb2714df64e2e0eaaebb8b040cb6583d25d",
+      "frontend/src/lib/export/builders/xlsx.ts": "2075c627422df26caa2e1d00eb1432754970b585",
+      "frontend/src/lib/export/client.ts": "3ed2ddda03baca9573fc058b9ff49b790819813d",
+      "frontend/src/lib/export/decode.ts": "df81491573868d3e3483c69fa795f5e0f4437104",
+      "frontend/src/lib/export/formats.ts": "2e0ced9f2c28d3cf2992d713659036304b9d6e81",
+      "frontend/src/lib/export/types.ts": "a2ce0cdab313070c5ea8c90703dab17803472a38",
+      "frontend/src/lib/export/values.ts": "52dcb1b0a6399214f39c8e786d822843baab632c",
+      "frontend/src/lib/export/worker.ts": "dea55defc0e2e9ca25e14f70d18a05f8dbfe2b96",
+      "frontend/src/lib/routes.ts": "160d64713f799f0bb7d65976ff2fda363ffc7129",
+      "frontend/src/main.tsx": "144cfbe72a66ae47d985e88d2586bf38248a2a18",
+      "frontend/src/pages/CandidatesPage.tsx": "fc36f2f98d860cff4e63678e0720adc9e4b06aa2",
+      "frontend/src/pages/DashboardPage.tsx": "6bd5d28f45a5411326fe1b3665b933891000ef21",
+      "frontend/src/pages/ExportDownloadPage.tsx": "01070ab18c994d284d7095f8bda3158c5c6ff4b7",
+      "frontend/src/pages/JobsPage.tsx": "e2dbd86f747035d7a5d947d8bf9effa4612be54d",
+      "frontend/src/pages/MatchingPage.tsx": "cc13fbf87b30b6e4089ceb2b498a5e2eb3c2948c",
+      "frontend/src/pages/PipelinePage.tsx": "f4992763f1400699ba0444af628c7b4d9d21a874",
+      "frontend/src/pages/ProcessingPage.tsx": "6ed341678127cba754378b5ba5e36dff5d0ef5ad",
+      "frontend/src/pages/SettingsPage.tsx": "6f978d18b032905749f5e461d64b7ceb7e9df5a1",
+      "frontend/src/pages/UploadPage.tsx": "d76dd259ce852c58b4471edbb3dcadba8504f6b6",
+      "frontend/vite.config.ts": "19948eb7d9a624e477ce29f85674c676269250c7"
+    }
+  }
+}

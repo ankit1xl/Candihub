@@ -1,4 +1,4 @@
-# featureos:global-header@1.0.0
+# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1
 """End-to-end tests against PostgreSQL + pgvector with a SYNTHETIC AI provider (tests/fakes.py).
 
 Covers: upload → background processing → structured storage → embeddings → duplicate
@@ -356,3 +356,19 @@ def test_possible_duplicate_rings_the_bell_and_is_searchable(client):
     assert cands["total"] == 2 and {i["title"] for i in cands["items"]} == {"Blair Chen"}
 
 
+def test_export_candidate_scores_with_a_selection(client):
+    """Export anywhere: a job's candidate scores, as ranked on screen, and "Selected rows" (the compare ticks)."""
+    job = next(j for j in client.get("/api/jobs").json()["items"] if j["status"] == "ready")
+    meta = client.get(f"/api/exports/sources/job-scores", params={"job_id": job["id"], "selected": 2}).json()
+    assert meta["scopes"] == ["filtered", "all", "selected"] and meta["selected"] == 2
+    assert meta["name"] == f"Candidate scores · {job['title']}" and meta["slug"].startswith("candidate-scores-")
+    body = {"source": "job-scores", "scope": "all", "params": {"job_id": str(job["id"])}, "format": "pdf",
+            "columns": ["rank", "candidate_id", "candidate", "score", "band", "c_required_skills", "shortlisted"], "purpose": "export"}
+    every = client.post("/api/exports/rows", json=body, headers=H).json()
+    ranks = [r[0] for r in every["rows"]]
+    assert ranks == sorted(ranks) and len(ranks) >= 2 and isinstance(every["rows"][0][3], float)
+    assert every["groupBy"] == "band" and isinstance(every["rows"][0][6], bool)
+    pick = every["rows"][1][1]
+    one = client.post("/api/exports/rows", json=body | {"scope": "selected", "ids": [pick]}, headers=H).json()
+    assert [r[1] for r in one["rows"]] == [pick] and one["summary"]["scope"] == "Selected rows"
+    assert client.post("/api/exports/rows", json=body | {"scope": "selected", "ids": []}, headers=H).status_code == 422

@@ -1,4 +1,4 @@
-/* featureos:global-header@1.0.0 */
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
 import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { cn, formatMonths, relativeTime } from "@/lib/utils";
 import { Avatar, Badge, Button, Card, EmptyState, ErrorState, PageHeader, Select, Skeleton, Table, Tabs, Td, Th } from "@/components/ui";
 import { FilterBar, NoMatches, Pagination, SearchInput } from "@/components/ListControls";
 import { DocStatusBadge } from "@/components/domain";
+import { describeFilters, ExportButton, exportParams } from "@/components/export/ExportDialog";
 
 interface Brief { id: number; full_name: string | null; email: string | null; phone: string | null; current_title: string | null; location: string | null; created_at: string }
 interface IdentityMatchItem { id: number; reason: string; created_at: string; candidate: Brief | null; possible_match: Brief | null }
@@ -70,6 +71,8 @@ function CandidateTable() {
         <Select className="w-40" value={years} onChange={(v) => list.setFilter("years", v)} options={EXPERIENCE_OPTIONS} aria-label="Minimum experience" />
         <Select className="w-36" value={status} onChange={(v) => list.setFilter("status", v)} options={STATUS_OPTIONS} aria-label="Status" />
         <Select className="w-44" value={sort} onChange={(v) => list.setFilter("sort", v)} options={SORT_OPTIONS} aria-label="Sort" />
+        <ExportButton className="ml-auto" request={{ source: "candidates", params: exportParams(qs),
+          filters: describeFilters([["Search", q], ["Skills", skill], ["Minimum experience", years, EXPERIENCE_OPTIONS], ["Status", status, STATUS_OPTIONS]]) }} />
       </FilterBar>
       {res.isError ? (
         <div className="p-4"><ErrorState error={res.error} onRetry={() => res.refetch()} /></div>

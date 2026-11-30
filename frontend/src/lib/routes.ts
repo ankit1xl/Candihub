@@ -1,4 +1,4 @@
-/* featureos:global-header@1.0.0 */
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
 import type { ComponentType } from "react";
 import { matchPath } from "react-router-dom";
 import { Activity, Bell, Briefcase, LayoutDashboard, Mail, Settings, Upload, UserRound, Users } from "lucide-react";
@@ -67,6 +67,7 @@ const ROUTES: { path: string; crumb: (p: Record<string, string | undefined>, sea
   { path: "/processing", crumb: () => ({ section: "Workspace", page: "Processing center" }) },
   { path: "/search", crumb: () => ({ section: "Workspace", page: "Search results" }) },
   { path: "/notifications", crumb: () => ({ section: "Account", page: "Notifications" }) },
+  { path: "/exports/:id", crumb: () => ({ section: "Account", page: "Export" }) },
   {
     path: "/settings",
     crumb: (_p, search, isAdmin) => {

@@ -1,4 +1,4 @@
-/* featureos:global-header@1.0.0 */
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import { FilterBar, NoMatches, Pagination, SearchInput } from "@/components/List
 import { listQuery, useListState } from "@/lib/listState";
 import { CriterionBar, DocumentPreview, MandatoryBadge, ScoreDial, mandatoryItemLabel } from "@/components/domain";
 import { BandBadge, CRITERIA, GROUP_LEGEND, GroupChip, ScoringModelCard } from "@/components/ScoringModel";
+import { describeFilters, ExportButton, exportParams } from "@/components/export/ExportDialog";
 
 const MANDATORY_OPTIONS = [
   { value: "", label: "All mandatory statuses" },
@@ -108,6 +109,8 @@ export default function MatchingPage() {
             <SearchInput className="min-w-45 flex-1" value={q} onChange={(v) => list.setFilter("q", v)} placeholder="Search candidates" />
             <Select size="sm" className="w-auto min-w-55" value={mandatory} onChange={(v) => list.setFilter("mandatory", v)}
               options={MANDATORY_OPTIONS} aria-label="Mandatory status filter" />
+            <ExportButton className="ml-auto" request={{ source: "job-scores", params: { job_id: String(id), ...exportParams(filterQs) }, selection: selected,
+              filters: describeFilters([["Search", q], ["Mandatory requirements", mandatory, MANDATORY_OPTIONS], ["Minimum score", minScore]]) }} />
           </FilterBar>
 
           {data.isError ? (
