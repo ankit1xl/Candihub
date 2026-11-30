@@ -1,4 +1,4 @@
-SYNTHETIC CALIBRATION CV — fictional person, created for scoring calibration only.
+SYNTHETIC CALIBRATION CV: fictional person, created for scoring calibration only.
 
 Arjun Mehta
 arjun.mehta.synthetic@example.com | +971 50 000 1004 | Sharjah, UAE
@@ -7,11 +7,11 @@ Summary
 Recent computer science graduate interested in generative AI and LLM applications.
 
 Projects
-College Helpdesk Chatbot — built a chatbot that answers student questions using the OpenAI API and a small RAG prototype with ChromaDB (Python, Streamlit).
-Movie Recommender — collaborative filtering recommender built with scikit-learn.
+College Helpdesk Chatbot: built a chatbot that answers student questions using the OpenAI API and a small RAG prototype with ChromaDB (Python, Streamlit).
+Movie Recommender: collaborative filtering recommender built with scikit-learn.
 
 Internship
-Software Intern — Bright Apps (Jun 2025 – Aug 2025)
+Software Intern, Bright Apps (Jun 2025 – Aug 2025)
 - Fixed bugs in a React web application and wrote JavaScript unit tests.
 
 Skills

@@ -1,7 +1,7 @@
 """Regression test for the fixed scoring model.
 
 Scores the cached calibration features (built from 2 real and 8 synthetic CVs against 2 real JDs
-with the real AI pipeline — see tests/calibration/build.py) and requires every score to stay
+with the real AI pipeline; see tests/calibration/build.py) and requires every score to stay
 inside its recruiter-judged range. Runs offline: no database, no AI.
 
 If this fails after a scoring change, the change altered rankings and must be re-validated.

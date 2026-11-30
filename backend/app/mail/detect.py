@@ -50,7 +50,7 @@ _HEADINGS: dict[str, str] = {
 }
 _HEADING_RE = {k: re.compile(rf"(?:{v})", re.I) for k, v in _HEADINGS.items()}
 _LINE_PREFIX = re.compile(r"^[\W\d_]+")
-_LINE_SUFFIX = re.compile(r"[\s:\-–—|•.]+$")
+_LINE_SUFFIX = re.compile(r"[\s:\-–\u2014|•.]+$")
 
 # ---------------------------------------------------------------- contact / dates
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -61,7 +61,7 @@ _MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|
 _DATE = (rf"(?:{_MONTH}\.?,?\s*'?(?:19|20)?\d{{2}}|\d{{1,2}}\s*[/.-]\s*(?:19|20)\d{{2}}|"
          rf"(?:19|20)\d{{2}}\s*[/.-]\s*(?:0?[1-9]|1[0-2])(?!\d)|(?:19|20)\d{{2}})")
 _RANGE = re.compile(
-    rf"\b{_DATE}\s*(?:-|–|—|~|to|till|until)\s*(?:{_DATE}|present|current|now|till\s+date|to\s+date|date|ongoing)\b", re.I)
+    rf"\b{_DATE}\s*(?:-|–|\u2014|~|to|till|until)\s*(?:{_DATE}|present|current|now|till\s+date|to\s+date|date|ongoing)\b", re.I)
 
 # ---------------------------------------------------------------- file name / subject
 _CV_NAME = re.compile(r"(resume|r[eé]sum[eé]|curriculum|bio\s?data|(?:^|[^a-z])cv(?:[^a-z]|$)|(?:^|[^a-z])c\s?v(?:[^a-z]|$))", re.I)

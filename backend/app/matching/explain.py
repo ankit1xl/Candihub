@@ -81,7 +81,7 @@ def explain(score: ScoreResult, f: CandidateFeatures, spec: JobSpec) -> dict[str
         else:
             lines.append(f"{_months(exp.detail.get('relevant_months'))} of relevant experience against "
                          f"{_months(exp.detail.get('required_months'))} required"
-                         + (" — some relevant roles have no dates." if exp.detail.get("undated_relevant_roles") else "."))
+                         + ("; some relevant roles have no dates." if exp.detail.get("undated_relevant_roles") else "."))
     resp = score.criteria["responsibilities"]
     if resp.applicable and resp.detail.get("per_requirement"):
         well = sum(1 for p in resp.detail["per_requirement"] if p["normalized"] >= 60)

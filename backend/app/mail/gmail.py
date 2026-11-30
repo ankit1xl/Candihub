@@ -4,7 +4,7 @@
 * "Connect Gmail" sends the browser to Google once; the callback exchanges the code for a
   **refresh token** (stored encrypted) and a short-lived **access token**.
 * Access tokens (≈1 hour) are renewed automatically with the refresh token.
-* Scope: ``gmail.readonly`` — the mailbox is never modified.
+* Scope: ``gmail.readonly``: the mailbox is never modified.
 """
 
 from __future__ import annotations
@@ -163,7 +163,7 @@ class GmailClient:
             except httpx.HTTPError as exc:
                 raise GmailError(f"Could not reach Gmail: {exc.__class__.__name__}") from exc
             if r.status_code == 401 and attempt == 0:
-                continue  # access token expired early — refresh once
+                continue  # access token expired early, refresh once
             break
         if r.status_code == 200:
             return r.json()

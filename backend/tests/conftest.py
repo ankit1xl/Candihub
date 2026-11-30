@@ -5,7 +5,7 @@ PostgreSQL database with pgvector, given as TEST_DATABASE_URL, e.g.
 
     TEST_DATABASE_URL=postgresql+psycopg://ats:ats@127.0.0.1:5433/ats_test
 
-The schema of that database is DROPPED and recreated — never point it at real data.
+The schema of that database is DROPPED and recreated. Never point it at real data.
 """
 
 import os

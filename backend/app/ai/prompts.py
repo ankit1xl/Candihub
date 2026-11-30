@@ -176,7 +176,7 @@ Skill groups (the most important part)
   "retrieval-augmented generation"]). Leave empty for category names like "Databases".
 - required_skill_groups: stated as required/essential/must-have or listed without qualification.
 - preferred_skill_groups: stated as preferred, desirable, nice-to-have, a plus, advantage or bonus.
-- is_core: true for the groups that define the role — the skills named in the job title or summary,
+- is_core: true for the groups that define the role: the skills named in the job title or summary,
   without which a person could not do this specific job (e.g. for an "AI Engineer": LLMs, RAG, AI frameworks;
   for an "HR Assistant": HR processes). Supporting/general tooling (version control, generic databases, office
   software) is not core unless the role is about it. Usually 2–5 core groups.

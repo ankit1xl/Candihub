@@ -14,7 +14,7 @@ export function formatMonths(m: number | null | undefined): string {
 }
 
 export function formatDate(s: string | null | undefined, withTime = false): string {
-  if (!s) return "—";
+  if (!s) return "No date";
   const d = new Date(s);
   return withTime
     ? d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
@@ -28,7 +28,7 @@ export function formatMonthYear(s: string | null | undefined): string {
 }
 
 export function relativeTime(s: string | null | undefined): string {
-  if (!s) return "—";
+  if (!s) return "Unknown";
   const diff = (Date.now() - new Date(s).getTime()) / 1000;
   if (diff < 60) return "just now";
   if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;

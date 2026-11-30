@@ -1,4 +1,4 @@
-SYNTHETIC CALIBRATION CV — fictional person, created for scoring calibration only.
+SYNTHETIC CALIBRATION CV: fictional person, created for scoring calibration only.
 
 Priya Raman
 priya.raman.synthetic@example.com | +971 50 000 1001 | Dubai, UAE
@@ -7,7 +7,7 @@ Summary
 AI Engineer with 4 years of experience building production LLM applications, RAG systems and AI agents for enterprise clients.
 
 Experience
-Senior AI Engineer — Nimbus Analytics (Mar 2024 – Present)
+Senior AI Engineer, Nimbus Analytics (Mar 2024 – Present)
 - Built production Retrieval-Augmented Generation (RAG) pipelines with LangChain and LlamaIndex over 2M+ enterprise documents, using document chunking, OpenAI embeddings, hybrid search and Cohere reranking.
 - Designed multi-agent AI systems with LangGraph that automate customer-support triage and reduced handling time by 40%.
 - Integrated OpenAI API, Claude (Anthropic) and Gemini models with structured output generation and prompt engineering.
@@ -15,7 +15,7 @@ Senior AI Engineer — Nimbus Analytics (Mar 2024 – Present)
 - Built FastAPI microservices and REST APIs backed by PostgreSQL and Redis, deployed with Docker on AWS (ECS, Lambda) using GitHub Actions CI/CD.
 - Added guardrails, hallucination detection and LLM evaluation with RAGAS and LangSmith; monitored latency and token costs.
 
-AI/ML Engineer — Vertex Labs (Jan 2022 – Feb 2024)
+AI/ML Engineer, Vertex Labs (Jan 2022 – Feb 2024)
 - Developed chatbots and conversational AI for CRM and ERP integrations using Python and Node.js webhooks.
 - Built n8n workflow automations connecting third-party APIs and internal systems.
 - Fine-tuned open-source Llama models with LoRA on Hugging Face and deployed them on Linux GPU servers.

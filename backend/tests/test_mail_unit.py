@@ -49,12 +49,12 @@ def test_parse_forwarded_email_attachments():
 def test_parse_non_ascii_file_name_and_html_body():
     m = EmailMessage()
     m["From"] = "José <jose@example.com>"
-    m["Subject"] = "Candidatura — Résumé"
+    m["Subject"] = "Candidatura \u2014 Résumé"
     m.add_alternative("<html><body><p>Hola,&nbsp;adjunto mi <b>CV</b></p><script>x()</script></body></html>", subtype="html")
     m.add_attachment(b"%PDF-1.4", maintype="application", subtype="pdf", filename="Résumé José.pdf")
     p = parse_raw(m.as_bytes())
     assert p.attachments[0].filename == "Résumé José.pdf"
-    assert p.subject == "Candidatura — Résumé"
+    assert p.subject == "Candidatura \u2014 Résumé"
     assert "adjunto mi CV" in p.body_text and "x()" not in p.body_text
 
 

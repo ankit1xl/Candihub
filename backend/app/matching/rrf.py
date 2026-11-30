@@ -1,4 +1,4 @@
-"""Reciprocal Rank Fusion — used only to prioritise the retrieved candidate pool,
+"""Reciprocal Rank Fusion: used only to prioritise the retrieved candidate pool,
 never as the final match score."""
 
 from __future__ import annotations

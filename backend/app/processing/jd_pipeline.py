@@ -1,4 +1,4 @@
-"""Pipeline B — job description processing.
+"""Pipeline B: job description processing.
 
 draft/processing → (AI extraction) → review → HR confirms → embedding → ready
 

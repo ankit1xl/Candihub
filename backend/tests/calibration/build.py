@@ -4,7 +4,7 @@
 
 * Uses a separate database (CALIB_DATABASE_URL, default .../ats_calib) whose schema is DROPPED.
 * Real CVs ("db:<candidate id>") are read from the main database's original files.
-* Output: tests/calibration/features.json — scoring inputs only. Evidence quotes, names and
+* Output: tests/calibration/features.json: scoring inputs only. Evidence quotes, names and
   role titles are removed so no personal data is stored in the repository.
 
 The cache lets ``tests/test_calibration.py`` verify the fixed scoring model offline.

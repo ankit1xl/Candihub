@@ -12,14 +12,14 @@ PROFESSIONAL SUMMARY
 Backend engineer with 8 years of experience building payment platforms in Java and Go.
 
 WORK EXPERIENCE
-Senior Software Engineer — FinPay Technologies, Bengaluru          Jan 2021 – Present
+Senior Software Engineer \u2014 FinPay Technologies, Bengaluru          Jan 2021 – Present
 • Designed event-driven settlement services processing 4M transactions per day
 • Led migration from monolith to microservices on Kubernetes
-Software Engineer — CodeWorks Pvt Ltd                               Jul 2016 – Dec 2020
+Software Engineer \u2014 CodeWorks Pvt Ltd                               Jul 2016 – Dec 2020
 • Built REST APIs in Java Spring Boot and PostgreSQL
 
 EDUCATION
-B.Tech, Computer Science — NIT Calicut                              2012 – 2016
+B.Tech, Computer Science \u2014 NIT Calicut                              2012 – 2016
 
 TECHNICAL SKILLS
 Java, Go, Spring Boot, Kafka, PostgreSQL, Redis, Kubernetes, AWS
@@ -54,10 +54,10 @@ anita.desai@example.com | +44 7700 900123
 Profile
 HR generalist with 6 years of experience in recruitment and employee relations.
 Employment History
-HR Executive, Northwind Retail — March 2020 to Present
+HR Executive, Northwind Retail \u2014 March 2020 to Present
 - Drafted offer letters and appointment letters for 300+ hires
 - Managed onboarding, payroll inputs and statutory compliance
-HR Assistant, Contoso Ltd — June 2018 to February 2020
+HR Assistant, Contoso Ltd \u2014 June 2018 to February 2020
 - Coordinated interviews and maintained employee records
 Education
 MBA (Human Resources), 2016 - 2018
@@ -86,11 +86,11 @@ DESIGNER_CV = """SANA KAPOOR
 Brand & Visual Designer
 I design identities, campaigns and packaging for consumer brands.
 Experience
-Senior Designer — Studio North | Mumbai
+Senior Designer \u2014 Studio North | Mumbai
 March 2021 - Present
-Designer — Pixel & Co | Pune
+Designer \u2014 Pixel & Co | Pune
 August 2018 - February 2021
-Junior Designer — Hue Labs
+Junior Designer \u2014 Hue Labs
 June 2016 - July 2018
 Tools: Figma, Illustrator, Photoshop, After Effects
 """ + "Led brand refresh projects and mentored junior designers on typography and layout. " * 6
@@ -151,7 +151,7 @@ Rahul Verma
 rahul.verma@example.com | 9876543210
 """
 
-BROCHURE = """Northwind Facility Services — Company Profile
+BROCHURE = """Northwind Facility Services \u2014 Company Profile
 About Us
 Founded in 2005, we provide housekeeping and security services across India.
 Our Services
@@ -181,7 +181,7 @@ NOW THEREFORE the parties hereto agree to the following terms and conditions.
 IN WITNESS WHEREOF the parties have signed this agreement.
 """
 
-NEWSLETTER = """Northwind Monthly — November 2026
+NEWSLETTER = """Northwind Monthly \u2014 November 2026
 Welcome to our monthly newsletter! This month we opened two new stores, celebrated Diwali with our teams,
 and launched a new loyalty programme. Read on for store openings, employee spotlights and upcoming events.
 Store openings: Baner and Wakad. Employee spotlight: our Baner store team. Upcoming events: winter sale.

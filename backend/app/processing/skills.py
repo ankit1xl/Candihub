@@ -3,7 +3,7 @@
 Two layers:
 
 * Pure functions (``comparison_key``, ``canonical_name``, ``skill_slug``, ``related_skills``)
-  driven by the curated alias table below — fully unit tested.
+  driven by the curated alias table below, fully unit tested.
 * A small DB helper (``SkillRegistry``) that maps names to ``skills`` rows, creating
   rows for skills that are not in the curated list.
 

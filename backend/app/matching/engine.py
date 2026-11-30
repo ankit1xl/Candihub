@@ -1,4 +1,4 @@
-"""Pipeline C — candidate matching orchestration (database operations + math, no AI).
+"""Pipeline C: candidate matching orchestration (database operations + math, no AI).
 
 retrieval (vector / keyword / structured) → RRF pool → evidence features → fitness function
 → deterministic ranking → persisted run (search history).
@@ -301,7 +301,7 @@ def run_match(
     if job is None:
         raise MatchError("Job description not found")
     if job.status != "ready":
-        raise MatchError("Confirm the job requirements first — the job description has not been prepared for search yet")
+        raise MatchError("Confirm the job requirements first. The job description has not been prepared for search yet")
     spec = build_job_spec(db, job)
     check_scorable(spec)
     model = get_settings().embedding_model

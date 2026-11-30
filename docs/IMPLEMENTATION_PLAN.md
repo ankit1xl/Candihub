@@ -19,7 +19,7 @@ AI-powered ATS. The guiding principle is unchanged from the brief:
                                 │   ├─ Pipeline A: CV processing             │
                                 │   └─ Pipeline B: JD extraction / embedding │
                                 │                                            │
-                                │  Matching engine (Pipeline C) — SQL + math │
+                                │  Matching engine (Pipeline C) · SQL + math │
                                 └──────────────┬─────────────────────────────┘
                                                │
                       ┌────────────────────────▼──────────────────────────┐
@@ -47,7 +47,7 @@ AI-powered ATS. The guiding principle is unchanged from the brief:
 
 ## 2. Pipelines
 
-### Pipeline A — CV processing (background)
+### Pipeline A: CV processing (background)
 
 1. **Upload** → validate (extension, magic bytes, size, DOCX zip-bomb/macro checks, PDF `/Launch`/`/JavaScript` checks, optional ClamAV) → SHA-256.
 2. **Exact duplicate?** Same hash already stored → record as `duplicate`, no AI calls.
@@ -62,11 +62,11 @@ AI-powered ATS. The guiding principle is unchanged from the brief:
 
 Statuses: `uploaded → queued → extracting_text → processing_ai → generating_embeddings → completed` (or `duplicate` / `failed`).
 
-### Pipeline B — JD processing
+### Pipeline B: JD processing
 
 `create (text / file / manual)` → AI extraction → **HR review & edit** → confirm → JD section embeddings (summary, required skills, experience, each responsibility, qualifications) → `ready`.
 
-### Pipeline D — Gmail inbox (automatic, every 2 minutes)
+### Pipeline D: Gmail inbox (automatic, every 2 minutes)
 
 `Settings → Gmail` stores the Google OAuth Client ID and (encrypted) secret. "Connect Gmail" runs the
 OAuth authorization-code flow once (`access_type=offline`, scope `gmail.readonly`, signed state bound to
@@ -84,7 +84,7 @@ the AI rejects becomes `not_cv` (no candidate, file deleted). Sender, subject an
 attachment are recorded; e-mails without a CV are anonymised after 90 days and records are erased
 with the candidate.
 
-### Pipeline C — Automatic scoring (no AI calls)
+### Pipeline C: Automatic scoring (no AI calls)
 
 * CV completed → `cv_score` job → scored against every `ready` job.
 * Job confirmed → `job_score` job → every active candidate scored against it.
@@ -95,20 +95,20 @@ with the candidate.
 * Each score depends only on that CV and that job; the ranking on the job page is a sort of the
   stored scores. The manual hybrid search below remains available through the API only.
 
-### Pipeline C (legacy API) — Hybrid search
+### Pipeline C (legacy API): Hybrid search
 
 1. **Retrieval** (each limited, default 300):
    - Vector: HNSW ANN on three section pairs (JD summary↔CV profile, JD skills↔CV skills, JD experience↔CV experience).
    - Keyword: PostgreSQL FTS (skill keys + titles + text) ranked with `ts_rank_cd`.
    - Structured: normalized skill matches + experience.
-2. **Reciprocal Rank Fusion** `Σ 1/(k + rank)` (k = 60) — prioritises / caps the pool only.
+2. **Reciprocal Rank Fusion** `Σ 1/(k + rank)` (k = 60): prioritises / caps the pool only.
 3. **Feature computation in SQL**: best section match per responsibility (`MAX` cosine), role relevance, skill evidence status.
 4. **Fitness function** (deterministic, pure Python, unit tested) with HR-adjustable weights.
 5. Persist the run and results (search history) with the model version used.
 
 ---
 
-## 3. Scoring model (r2 — fixed, calibrated, not user-editable)
+## 3. Scoring model (r2: fixed, calibrated, not user-editable)
 
 The scoring model is defined once in `backend/app/matching/config.py` and applied to every JD and
 every CV. There is no UI or API to change weights or thresholds; HR controls *what* a job requires
@@ -122,7 +122,7 @@ whole-role similarity mislabelled AI internships as irrelevant; and every weight
 user-editable guess.
 
 ### Requirement model
-* **Skill groups** — the JD is extracted into groups of interchangeable items with synonyms
+* **Skill groups**: the JD is extracted into groups of interchangeable items with synonyms
   (e.g. *Vector databases* = Pinecone | Qdrant | ChromaDB | pgvector). Soft skills are filtered out
   (shown, never scored). Groups central to the role are **core** (count double). At most 4 groups may be
   mandatory; if the AI flags more, none are treated as mandatory.

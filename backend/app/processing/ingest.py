@@ -87,7 +87,7 @@ def _record_duplicate(db, name, mime, data, digest, original, user_id, batch_id,
         candidate_id=original.candidate_id, upload_batch_id=batch_id, original_filename=name, mime_type=mime,
         file_size=len(data), sha256=digest, storage_path=None, status="duplicate",
         duplicate_of_document_id=original.id, uploaded_by=user_id, source=source,
-        error_message=f"Identical to '{original.original_filename}' uploaded earlier — not reprocessed",
+        error_message=f"Identical to '{original.original_filename}' uploaded earlier, so it was not reprocessed",
     )
     db.add(dup)
     db.flush()

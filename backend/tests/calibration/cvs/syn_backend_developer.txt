@@ -1,4 +1,4 @@
-SYNTHETIC CALIBRATION CV — fictional person, created for scoring calibration only.
+SYNTHETIC CALIBRATION CV: fictional person, created for scoring calibration only.
 
 Omar Haddad
 omar.haddad.synthetic@example.com | +971 50 000 1002 | Abu Dhabi, UAE
@@ -7,13 +7,13 @@ Summary
 Backend developer with 3 years of experience building REST APIs and data-driven web services in Python.
 
 Experience
-Backend Developer — CloudCart (Feb 2023 – Present)
+Backend Developer, CloudCart (Feb 2023 – Present)
 - Developed REST APIs with FastAPI and Django REST Framework for an e-commerce platform serving 200k users.
 - Designed PostgreSQL schemas, optimized slow queries and added Redis caching, reducing response time by 35%.
 - Containerized services with Docker and deployed them to AWS EC2 and RDS with GitLab CI/CD pipelines.
 - Integrated payment gateways and third-party APIs using webhooks.
 
-Junior Python Developer — DataBridge (Aug 2021 – Jan 2023)
+Junior Python Developer, DataBridge (Aug 2021 – Jan 2023)
 - Built Flask services and background jobs for invoice processing.
 - Maintained MySQL and MongoDB databases and wrote unit tests with pytest.
 - Worked on Linux servers and used Git and GitHub for version control.

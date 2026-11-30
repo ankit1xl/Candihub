@@ -1,4 +1,4 @@
-SYNTHETIC CALIBRATION CV — fictional person, created for scoring calibration only.
+SYNTHETIC CALIBRATION CV: fictional person, created for scoring calibration only.
 
 Lina Farouk
 lina.farouk.synthetic@example.com | +971 50 000 1005 | Dubai, UAE
@@ -7,12 +7,12 @@ Summary
 Frontend developer with 3 years of experience creating responsive, accessible web interfaces.
 
 Experience
-Frontend Developer — PixelCraft Studio (Jan 2023 – Present)
+Frontend Developer, PixelCraft Studio (Jan 2023 – Present)
 - Built responsive web applications with React, Next.js and TypeScript for retail and hospitality clients.
 - Implemented design systems with Tailwind CSS and Storybook; improved Lighthouse performance scores to 95+.
 - Integrated REST APIs and GraphQL endpoints; wrote component tests with Jest and Playwright.
 
-Web Developer — Sunrise Media (Oct 2021 – Dec 2022)
+Web Developer, Sunrise Media (Oct 2021 – Dec 2022)
 - Developed marketing websites with HTML, CSS, JavaScript and WordPress.
 - Collaborated with designers in Figma to deliver pixel-perfect pages.
 

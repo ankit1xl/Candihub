@@ -1,4 +1,4 @@
-# Candihub — AI-powered ATS & candidate matching
+# Candihub: AI-powered ATS & candidate matching
 
 HR uploads CVs (or they arrive automatically from the HR Gmail inbox) and job descriptions.
 Each CV is processed **once**: text is extracted, AI turns it into validated structured data,

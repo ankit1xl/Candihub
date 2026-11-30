@@ -1,21 +1,21 @@
-"""Deterministic fitness function (pure Python — no database, no AI).
+"""Deterministic fitness function (pure Python, no database, no AI).
 
 All parameters come from ``app.matching.config`` (one fixed, code-defined model).
 
 Criteria (each 0–100):
 
-* Required skills   — coverage of the JD's required *skill groups*.
+* Required skills:  coverage of the JD's required *skill groups*.
     item credit   : documented in a role/project = 1.0 · mentioned elsewhere in the CV = 0.8 · absent = 0
     group lexical : 0.75 × best item + 0.25 × average item   (alternatives: knowing one is enough)
     group semantic: 0.8 × normalized best cosine(group, CV evidence chunk)   (concept evidence)
     group credit  : max(lexical, semantic)
     coverage      : weighted mean of group credits (core groups count double)
     score         : 100 × min(1, coverage / coverage target)
-* Responsibilities  — per duty: normalized best cosine(duty, CV evidence chunk);
+* Responsibilities: per duty: normalized best cosine(duty, CV evidence chunk);
                       mean after ignoring the lowest 20 % of duties (generic boilerplate).
-* Experience        — MIN(relevant months / required months, 1) × 100; overlaps counted once.
-* Preferred skills  — as required skills, with its own coverage target.
-* Education         — per qualification: normalized best cosine(qualification, education/certification evidence).
+* Experience:       MIN(relevant months / required months, 1) × 100; overlaps counted once.
+* Preferred skills: as required skills, with its own coverage target.
+* Education:        per qualification: normalized best cosine(qualification, education/certification evidence).
 
 Final = Σ(score × weight) / Σ(weights of applicable criteria).
 

@@ -1,4 +1,4 @@
-"""Pipeline C, step 1 — hybrid retrieval. Three independent searches, all in PostgreSQL.
+"""Pipeline C, step 1: hybrid retrieval. Three independent searches, all in PostgreSQL.
 
 * Vector: HNSW approximate nearest-neighbour search on section pairs
   (JD summary ↔ CV profile, JD required skills ↔ CV skills, JD experience ↔ CV experience).

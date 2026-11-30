@@ -53,7 +53,7 @@ def sync_super_admin(db: Session, s: Settings) -> list[str]:
     if problem:
         if s.environment != "development":
             raise SuperAdminConfigError(f"SUPER_ADMIN_PASSWORD {problem}.")
-        log.warning("SUPER_ADMIN_PASSWORD %s — allowed in development only.", problem)
+        log.warning("SUPER_ADMIN_PASSWORD %s. Allowed in development only.", problem)
 
     db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK})
     changes: list[str] = []

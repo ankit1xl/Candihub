@@ -1,4 +1,4 @@
-"""SYNTHETIC TEST DOUBLES — used only by the test-suite, never in production workflows.
+"""SYNTHETIC TEST DOUBLES: used only by the test-suite, never in production workflows.
 
 ``SyntheticProvider`` replaces the AI provider so integration tests run offline and
 deterministically:
@@ -105,7 +105,7 @@ def cv_text(fixture_id: str, fx: dict) -> str:
     lines = [f"SYNTHETIC-ID: {fixture_id}", fx["full_name"], fx["email"], fx["phone"], fx["current_title"], "",
              "Summary", fx["professional_summary"] or "", "", "Experience"]
     for e in fx["experience"]:
-        lines.append(f"{e['title']} — {e['company']} ({e['start_date']} to {e['end_date']})")
+        lines.append(f"{e['title']} \u2014 {e['company']} ({e['start_date']} to {e['end_date']})")
         lines += [f"• {r}" for r in e["responsibilities"]]
         if e["skills_used"]:
             lines.append("Technologies: " + ", ".join(e["skills_used"]))
