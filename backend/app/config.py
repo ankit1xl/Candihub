@@ -1,3 +1,4 @@
+# featureos:sign-in-code@1.0.0
 """Environment-level configuration (secrets and infrastructure).
 
 Runtime-tunable operational options (models, limits, retention) live in the database
@@ -41,6 +42,9 @@ class Settings(BaseSettings):
     # Limits on sign-in attempts and on requests that start AI work (app/services/rate_limit.py). Leave on;
     # switching them off is for emergencies only.
     rate_limits_enabled: bool = True
+    # "Try another way": sign in with a 6-digit code sent by email (app/services/login_code.py). On by default; it is
+    # offered once an outgoing mail server is set up in Settings (always in development). false switches it off.
+    sign_in_code_enabled: bool = True
 
     # The super admin (exactly one). When both are set, the account is kept in line with these values on
     # every start: created if missing, password updated when it changes here, and a different email

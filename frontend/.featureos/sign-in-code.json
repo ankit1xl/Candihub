@@ -1,0 +1,97 @@
+{
+  "feature": "sign-in-code",
+  "version": "1.0.0",
+  "marker": "featureos:sign-in-code@1.0.0",
+  "files": [
+    "frontend/src/components/SignInShell.tsx",
+    "frontend/src/components/CodeInput.tsx",
+    "frontend/src/pages/AnotherWayPage.tsx",
+    "frontend/src/pages/LoginPage.tsx",
+    "frontend/src/pages/SettingsPage.tsx",
+    "frontend/src/login.css",
+    "frontend/src/lib/api.ts",
+    "frontend/src/lib/auth.tsx",
+    "frontend/src/main.tsx",
+    "frontend/vite.config.ts"
+  ],
+  "implementedAt": "2026-11-30",
+  "notes": {
+    "project": "React 19 + TypeScript + Vite 6, Tailwind CSS v4 with CSS-variable tokens in src/index.css; theme switch: .dark class (signed-out pages always render dark); lucide-react icons",
+    "hashedWith": "git hash-object",
+    "places": [
+      {
+        "place": "/login",
+        "file": "frontend/src/pages/LoginPage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/login/another-way",
+        "file": "frontend/src/pages/AnotherWayPage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/settings?tab=email",
+        "file": "frontend/src/pages/SettingsPage.tsx",
+        "status": "FULL"
+      }
+    ],
+    "parts": [
+      {
+        "part": "Try another way link on the sign-in form",
+        "at": "frontend/src/pages/LoginPage.tsx:128"
+      },
+      {
+        "part": "wrong-password hint",
+        "at": "frontend/src/pages/LoginPage.tsx:158"
+      },
+      {
+        "part": "step 1: choose (two option cards, password link)",
+        "at": "frontend/src/pages/AnotherWayPage.tsx:98"
+      },
+      {
+        "part": "reset note",
+        "at": "frontend/src/pages/AnotherWayPage.tsx:131"
+      },
+      {
+        "part": "step 2: email",
+        "at": "frontend/src/pages/AnotherWayPage.tsx:170"
+      },
+      {
+        "part": "step 3: code (boxes, message line, resend countdown, different email)",
+        "at": "frontend/src/pages/AnotherWayPage.tsx:239"
+      },
+      {
+        "part": "6-box code input (paste, autofill, keys, shake)",
+        "at": "frontend/src/components/CodeInput.tsx:15"
+      },
+      {
+        "part": "shared signed-out frame",
+        "at": "frontend/src/components/SignInShell.tsx:32"
+      },
+      {
+        "part": "code sign-in hand-over (refresh user before navigating)",
+        "at": "frontend/src/lib/auth.tsx:48"
+      },
+      {
+        "part": "Settings → Outgoing email",
+        "at": "frontend/src/pages/SettingsPage.tsx:462"
+      },
+      {
+        "part": "routes",
+        "at": "frontend/src/main.tsx:63"
+      }
+    ],
+    "hashes": {
+      "frontend/src/components/SignInShell.tsx": "d287b953d9f45bdc3e61ee6a84714a4cfe705ce9",
+      "frontend/src/components/CodeInput.tsx": "1616e86ffc66898e3b4fdcc803b4fd67a8471fd0",
+      "frontend/src/pages/AnotherWayPage.tsx": "0cf33f677a5dc352795e520c29ff98fe0a34cc30",
+      "frontend/src/pages/LoginPage.tsx": "3e25a34ced3711d0d8dcc5a218d6738edbceb299",
+      "frontend/src/pages/SettingsPage.tsx": "302d2d3795e59147a0cc7ee5828e92c051bd1cbc",
+      "frontend/src/login.css": "0d991adece7a714d2e75be8c1812b91ff208c274",
+      "frontend/src/lib/api.ts": "febaacd41f7aa5fd1fe8cc14ccbf587f98733faa",
+      "frontend/src/lib/auth.tsx": "9106710313e587d455184c113deba7eedbf70cad",
+      "frontend/src/main.tsx": "6501a83e795c40dd59efe1a0d40a476edb29c045",
+      "frontend/vite.config.ts": "6082c82adb2fdbcb192151a58f751ddc8fe8518f"
+    }
+  }
+}

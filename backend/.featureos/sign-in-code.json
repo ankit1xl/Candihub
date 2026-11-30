@@ -1,0 +1,99 @@
+{
+  "feature": "sign-in-code",
+  "version": "1.0.0",
+  "marker": "featureos:sign-in-code@1.0.0",
+  "files": [
+    "backend/app/services/login_code.py",
+    "backend/app/services/mailer.py",
+    "backend/app/migrations/008_login_codes.sql",
+    "backend/app/api/auth.py",
+    "backend/app/api/admin.py",
+    "backend/app/services/rate_limit.py",
+    "backend/app/config.py",
+    "backend/tests/test_login_code.py",
+    "backend/tests/test_login_code_integration.py",
+    "backend/tests/test_roles_integration.py",
+    "backend/.env.example",
+    "docs/sign-in-code-findings.md",
+    "README.md"
+  ],
+  "implementedAt": "2026-11-30",
+  "notes": {
+    "project": "FastAPI + SQLAlchemy 2 on PostgreSQL (pgvector), numbered SQL migrations in app/migrations, custom bcrypt + JWT-cookie auth, PostgreSQL rate limiter",
+    "hashedWith": "git hash-object",
+    "places": [
+      {
+        "place": "POST /api/auth/login/code",
+        "file": "backend/app/api/auth.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/auth/login/code/verify",
+        "file": "backend/app/api/auth.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET/PUT/DELETE /api/settings/email, POST /api/settings/email/test",
+        "file": "backend/app/api/admin.py",
+        "status": "FULL"
+      }
+    ],
+    "parts": [
+      {
+        "part": "code storage (login_codes)",
+        "at": "backend/app/migrations/008_login_codes.sql:5"
+      },
+      {
+        "part": "send",
+        "at": "backend/app/services/login_code.py:123"
+      },
+      {
+        "part": "verify (check and use in one transaction)",
+        "at": "backend/app/services/login_code.py:155"
+      },
+      {
+        "part": "one session function",
+        "at": "backend/app/api/auth.py:87"
+      },
+      {
+        "part": "cooldown, hourly and route limits",
+        "at": "backend/app/services/rate_limit.py:62"
+      },
+      {
+        "part": "code email",
+        "at": "backend/app/services/login_code.py:201"
+      },
+      {
+        "part": "receipt email",
+        "at": "backend/app/services/login_code.py:241"
+      },
+      {
+        "part": "development fallback",
+        "at": "backend/app/services/login_code.py:49"
+      },
+      {
+        "part": "outgoing mail (SMTP)",
+        "at": "backend/app/services/mailer.py:283"
+      },
+      {
+        "part": "off switch",
+        "at": "backend/app/config.py:47"
+      }
+    ],
+    "hashes": {
+      "backend/app/services/login_code.py": "926955464d17b72d8682872c43052ab8c59ab7c0",
+      "backend/app/services/mailer.py": "248d163c274d4cd4474e4a0ee37c0a772d72eb59",
+      "backend/app/migrations/008_login_codes.sql": "4da5771b7c02df83690ed706a1eb2a129473130c",
+      "backend/app/api/auth.py": "93b43390afcd89d84b99a93ff57a0ba6c6757e36",
+      "backend/app/api/admin.py": "47ddf5090268557f198722950535e74e91b0746a",
+      "backend/app/services/rate_limit.py": "372ac48ca8364002f3d7456b671a08ccc1496f74",
+      "backend/app/config.py": "c16fe71d2559eb0fe191158828abad2bf263ecb4",
+      "backend/tests/test_login_code.py": "64d7ad4d09b6bce36522b931333890952f8ad08c",
+      "backend/tests/test_login_code_integration.py": "a6837b02e98e46e3bebecfec37639fd2fabcd75f",
+      "backend/tests/test_roles_integration.py": "d1231b384e5c53371db697b52f144dc86ed06da9",
+      "backend/.env.example": "5d7ac288b549843c70a475c4e89366798b4cdbc5",
+      "docs/sign-in-code-findings.md": "17619c2669e522f32dcc8d8037c5dec9df654e25",
+      "README.md": "8c456ae108defbb574a13260c57eb25bf87f87ef"
+    }
+  }
+}

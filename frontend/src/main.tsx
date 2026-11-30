@@ -1,3 +1,4 @@
+/* featureos:sign-in-code@1.0.0 */
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
@@ -9,6 +10,8 @@ import { ApiError } from "@/lib/api";
 import { Layout } from "@/components/Layout";
 import { Spinner } from "@/components/ui";
 import LoginPage from "@/pages/LoginPage";
+import AnotherWayPage from "@/pages/AnotherWayPage";
+import { SignInLayout } from "@/components/SignInShell";
 import DashboardPage from "@/pages/DashboardPage";
 import UploadPage from "@/pages/UploadPage";
 import PipelinePage from "@/pages/PipelinePage";
@@ -54,7 +57,11 @@ function App() {
   const { user } = useAuth();
   return (
     <Routes>
-      <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
+      {/* Signed-out pages share one frame that stays mounted between them */}
+      <Route element={user ? <Navigate to="/dashboard" replace /> : <SignInLayout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/login/another-way" element={<AnotherWayPage />} />
+      </Route>
       <Route
         element={
           <Protected>

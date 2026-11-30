@@ -1,3 +1,4 @@
+/* featureos:sign-in-code@1.0.0 */
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,8 +26,8 @@ interface SettingsData {
   };
 }
 
-type TabKey = "platform" | "scoring" | "gmail" | "ai" | "uploads" | "retention" | "users" | "audit" | "account";
-const TAB_KEYS: TabKey[] = ["platform", "scoring", "gmail", "ai", "uploads", "retention", "users", "audit", "account"];
+type TabKey = "platform" | "scoring" | "gmail" | "email" | "ai" | "uploads" | "retention" | "users" | "audit" | "account";
+const TAB_KEYS: TabKey[] = ["platform", "scoring", "gmail", "email", "ai", "uploads", "retention", "users", "audit", "account"];
 
 export default function SettingsPage() {
   const { can } = useAuth();
@@ -53,7 +54,7 @@ export default function SettingsPage() {
   }, [params, setParams]);
 
   const tabs: { value: TabKey; label: string }[] = isAdmin
-    ? [{ value: "platform", label: "Platform overview" }, { value: "scoring", label: "Scoring model" }, { value: "gmail", label: "Gmail" }, { value: "ai", label: "AI & processing" }, { value: "uploads", label: "Uploads" },
+    ? [{ value: "platform", label: "Platform overview" }, { value: "scoring", label: "Scoring model" }, { value: "gmail", label: "Gmail" }, { value: "email", label: "Outgoing email" }, { value: "ai", label: "AI & processing" }, { value: "uploads", label: "Uploads" },
        { value: "retention", label: "Data retention" }, { value: "users", label: "Users" }, { value: "audit", label: "Audit log" },
        { value: "account", label: "My account" }]
     : [{ value: "account", label: "My account" }];
@@ -61,7 +62,7 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" description={isAdmin ? "Platform settings and accounts, managed by the super admin. Changes are recorded in the audit log" : "Your account. Platform settings are managed by the super admin"} actions={<Tabs value={tab} onChange={setTab} items={tabs} />} />
-      {tab === "account" || !isAdmin ? <Account /> : tab === "platform" ? <PlatformOverview /> : tab === "gmail" ? <GmailSettings /> : q.isError ? <ErrorState error={q.error} /> : !q.data ? <Skeleton className="h-80" /> : (
+      {tab === "account" || !isAdmin ? <Account /> : tab === "platform" ? <PlatformOverview /> : tab === "gmail" ? <GmailSettings /> : tab === "email" ? <MailSettingsCard /> : q.isError ? <ErrorState error={q.error} /> : !q.data ? <Skeleton className="h-80" /> : (
         <>
           {tab === "scoring" && <ScoringInfo />}
           {tab === "ai" && <AISettings data={q.data} />}
@@ -446,6 +447,160 @@ function AIKeyCard() {
         <p className="text-sm text-muted-foreground">Scores, candidates and saved AI summaries stay as they are.</p>
       </Dialog>
     </Card>
+  );
+}
+
+/* ---------------------------------------------------------------- outgoing email (sign-in codes) */
+interface MailSettings {
+  configured: boolean; host: string | null; port: number | null; security: MailSecurity; username: string | null;
+  has_password: boolean; from_email: string | null; from_name: string; updated_at: string | null; checked_at: string | null;
+  development: boolean; problem: string | null;
+}
+type MailSecurity = "starttls" | "ssl" | "none";
+const MAIL_PORT: Record<MailSecurity, number> = { starttls: 587, ssl: 465, none: 25 };
+
+function MailSettingsCard() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["mail-settings"], queryFn: () => api.get<MailSettings>("/settings/email") });
+  const [form, setForm] = useState({ host: "", port: "587", security: "starttls" as MailSecurity, username: "", password: "", from_email: "", from_name: "Candihub" });
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const loaded = useRef<string | null>(null);
+  useEffect(() => {
+    const m = q.data;
+    if (!m || loaded.current === (m.updated_at ?? "none")) return;
+    loaded.current = m.updated_at ?? "none";
+    setForm({ host: m.host ?? "", port: String(m.port ?? MAIL_PORT[m.security]), security: m.security, username: m.username ?? "",
+      password: "", from_email: m.from_email ?? "", from_name: m.from_name || "Candihub" });
+  }, [q.data]);
+
+  const done = (m: MailSettings, msg: string) => {
+    loaded.current = null;
+    qc.setQueryData(["mail-settings"], m);
+    qc.invalidateQueries({ queryKey: ["login-code-available"] });
+    toast.success(msg);
+  };
+  const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Request failed");
+  const save = useMutation({
+    mutationFn: () => api.put<MailSettings>("/settings/email", {
+      host: form.host.trim(), port: Number(form.port) || null, security: form.security, username: form.username.trim() || null,
+      password: form.password || null, from_email: form.from_email.trim(), from_name: form.from_name.trim() || null,
+    }),
+    onSuccess: (m) => done(m, "Mail server checked and saved"),
+    onError: fail,
+  });
+  const test = useMutation({
+    mutationFn: () => api.post<{ ok: boolean; sent_to: string; status: MailSettings }>("/settings/email/test"),
+    onSuccess: (r) => done(r.status, `Test email sent to ${r.sent_to}`),
+    onError: fail,
+  });
+  const remove = useMutation({
+    mutationFn: () => api.del<MailSettings>("/settings/email"),
+    onSuccess: (m) => { setConfirmRemove(false); done(m, "Mail server removed"); },
+    onError: fail,
+  });
+
+  if (q.isError) return <Card><CardBody><ErrorState error={q.error} onRetry={() => q.refetch()} /></CardBody></Card>;
+  if (!q.data) return <Skeleton className="h-80" />;
+  const m = q.data;
+  const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+  const securityOptions = [
+    { value: "starttls" as const, label: "STARTTLS", description: "Usually port 587" },
+    { value: "ssl" as const, label: "SSL/TLS", description: "Usually port 465" },
+    ...(m.development ? [{ value: "none" as const, label: "None", description: "Development only: a local test server" }] : []),
+  ];
+  const keepsPassword = m.has_password && form.username.trim() === (m.username ?? "");
+  const canSave = !!form.host.trim() && !!form.from_email.trim() && (!form.username.trim() || !!form.password || keepsPassword);
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-3">
+      <Card className="lg:col-span-2">
+        <CardHeader title="Outgoing email"
+          description="Sends the 6-digit codes for “Try another way” on the sign-in page, and a notice after each code sign-in. Nothing else is sent" />
+        <CardBody className="space-y-4 pt-1 text-sm">
+          <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3.5 py-2.5 text-[0.8125rem]",
+            m.configured ? "bg-sunken shadow-[inset_0_0_0_1px_var(--border)]" : "bg-warning-soft text-warning")}>
+            {m.configured ? <CheckCircle2 className="h-4 w-4 shrink-0 text-success" /> : <AlertTriangle className="h-4 w-4 shrink-0" />}
+            {m.configured ? (
+              <span>
+                Sending from <span className="font-medium text-foreground">{m.from_email}</span>
+                <span className="text-faint"> · {m.host}:{m.port}{m.checked_at ? ` · last checked ${relativeTime(m.checked_at)}` : ""}</span>
+              </span>
+            ) : (
+              <span>{m.problem ?? (m.development
+                ? "No mail server yet. In development, sign-in codes are written to the server log instead"
+                : "No mail server yet. “Email me a sign-in code” is hidden on the sign-in page until one is saved")}</span>
+            )}
+          </div>
+
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (canSave) save.mutate(); }}>
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px_160px]">
+              <div>
+                <Label htmlFor="smtp-host">SMTP server</Label>
+                <Input id="smtp-host" value={form.host} placeholder="smtp.gmail.com" spellCheck={false} autoComplete="off"
+                  onChange={(e) => set({ host: e.target.value })} />
+              </div>
+              <div>
+                <Label htmlFor="smtp-port">Port</Label>
+                <Input id="smtp-port" inputMode="numeric" value={form.port} onChange={(e) => set({ port: e.target.value.replace(/\D/g, "").slice(0, 5) })} />
+              </div>
+              <div>
+                <Label htmlFor="smtp-security">Security</Label>
+                <Select id="smtp-security" value={form.security} options={securityOptions}
+                  onChange={(v) => set({ security: v, port: form.port === String(MAIL_PORT[form.security]) ? String(MAIL_PORT[v]) : form.port })} />
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="smtp-user" hint="(often the email address)">Username</Label>
+                <Input id="smtp-user" value={form.username} spellCheck={false} autoComplete="off" onChange={(e) => set({ username: e.target.value })} />
+              </div>
+              <div>
+                <Label htmlFor="smtp-pass" hint={keepsPassword ? "(saved, leave empty to keep it)" : undefined}>Password</Label>
+                <Input id="smtp-pass" type="password" value={form.password} autoComplete="new-password" placeholder={keepsPassword ? "•••••••• (saved)" : "App password"}
+                  onChange={(e) => set({ password: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="smtp-from">Send from</Label>
+                <Input id="smtp-from" type="email" value={form.from_email} placeholder="no-reply@yourcompany.com" spellCheck={false}
+                  onChange={(e) => set({ from_email: e.target.value })} />
+              </div>
+              <div>
+                <Label htmlFor="smtp-name">Sender name</Label>
+                <Input id="smtp-name" value={form.from_name} maxLength={100} onChange={(e) => set({ from_name: e.target.value })} />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" disabled={!canSave} loading={save.isPending}>Check and save</Button>
+              {m.configured && <Button type="button" variant="outline" loading={test.isPending} onClick={() => test.mutate()}><Mail className="h-4 w-4" /> Send test email</Button>}
+              {m.configured && <Button type="button" variant="ghost" className="text-destructive" onClick={() => setConfirmRemove(true)}><Trash2 className="h-4 w-4" /> Remove</Button>}
+            </div>
+          </form>
+          <p className="text-xs text-faint">
+            Saving connects to the server and signs in to check it; no email is sent. The password is stored encrypted and never shown again.
+            The test email goes to your own address.
+          </p>
+        </CardBody>
+        <Dialog open={confirmRemove} onClose={() => setConfirmRemove(false)} title="Remove the mail server"
+          description="“Email me a sign-in code” disappears from the sign-in page until a new one is saved"
+          footer={<>
+            <Button variant="outline" onClick={() => setConfirmRemove(false)}>Cancel</Button>
+            <Button variant="destructive" loading={remove.isPending} onClick={() => remove.mutate()}>Remove mail server</Button>
+          </>}>
+          <p className="text-sm text-muted-foreground">Everyone can still sign in with their password.</p>
+        </Dialog>
+      </Card>
+
+      <Card>
+        <CardHeader title="Where to get these" />
+        <CardBody className="space-y-3 pt-1 text-[0.8125rem] leading-5 text-muted-foreground">
+          <p><span className="text-foreground">Google Workspace or Gmail:</span> smtp.gmail.com, STARTTLS, port 587, with an app password (Google account → Security → App passwords).</p>
+          <p><span className="text-foreground">Microsoft 365:</span> smtp.office365.com, STARTTLS, port 587.</p>
+          <p><span className="text-foreground">A sending service</span> (SendGrid, Mailgun, Amazon SES): use the SMTP details from its dashboard.</p>
+        </CardBody>
+      </Card>
+    </div>
   );
 }
 

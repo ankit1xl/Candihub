@@ -1,3 +1,4 @@
+# featureos:sign-in-code@1.0.0
 """Account types: one super admin, recruiters and read-only users ("viewer").
 
 Covers the 004 migration (admin → super admin / recruiter), the one-super-admin rule in the
@@ -28,7 +29,9 @@ from app.security import hash_password  # noqa: E402
 H = {"X-Requested-With": "XMLHttpRequest"}
 PW = "correct-horse-42"
 # Changing your own password and signing in or out are open to everyone.
-OPEN_MUTATIONS = {"/api/auth/login", "/api/auth/logout", "/api/auth/change-password"}
+OPEN_MUTATIONS = {"/api/auth/login", "/api/auth/logout", "/api/auth/change-password",
+                  # Sign in with an email code ("Try another way"): public, like the password sign-in
+                  "/api/auth/login/code", "/api/auth/login/code/verify"}
 # Platform settings, accounts and the audit trail belong to the super admin alone.
 SUPER_ADMIN_PREFIXES = ("/api/settings", "/api/users", "/api/audit-logs", "/api/platform")
 SUPER_ADMIN_EXACT = {

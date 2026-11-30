@@ -1,3 +1,4 @@
+# featureos:sign-in-code@1.0.0
 """Dashboard, processing centre, settings and audit log endpoints."""
 
 from datetime import datetime, timedelta, timezone
@@ -20,7 +21,7 @@ from app.models import (
     User,
 )
 from app.security import DB, CurrentUser, Recruiter, SuperAdmin
-from app.services import ai_credentials, settings_service
+from app.services import ai_credentials, mailer, rate_limit, settings_service
 from app.services.audit import audit
 from app.worker import queue
 
@@ -299,6 +300,7 @@ def retry_processing(job_id: int, user: Recruiter, db: DB):
         raise HTTPException(404, "Job not found")
     if j.status != "failed":
         raise HTTPException(400, "Only failed jobs can be retried")
+    rate_limit.enforce("ai_retry", user.id)
     queue.requeue(db, j)
     if j.document_id:
         d = db.get(CandidateDocument, j.document_id)
@@ -354,6 +356,9 @@ def put_ai_credentials(body: AICredentialsIn, admin: SuperAdmin, db: DB):
     except ai_credentials.CredentialsError as exc:
         db.rollback()
         raise HTTPException(400, str(exc)) from exc
+    except rate_limit.RateLimited as exc:
+        db.rollback()
+        raise rate_limit.http_error(exc) from None
     audit(db, admin.id, "settings.ai_key_updated", "settings", "openai",
           {"key_hint": out["key_hint"], "base_url": out["base_url"], "new_key": key is not None})
     db.commit()
@@ -367,6 +372,9 @@ def test_ai_credentials(admin: SuperAdmin, db: DB):
     except ai_credentials.CredentialsError as exc:
         db.rollback()
         raise HTTPException(400, str(exc)) from exc
+    except rate_limit.RateLimited as exc:
+        db.rollback()
+        raise rate_limit.http_error(exc) from None
     db.commit()
     return result | {"status": ai_credentials.status(db)}
 
@@ -375,6 +383,63 @@ def test_ai_credentials(admin: SuperAdmin, db: DB):
 def delete_ai_credentials(admin: SuperAdmin, db: DB):
     out = ai_credentials.remove(db, admin.id)
     audit(db, admin.id, "settings.ai_key_removed", "settings", "openai")
+    db.commit()
+    return out
+
+
+# Outgoing email for sign-in codes. Registered before /settings/{section} so that path does not swallow it.
+class MailSettingsIn(BaseModel):
+    host: str = Field(max_length=253)
+    port: int | None = Field(default=None, ge=1, le=65535)
+    security: str = Field(default="starttls", pattern="^(starttls|ssl|none)$")
+    username: str | None = Field(default=None, max_length=320)
+    password: str | None = Field(default=None, max_length=500)  # empty = keep the saved password
+    from_email: str = Field(max_length=320)
+    from_name: str | None = Field(default=None, max_length=100)
+
+
+@router.get("/settings/email")
+def get_mail_settings(_: SuperAdmin, db: DB):
+    """The outgoing mail server (never its password)."""
+    return mailer.status(db)
+
+
+@router.put("/settings/email")
+def put_mail_settings(body: MailSettingsIn, admin: SuperAdmin, db: DB):
+    """Check the server (connect, secure, sign in), then save it with the password encrypted."""
+    try:
+        out = mailer.save(db, body.model_dump(), admin.id)
+    except mailer.MailError as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc)) from exc
+    except rate_limit.RateLimited as exc:
+        db.rollback()
+        raise rate_limit.http_error(exc) from None
+    audit(db, admin.id, "settings.mail_updated", "settings", "email",
+          {"host": out["host"], "port": out["port"], "security": out["security"], "from_email": out["from_email"]})
+    db.commit()
+    return out
+
+
+@router.post("/settings/email/test")
+def test_mail_settings(admin: SuperAdmin, db: DB):
+    """Send a test email to the super admin's own address."""
+    try:
+        mailer.send_test(db, admin.email, admin.id)
+    except mailer.MailError as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc)) from exc
+    except rate_limit.RateLimited as exc:
+        db.rollback()
+        raise rate_limit.http_error(exc) from None
+    db.commit()
+    return {"ok": True, "sent_to": admin.email, "status": mailer.status(db)}
+
+
+@router.delete("/settings/email")
+def delete_mail_settings(admin: SuperAdmin, db: DB):
+    out = mailer.remove(db, admin.id)
+    audit(db, admin.id, "settings.mail_removed", "settings", "email")
     db.commit()
     return out
 
@@ -397,6 +462,7 @@ def put_settings(section: str, body: dict, admin: SuperAdmin, db: DB):
 @router.post("/settings/reembed")
 def reembed_all(admin: SuperAdmin, db: DB):
     """Queue re-embedding of every active candidate (after changing the embedding model)."""
+    rate_limit.enforce("reembed", admin.id)
     ids = [d for (d,) in db.execute(select(Candidate.active_document_id).where(Candidate.active_document_id.isnot(None)))]
     for doc_id in ids:
         queue.enqueue(db, "cv_reembed", document_id=doc_id)

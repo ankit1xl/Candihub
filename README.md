@@ -1,3 +1,4 @@
+<!-- featureos:sign-in-code@1.0.0 -->
 # Candihub: AI-powered ATS & candidate matching
 
 HR uploads CVs (or they arrive automatically from the HR Gmail inbox) and job descriptions.
@@ -55,7 +56,7 @@ Migrations run automatically on start-up (`python -m app.cli migrate` to run the
 |---|---|---|---|
 | View dashboard, pipeline, candidates, jobs and scores | ✓ | ✓ | ✓ |
 | Upload CVs, create/edit jobs, shortlist, edit/archive/delete candidates, resolve duplicates, retry processing | ✓ | ✓ | |
-| Settings: platform overview, scoring model, Gmail, AI & processing, uploads, data retention, users, audit log | ✓ | | |
+| Settings: platform overview, scoring model, Gmail, outgoing email, AI & processing, uploads, data retention, users, audit log | ✓ | | |
 | Create accounts (Recruiter or User), change roles, deactivate, reset passwords | ✓ | | |
 | Change own password (Settings → My account) | ✓ | ✓ | ✓ |
 
@@ -75,6 +76,22 @@ managed with `python -m app.cli create-super-admin` and `python -m app.cli trans
 
 Keep `backend/.env` out of version control (it is in `.gitignore`). In production, set the same keys as
 environment variables or through the hosting platform's secret store rather than committing them.
+
+### Signing in with an email code ("Try another way")
+
+Under the password field, **Try another way** lets anyone with an account sign in with a 6-digit code sent to their
+email, or find out who can reset their password (the super admin, in Settings → Users).
+
+- **Turn it on:** the super admin saves an outgoing mail server in **Settings → Outgoing email** (SMTP host, port,
+  STARTTLS or SSL/TLS, username, app password, sender address). Candihub connects and signs in before saving, stores
+  the password encrypted, and **Send test email** sends one to the super admin. Until a server is saved the option is
+  hidden; on a development machine the code is written to the API log instead (tag
+  `auth.login-code.DEVELOPMENT_ONLY_no_mail_server`).
+- **The rules:** codes last 10 minutes and work once; 5 wrong tries burn a code; one code a minute and five an hour
+  per address; the screens never reveal whether an address has an account; a code signs in through the same path as
+  a password (same session, same checks, audit entry with `method: email_code`) and a "signed in with an email code"
+  notice follows.
+- `SIGN_IN_CODE_ENABLED=false` switches it off. Details and the security checklist: `docs/sign-in-code-findings.md`.
 
 ## Tests
 

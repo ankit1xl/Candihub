@@ -1,0 +1,720 @@
+/* featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 */
+/*
+ * Sign-in page: a dark room with a wall of CVs streaming past and a reading lens over it (see CvWall.tsx).
+ * The copy and the card enter once, the lens opens after the wall settles, and on success the lens opens over
+ * the whole screen before the app takes over.
+ */
+
+.signin-root {
+  background: #0a0c0c;
+}
+
+/* ---------------------------------------------------------------- wall */
+.cvw-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.cvw-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.cvw-wall {
+  --tilt: perspective(2200px) rotateX(24deg) rotateZ(-12deg) scale(1.12);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  gap: 16px;
+  height: 170vh;
+  translate: -50% -50%;
+  transform: var(--tilt);
+  animation: cvw-in 2000ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@keyframes cvw-in {
+  from {
+    opacity: 0;
+    transform: perspective(2200px) rotateX(62deg) rotateZ(-26deg) scale(1.7);
+  }
+}
+.cvw-col {
+  display: flex;
+  width: 248px;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 16px;
+  will-change: transform;
+}
+.cvw-set {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.cvw-card {
+  border-radius: 14px;
+  border: 1px solid rgb(255 255 255 / 0.07);
+  background: rgb(255 255 255 / 0.025);
+  padding: 14px;
+  color: rgb(255 255 255 / 0.2);
+  font-size: 12px;
+  line-height: 18px;
+}
+.cvw-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.cvw-av {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.06);
+  color: rgb(255 255 255 / 0.35);
+  font-size: 10px;
+  font-weight: 500;
+}
+.cvw-name,
+.cvw-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cvw-name {
+  color: rgb(255 255 255 / 0.42);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.cvw-role {
+  color: rgb(255 255 255 / 0.22);
+  font-size: 11px;
+  line-height: 14px;
+}
+.cvw-score {
+  display: grid;
+  min-width: 30px;
+  height: 22px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 6px;
+  padding: 0 6px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  color: rgb(255 255 255 / 0.3);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.cvw-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cvw-lines li {
+  position: relative;
+  padding-left: 10px;
+}
+.cvw-lines li::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+.cvw-lines mark {
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+}
+.cvw-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+.cvw-bars i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.05);
+}
+
+/* Inside the lens the CVs are paper: score in its band color, evidence marked with the highlighter */
+.cvw-lens {
+  background: #151919;
+}
+.cvw-lens .cvw-card {
+  border-color: transparent;
+  background: #fbfaf7;
+  color: #3d3d44;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 28px -10px rgb(0 0 0 / 0.6);
+}
+.cvw-lens .cvw-name {
+  color: #111113;
+}
+.cvw-lens .cvw-role {
+  color: #6b6b73;
+}
+.cvw-lens .cvw-av {
+  background: color-mix(in srgb, var(--acc-light) 16%, #fff);
+  color: color-mix(in srgb, var(--acc-light) 78%, #000);
+}
+.cvw-lens mark {
+  background-image: linear-gradient(transparent 48%, rgb(250 204 21 / 0.62) 48%, rgb(250 204 21 / 0.62) 92%, transparent 92%);
+  color: #111113;
+}
+.cvw-lens .cvw-bars i {
+  background: #ececee;
+}
+.cvw-lens [data-band="strong"] .cvw-score {
+  background: var(--acc-light);
+  box-shadow: none;
+  color: var(--acc-fg-light);
+}
+.cvw-lens [data-band="good"] .cvw-score {
+  box-shadow: inset 0 0 0 1.5px var(--acc-light);
+  color: color-mix(in srgb, var(--acc-light) 78%, #000);
+}
+.cvw-lens [data-band="partial"] .cvw-score {
+  background: #fbf0dc;
+  box-shadow: none;
+  color: #a8620a;
+}
+.cvw-lens [data-band="weak"] .cvw-score {
+  box-shadow: inset 0 0 0 1px #d9d9dd;
+  color: #85858d;
+}
+
+/* Darkens the wall behind the copy, fades away on success */
+.cvw-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #0a0c0c 0%, rgb(10 12 12 / 0.94) 28%, rgb(10 12 12 / 0.55) 50%, rgb(10 12 12 / 0.1) 72%),
+    linear-gradient(180deg, rgb(10 12 12 / 0.6) 0%, transparent 22%, transparent 78%, rgb(10 12 12 / 0.7) 100%);
+  transition: opacity 700ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (max-width: 1023px) {
+  .cvw-scrim {
+    background: rgb(10 12 12 / 0.86);
+  }
+}
+.cvw-root[data-mode="success"] .cvw-scrim {
+  opacity: 0;
+}
+
+.cvw-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Sized from RING in CvWall.tsx and scaled about its centre, so it always sits on the lens edge */
+  border-radius: 9999px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5);
+  transform-origin: 50% 50%;
+  transition: opacity 300ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 300ms cubic-bezier(0.23, 1, 0.32, 1);
+  will-change: transform;
+}
+/* Small sight marks at the four points of the lens */
+.cvw-ring::before,
+.cvw-ring::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: inherit;
+  background:
+    linear-gradient(#fff, #fff) 50% 0 / 1px 6px no-repeat,
+    linear-gradient(#fff, #fff) 50% 100% / 1px 6px no-repeat,
+    linear-gradient(#fff, #fff) 0 50% / 6px 1px no-repeat,
+    linear-gradient(#fff, #fff) 100% 50% / 6px 1px no-repeat;
+  opacity: 0.7;
+}
+.cvw-ring::after {
+  display: none;
+}
+.cvw-root[data-mode="busy"] .cvw-ring {
+  box-shadow: 0 0 0 1.5px var(--acc-dark);
+}
+.signin-root[data-error] .cvw-ring {
+  box-shadow: 0 0 0 2px #f26d6d;
+}
+.cvw-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 6px;
+  background: rgb(10 12 12 / 0.75);
+  padding: 2px 8px;
+  color: rgb(255 255 255 / 0.75);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  transition: opacity 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* ---------------------------------------------------------------- copy and card */
+/* One screen, no scrolling: spacing and sizes follow the viewport height and step down on short screens */
+.si-frame {
+  padding-top: clamp(16px, 3.6vh, 32px);
+  padding-bottom: clamp(16px, 3.6vh, 32px);
+}
+.si-main {
+  padding-top: clamp(12px, 3vh, 40px);
+  padding-bottom: clamp(12px, 3vh, 40px);
+}
+.si-sub {
+  margin-top: clamp(8px, 2vh, 20px);
+}
+.si-card {
+  margin-top: clamp(16px, 3.6vh, 40px);
+}
+.si-card-head {
+  margin-bottom: clamp(14px, 2.6vh, 24px);
+}
+.si-fields > * + * {
+  margin-top: clamp(12px, 2vh, 20px);
+}
+.si-card input:not(.code-box) {
+  height: clamp(40px, 5vh, 44px);
+}
+@media (max-height: 700px) {
+  .si-sub {
+    display: none;
+  }
+}
+
+.si-display {
+  font-size: clamp(30px, min(4.4vw, 7.4vh), 60px);
+  white-space: nowrap;
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  color: #f3f3f4;
+}
+.si-line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.si-line > span {
+  display: inline-block;
+  animation: si-line 1000ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation-delay: calc(250ms + var(--i, 0) * 110ms);
+}
+@keyframes si-line {
+  from {
+    transform: translateY(110%) rotate(3deg);
+  }
+}
+.cvw-mag {
+  position: absolute;
+  inset: 0;
+}
+
+/* "proves it": a highlighter stroke sweeps over the words; under it the text turns ink */
+.si-mark {
+  position: relative;
+  display: inline-block;
+  margin-left: 0.14em;
+}
+.si-mark::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0 -6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: linear-gradient(transparent 14%, #facc15 14%, #facc15 94%, transparent 94%);
+  color: #0a0c0c;
+  white-space: nowrap;
+  clip-path: inset(0 100% 0 0);
+  animation: si-mark 900ms cubic-bezier(0.77, 0, 0.175, 1) 1150ms forwards;
+}
+@keyframes si-mark {
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.si-rise {
+  animation: rise 700ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: calc(200ms + var(--i, 0) * 70ms);
+}
+.si-card {
+  border-radius: 20px;
+  background: var(--panel);
+  padding: clamp(18px, 3.2vh, 28px);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.04), 0 40px 80px -24px rgb(0 0 0 / 0.8);
+}
+@media (max-width: 639px) {
+  .si-card {
+    padding: 20px;
+  }
+}
+@media (min-width: 1024px) {
+  html:has(.signin-root),
+  html:has(.signin-root) body {
+    overflow: hidden;
+  }
+}
+.si-hint-ring {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.55);
+}
+
+/* Success: the copy leaves top to bottom while the lens opens, then the app takes over */
+.signin-root[data-status="success"] .si-out {
+  animation: si-out 520ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  animation-delay: calc(120ms + var(--o, 0) * 50ms);
+}
+@keyframes si-out {
+  to {
+    opacity: 0;
+    transform: translateY(-12px);
+    filter: blur(6px);
+  }
+}
+
+/* ---------------------------------------------------------------- button: idle, busy and signed in roll through */
+.login-btn {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 44px;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), scale 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.login-btn:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+.login-btn:active:not(:disabled) {
+  scale: 0.985;
+}
+.login-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.login-btn:disabled {
+  cursor: default;
+}
+.login-btn .lb {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0;
+  translate: 0 14px;
+  filter: blur(4px);
+  transition: opacity 260ms cubic-bezier(0.23, 1, 0.32, 1), translate 420ms cubic-bezier(0.32, 0.72, 0, 1), filter 260ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.login-btn[data-status="idle"] .lb[data-for="idle"],
+.login-btn[data-status="busy"] .lb[data-for="busy"],
+.login-btn[data-status="success"] .lb[data-for="success"] {
+  opacity: 1;
+  translate: 0 0;
+  filter: none;
+}
+.login-btn[data-status="busy"] .lb[data-for="idle"],
+.login-btn[data-status="success"] .lb[data-for="idle"],
+.login-btn[data-status="success"] .lb[data-for="busy"] {
+  translate: 0 -14px;
+}
+.lb-arrow {
+  transition: translate 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.login-btn:hover .lb-arrow {
+  translate: 3px 0;
+}
+.lb-check {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: stroke-dashoffset 460ms cubic-bezier(0.65, 0, 0.35, 1) 160ms;
+}
+.login-btn[data-status="success"] .lb-check {
+  stroke-dashoffset: 0;
+}
+.login-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.3) 50%, transparent 70%);
+  transform: translateX(-120%);
+}
+.login-btn[data-status="busy"]::before {
+  animation: btn-sheen 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes btn-sheen {
+  to {
+    transform: translateX(120%);
+  }
+}
+
+/* ---------------------------------------------------------------- password reveal and errors */
+.pw-toggle svg {
+  position: absolute;
+  transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1), scale 300ms cubic-bezier(0.23, 1, 0.32, 1), rotate 300ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.pw-toggle .pw-eye-off,
+.pw-toggle[data-on] .pw-eye {
+  opacity: 0;
+  scale: 0.6;
+  rotate: -30deg;
+}
+.pw-toggle[data-on] .pw-eye-off {
+  opacity: 1;
+  scale: 1;
+  rotate: 0deg;
+}
+.error-in {
+  animation: error-in 380ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@keyframes error-in {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+    scale: 0.98;
+  }
+}
+
+/* ---------------------------------------------------------------- "Try another way" (sign in with an email code)
+ * Every colour is one of the theme's variables; the signed-out pages render in the dark theme (.dark on the root). */
+
+/* Quiet text links: the sign-in form's "Try another way" and the steps' "Sign in with password instead" */
+.si-link {
+  color: var(--muted-foreground);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
+  text-underline-offset: 4px;
+  border-radius: 4px;
+  transition: color 150ms cubic-bezier(0.23, 1, 0.32, 1), text-decoration-color 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.si-link:hover:not(:disabled) {
+  color: var(--foreground);
+  text-decoration-color: currentColor;
+}
+.si-link:focus-visible,
+.si-back:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.si-link:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.si-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 20px;
+  transition: color 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.si-back:hover {
+  color: var(--foreground);
+}
+
+/* Spacing inside the steps follows the screen height, like the sign-in card, so every step fits short laptops */
+.aw-gap {
+  margin-top: clamp(12px, 3vh, 24px);
+}
+.aw-back-row {
+  margin-bottom: clamp(8px, 2vh, 16px);
+}
+.aw-foot {
+  padding-top: clamp(12px, 2vh, 16px);
+}
+/* Moving between steps: a short fade */
+.aw-step {
+  animation: fade 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.aw-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9999px;
+  background: var(--primary-soft);
+  padding: 2px 10px;
+  color: var(--primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.aw-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+
+/* The two choices: the whole card is one button */
+.aw-option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.aw-option:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--primary) 45%, var(--border));
+  background: color-mix(in oklab, var(--primary) 6%, var(--panel));
+}
+.aw-option:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.aw-option:disabled {
+  cursor: default;
+}
+.aw-option:disabled .aw-option-icon {
+  background: var(--muted);
+  color: var(--faint);
+}
+.aw-option-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.aw-option-chev {
+  color: var(--faint);
+  transition: translate 150ms cubic-bezier(0.23, 1, 0.32, 1), rotate 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.aw-option:hover:not(:disabled) .aw-option-chev {
+  translate: 2px 0;
+}
+.aw-option:disabled .aw-option-chev {
+  opacity: 0;
+}
+.aw-note {
+  animation: pop-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  transform-origin: 50% 0;
+}
+
+/* Short screens (zoomed-in laptops): after the rules they adjust, so they win */
+@media (max-height: 700px) {
+  .aw-option {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+}
+@media (max-height: 620px) {
+  .aw-chip {
+    display: none;
+  }
+  .aw-option-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .aw-chip + h1 {
+    margin-top: 0;
+  }
+}
+
+/* The six code boxes. They share the row's width, so they fit a 390px phone with a gap and keep 48px on desktop. */
+.code-row {
+  display: grid;
+  max-width: 348px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+.code-box {
+  width: 100%;
+  min-width: 0;
+  height: 56px;
+  border-radius: 10px;
+  border: 1px solid var(--input);
+  background: var(--panel);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  caret-color: var(--primary);
+  transition: border-color 150ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1), color 150ms;
+}
+.code-box:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--foreground) 25%, var(--input));
+}
+.code-box:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.code-box-filled {
+  border-color: color-mix(in oklab, var(--foreground) 22%, var(--input));
+}
+.code-box[data-tone="error"] {
+  border-color: var(--destructive);
+}
+.code-box[data-tone="success"] {
+  border-color: var(--success);
+  color: var(--success);
+}
+.code-box:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.code-box[data-tone="success"]:disabled {
+  opacity: 1;
+}
+.code-message {
+  min-height: 20px;
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 20px;
+}
+@media (max-width: 420px) {
+  .code-row {
+    gap: 8px;
+  }
+  .code-box {
+    height: 52px;
+    font-size: 20px;
+  }
+  .code-card {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-btn::before {
+    animation: none !important;
+    display: none;
+  }
+  .aw-option:hover:not(:disabled) .aw-option-chev {
+    translate: none;
+  }
+}

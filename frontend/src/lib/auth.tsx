@@ -1,3 +1,4 @@
+/* featureos:sign-in-code@1.0.0 */
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, setUnauthorizedHandler } from "./api";
@@ -6,7 +7,11 @@ import type { Role, User } from "./types";
 interface AuthState {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  /** `beforeEnter` runs after the server accepts the credentials and before the app swaps to the signed-in view
+   *  (the sign-in page uses it to finish its success animation). */
+  login: (email: string, password: string, beforeEnter?: () => Promise<void>) => Promise<void>;
+  /** Sign in with a 6-digit email code ("Try another way"). Same hand-over as `login`. */
+  loginWithCode: (email: string, code: string, beforeEnter?: () => Promise<void>) => Promise<void>;
   logout: () => Promise<void>;
   can: (role: Role) => boolean;
 }
@@ -34,9 +39,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [qc]);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, beforeEnter?: () => Promise<void>) => {
     const u = await api.post<User>("/auth/login", { email, password });
+    if (beforeEnter) await beforeEnter().catch(() => undefined);
     setUser(u);
+  }, []);
+
+  const loginWithCode = useCallback(async (email: string, code: string, beforeEnter?: () => Promise<void>) => {
+    const u = await api.post<User>("/auth/login/code/verify", { email, code });
+    if (beforeEnter) await beforeEnter().catch(() => undefined);
+    setUser(u); // the signed-in user is in place before the page changes, so no route guard sends them back
   }, []);
 
   const logout = useCallback(async () => {
@@ -47,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const can = useCallback((role: Role) => !!user && ORDER.includes(user.role) && ORDER.indexOf(user.role) >= ORDER.indexOf(role), [user]);
 
-  return <AuthContext.Provider value={{ user, loading, login, logout, can }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, loginWithCode, logout, can }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

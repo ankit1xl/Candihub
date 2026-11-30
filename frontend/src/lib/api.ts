@@ -1,9 +1,19 @@
+/* featureos:sign-in-code@1.0.0 */
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** A machine-readable reason when the server gives one (for example INVALID_LOGIN_CODE). */
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
+}
+
+function errorCode(body: unknown): string | undefined {
+  return body && typeof body === "object" && "code" in body && typeof (body as { code: unknown }).code === "string"
+    ? (body as { code: string }).code
+    : undefined;
 }
 
 let onUnauthorized: (() => void) | null = null;
@@ -45,7 +55,7 @@ async function request<T>(method: string, url: string, body?: unknown, isForm = 
       data = text;
     }
   }
-  if (!res.ok) throw new ApiError(res.status, detailMessage(data, `Request failed (${res.status})`));
+  if (!res.ok) throw new ApiError(res.status, detailMessage(data, `Request failed (${res.status})`), errorCode(data));
   return data as T;
 }
 
