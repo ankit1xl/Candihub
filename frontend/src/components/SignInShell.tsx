@@ -1,14 +1,15 @@
 /* featureos:sign-in-code@1.0.0 */
-import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { Outlet } from "react-router-dom";
-import { Loader2, ShieldCheck, type LucideIcon } from "lucide-react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { Link, Outlet } from "react-router-dom";
+import { ArrowLeft, Loader2, ShieldCheck, type LucideIcon } from "lucide-react";
 import { Wordmark } from "@/components/Brand";
 import { CvWall, type LensMode } from "@/components/CvWall";
 import "@/login.css";
 
 /*
  * The frame every signed-out page shares (sign-in and "Try another way"): the dark room with the wall of CVs and the
- * reading lens, the wordmark, the left column for the content and the footer. Only the content differs per page.
+ * reading lens, the wordmark, the way back to the home page, the left column for the content and the footer. Only
+ * the content differs per page.
  */
 
 export type SignInStatus = "idle" | "busy" | "success";
@@ -55,8 +56,14 @@ function SignInShell({ status, mode, flash, children }: { status: SignInStatus; 
       <CvWall mode={mode} />
 
       <div className="si-frame relative z-10 flex min-h-dvh flex-col px-6 sm:px-12 lg:h-full lg:min-h-0 lg:px-16">
-        <header className="si-rise si-out" style={stagger(0)}>
+        <header className="si-rise si-out flex items-start justify-between gap-4" style={stagger(0)}>
           <Wordmark sub="ATS & candidate intelligence" />
+          {/* The way back to the landing page, on every signed-out page */}
+          <Link to="/" className="si-home" aria-label="Back to home page">
+            <ArrowLeft aria-hidden />
+            <span className="sm:hidden">Home</span>
+            <span className="hidden sm:inline">Back to home</span>
+          </Link>
         </header>
 
         <main className="si-main flex min-h-0 flex-1 items-center">
@@ -100,15 +107,57 @@ export function SignInField({ id, label, icon: Icon, aside, trailing, below, chi
   );
 }
 
-/** The primary button whose label rolls from idle to busy to done (see .login-btn in login.css). */
+/**
+ * The primary button whose label rolls from idle to busy to done (see .login-btn in login.css).
+ *
+ * While it waits to be pressed it carries a small reading lens, the same idea as the lens over the wall of CVs
+ * behind it: inside the lens the button is paper, its words a little larger and marked with the highlighter. The
+ * lens crosses the label on its own every few seconds and follows the cursor while the cursor is on the button.
+ */
 export function MorphButton({ status, idle, busy, done, disabled, type = "submit", onClick }: {
   status: SignInStatus; idle: ReactNode; busy: string; done: string; disabled?: boolean; type?: "submit" | "button"; onClick?: () => void;
 }) {
+  // The lens position is written straight onto the button, as a share of its width and height
+  const follow = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const el = e.currentTarget;
+    const box = el.getBoundingClientRect();
+    el.style.setProperty("--si-lens", `${(((e.clientX - box.left) / box.width) * 100).toFixed(2)}%`);
+    el.style.setProperty("--si-lens-y", `${(((e.clientY - box.top) / box.height) * 100).toFixed(2)}%`);
+    el.dataset.lens = "follow";
+  };
+  const button = useRef<HTMLButtonElement>(null);
+  const release = () => {
+    const el = button.current;
+    if (!el) return;
+    delete el.dataset.lens;
+    el.style.removeProperty("--si-lens");
+    el.style.removeProperty("--si-lens-y");
+  };
+  // A button that cannot be pressed sends no "the cursor left" message, so the lens is let go here as well:
+  // otherwise it could come back frozen where the cursor last was
+  const waiting = status === "idle" && !disabled;
+  useEffect(() => {
+    if (!waiting) release();
+  }, [waiting]);
   return (
     <>
-      <button type={type} className="login-btn" data-status={status} disabled={disabled || status !== "idle"} onClick={onClick}>
+      <button
+        ref={button}
+        type={type}
+        className="login-btn"
+        data-status={status}
+        disabled={disabled || status !== "idle"}
+        onClick={onClick}
+        onPointerMove={follow}
+        onPointerLeave={release}
+      >
         <span className="lb" data-for="idle" aria-hidden={status !== "idle" || undefined}>
           {idle}
+        </span>
+        {/* What the lens shows: the same label again, on paper */}
+        <span className="lb-lens" aria-hidden>
+          <span className="lb-lens-in">{idle}</span>
         </span>
         <span className="lb" data-for="busy" aria-hidden={status !== "busy" || undefined}>
           <Loader2 className="h-4 w-4 animate-spin" />
