@@ -121,6 +121,11 @@ everything** · Upload CVs · a pill with the bell, display settings and your pr
   `frontend/src/components/LandingSwarm.tsx`, the walkthrough's backdrop in
   `frontend/src/components/LandingField.tsx`, loaded as its own chunk). Its animations run on a clock, not on the
   scroll position, and stop for people who ask their system for reduced motion.
+- `/privacy`, `/terms` and `/cookies` are public pages (`frontend/src/pages/LegalPage.tsx`), linked from the footer
+  of the landing page (`frontend/src/components/LandingFooter.tsx`). Their wording is in
+  `frontend/src/lib/legalContent.tsx` and describes what the code does: update it, and `LEGAL_UPDATED`, whenever a
+  cookie, a storage key, a connected service or a retention period changes. Fill in `LEGAL_OPERATOR` (legal name,
+  address, contact e-mail, governing law) before going live, and have the texts reviewed by a lawyer.
 - Details, the spec's checklist and the old header's controls: `docs/global-header-findings.md`.
 
 ## Export

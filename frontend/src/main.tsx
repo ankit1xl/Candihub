@@ -39,6 +39,14 @@ const landing = (
   </Suspense>
 );
 
+// Privacy policy, terms and cookie policy: public pages, loaded only when someone opens one
+const LegalPage = lazy(() => import("@/pages/LegalPage"));
+const legal = (doc: "privacy" | "terms" | "cookies") => (
+  <Suspense fallback={landingBlank}>
+    <LegalPage doc={doc} />
+  </Suspense>
+);
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -82,6 +90,10 @@ function App() {
       <Route path="/" element={<Home />} />
       {/* The landing page at an address that never redirects, so signed-in people can read it too */}
       <Route path="/welcome" element={landing} />
+      {/* Open to everyone, signed in or not */}
+      <Route path="/privacy" element={legal("privacy")} />
+      <Route path="/terms" element={legal("terms")} />
+      <Route path="/cookies" element={legal("cookies")} />
       {/* Signed-out pages share one frame that stays mounted between them */}
       <Route element={user ? <Navigate to="/dashboard" replace /> : <SignInLayout />}>
         <Route path="/login" element={<LoginPage />} />
