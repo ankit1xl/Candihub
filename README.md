@@ -115,7 +115,12 @@ everything** · Upload CVs · a pill with the bell, display settings and your pr
 - **Sidebar**: drag its right edge to make it wider or narrower (200 to 400px, never more than 40% of the window);
   drag it nearly closed to fold it into the icon rail, double-click the edge for the default width, or focus the edge
   and use the arrow keys (Enter folds and opens). The width is saved on this device.
-- The dashboard lives at `/dashboard`; `/` and unknown addresses go there.
+- The dashboard lives at `/dashboard`; unknown addresses go there. `/` is the landing page for visitors and sends
+  signed-in people to the dashboard; `/welcome` shows the landing page to anyone, signed in or not
+  (`frontend/src/pages/LandingPage.tsx`, styles in `frontend/src/landing.css`, the hero scene in
+  `frontend/src/components/LandingSwarm.tsx`, the walkthrough's backdrop in
+  `frontend/src/components/LandingField.tsx`, loaded as its own chunk). Its animations run on a clock, not on the
+  scroll position, and stop for people who ask their system for reduced motion.
 - Details, the spec's checklist and the old header's controls: `docs/global-header-findings.md`.
 
 ## Export

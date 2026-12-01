@@ -1,5 +1,5 @@
 /* featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
-import { StrictMode, type ReactNode } from "react";
+import { StrictMode, Suspense, lazy, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -30,6 +30,15 @@ import SearchPage from "@/pages/SearchPage";
 import NotificationsPage from "@/pages/NotificationsPage";
 import ExportDownloadPage from "@/pages/ExportDownloadPage";
 
+// The landing page is its own chunk: signed-in people never load it
+const LandingPage = lazy(() => import("@/pages/LandingPage"));
+const landingBlank = <div className="h-full bg-[#070b12]" />;
+const landing = (
+  <Suspense fallback={landingBlank}>
+    <LandingPage />
+  </Suspense>
+);
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -59,10 +68,20 @@ function RequireRole({ role, children }: { role: "recruiter" | "super_admin"; ch
   return can(role) ? <>{children}</> : <Navigate to="/dashboard" replace />;
 }
 
+/** "/" is the landing page for visitors and the way into the app for people who are signed in. */
+function Home() {
+  const { user, loading } = useAuth();
+  if (loading) return landingBlank;
+  return user ? <Navigate to="/dashboard" replace /> : landing;
+}
+
 function App() {
   const { user } = useAuth();
   return (
     <Routes>
+      <Route path="/" element={<Home />} />
+      {/* The landing page at an address that never redirects, so signed-in people can read it too */}
+      <Route path="/welcome" element={landing} />
       {/* Signed-out pages share one frame that stays mounted between them */}
       <Route element={user ? <Navigate to="/dashboard" replace /> : <SignInLayout />}>
         <Route path="/login" element={<LoginPage />} />
@@ -75,8 +94,6 @@ function App() {
           </Protected>
         }
       >
-        {/* The dashboard has its own address; "/" sends there, so the address bar always says where you are */}
-        <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="upload" element={<RequireRole role="recruiter"><UploadPage /></RequireRole>} />
         <Route path="pipeline" element={<PipelinePage />} />

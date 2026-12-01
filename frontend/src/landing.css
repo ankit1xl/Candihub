@@ -1,0 +1,2272 @@
+/*
+ * Landing page (signed-out "/" and "/welcome").
+ * A reading desk at night: in the walkthrough one CV on paper is read, taken apart by section, scored and ranked, on a
+ * clock of its own. Nothing follows the scroll position. Chrome stays quiet; the colour lives in the sheet, the
+ * highlighter mark and the score.
+ * The walkthrough's values arrive as CSS variables set by the engine in LandingPage.tsx (--a … --e2 on the board,
+ * --p on each step), so every frame is a transform or an opacity change. Backgrounds: a canvas field of cells in
+ * the walkthrough (LandingField.tsx), a drifting lamp, and drifting sheets in the closing section. The hero itself
+ * is a canvas scene, a pile of CVs that is read and flies into a ranked line (LandingSwarm.tsx).
+ * Direction set with the unslop skill by Damir Sokolovsky (@heydamir), CC BY 4.0.
+ */
+
+html:has(.lp-root) {
+  background: #070b12;
+  scroll-behavior: smooth;
+}
+html:has(.lp-root) body {
+  background: #070b12;
+}
+
+.lp-root {
+  --lp-bg: #070b12;
+  --lp-card: #0e141d;
+  --lp-raised: #161d29;
+  --lp-fg: #eef0f5;
+  --lp-fg2: #a3a9b8;
+  --lp-fg3: #7a8296;
+  --lp-line: rgb(238 240 245 / 0.08);
+  --lp-acc: #2fc4b2;
+  --lp-hl: rgb(234 179 8 / 0.4);
+  --lp-paper: #f4f2ed;
+  --lp-sheet: #fbfaf7;
+  --lp-ink: #1b1a17;
+  --lp-ink2: #57534b;
+  --lp-ink3: #6f6a60;
+  --lp-ink-line: rgb(27 26 23 / 0.09);
+  --lp-acc-ink: #0a6b61;
+  --lp-hl-paper: rgb(250 204 21 / 0.5);
+  --lp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --lp-mono: "Google Sans Code Variable", "Google Sans Code", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  position: relative;
+  overflow-x: clip;
+  background: var(--lp-bg);
+  color: var(--lp-fg);
+  font-size: 15px;
+  line-height: 22px;
+}
+/*
+ * The scrollbar: a slim rounded bar that floats on the page's own dark, with no arrows and no light track, and
+ * turns teal while it is held. Chromium and Safari take the ::-webkit rules; Firefox, which has none of them,
+ * takes the two standard properties instead (setting those in Chromium would switch the ::-webkit rules off).
+ */
+html:has(.lp-root)::-webkit-scrollbar,
+.lp-root ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+html:has(.lp-root)::-webkit-scrollbar-track,
+html:has(.lp-root)::-webkit-scrollbar-corner {
+  background: #070b12;
+}
+.lp-root ::-webkit-scrollbar-track,
+.lp-root ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+html:has(.lp-root)::-webkit-scrollbar-button,
+.lp-root ::-webkit-scrollbar-button {
+  display: none;
+}
+/* The border is the gap around the bar: 10px wide, 4px of it visible */
+html:has(.lp-root)::-webkit-scrollbar-thumb {
+  min-height: 56px;
+  border: 3px solid #070b12;
+  border-radius: 999px;
+  background: rgb(238 240 245 / 0.26);
+}
+html:has(.lp-root)::-webkit-scrollbar-thumb:hover {
+  background: rgb(238 240 245 / 0.5);
+}
+html:has(.lp-root)::-webkit-scrollbar-thumb:active {
+  background: #2fc4b2;
+}
+.lp-root ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: rgb(120 120 120 / 0.45) padding-box;
+}
+@supports not selector(::-webkit-scrollbar) {
+  html:has(.lp-root) {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(238 240 245 / 0.3) #070b12;
+  }
+  .lp-root * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(120 120 120 / 0.45) transparent;
+  }
+}
+.lp-root ::selection {
+  background: rgb(47 196 178 / 0.3);
+}
+/* A section reached through a link takes the focus so reading continues from there; it shows no ring */
+.lp-root [tabindex="-1"]:focus {
+  outline: none;
+}
+.lp-root a:focus-visible,
+.lp-root button:focus-visible {
+  outline: 2px solid var(--lp-acc);
+  outline-offset: 3px;
+}
+.lp-wrap {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+.lp-mono {
+  font-family: var(--lp-mono);
+  font-variant-numeric: tabular-nums;
+}
+.lp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- buttons */
+.lp-btn {
+  display: inline-flex;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  border-radius: 10px;
+  padding: 0 20px;
+  background: var(--lp-fg);
+  color: #0b0d14;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  transform: translate(var(--tx, 0px), var(--ty, 0px));
+  transition: transform 300ms var(--lp-ease), background-color 160ms var(--lp-ease), color 160ms var(--lp-ease);
+}
+.lp-btn:hover {
+  background: #fff;
+}
+.lp-btn:active {
+  transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(0.97);
+}
+.lp-btn svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 300ms var(--lp-ease);
+}
+.lp-btn:hover svg {
+  transform: translateX(3px);
+}
+/*
+ * The way in (every "Sign in" and "Open dashboard"): a light travels round the edge, the reading beam crosses the
+ * face every few seconds and the arrow leans forward, so the eye lands on it without the button shouting.
+ * --lp-turn is registered so the angle of the edge light can be animated.
+ */
+@property --lp-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.lp-btn:not([data-kind]) {
+  --lp-face: var(--lp-fg);
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--lp-face), var(--lp-face)) padding-box,
+    conic-gradient(from var(--lp-turn), rgb(238 240 245 / 0.3) 0deg 210deg, var(--lp-acc) 300deg, #fff 345deg, rgb(238 240 245 / 0.3) 360deg) border-box;
+  animation: lp-btn-turn 3.4s linear infinite;
+}
+.lp-btn:not([data-kind]):hover {
+  --lp-face: #fff;
+  animation-duration: 1.6s;
+}
+@keyframes lp-btn-turn {
+  to {
+    --lp-turn: 360deg;
+  }
+}
+.lp-btn:not([data-kind])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 32%, rgb(47 196 178 / 0.42) 50%, transparent 68%);
+  transform: translateX(-120%);
+  pointer-events: none;
+  animation: lp-btn-scan 4.4s var(--lp-ease) 1.2s infinite;
+}
+@keyframes lp-btn-scan {
+  0%,
+  58% {
+    transform: translateX(-120%);
+  }
+  88%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+.lp-btn:not([data-kind]) svg {
+  animation: lp-btn-arrow 1.8s ease-in-out infinite;
+}
+.lp-btn:not([data-kind]):hover svg {
+  animation-duration: 0.9s;
+}
+@keyframes lp-btn-arrow {
+  50% {
+    transform: translateX(4px);
+  }
+}
+.lp-btn[data-kind="quiet"] {
+  background: var(--lp-raised);
+  color: var(--lp-fg);
+  box-shadow: inset 0 0 0 1px var(--lp-line), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.lp-btn[data-kind="quiet"]:hover {
+  background: #1d2533;
+}
+.lp-btn[data-kind="quiet"]:hover svg {
+  transform: translateY(3px);
+}
+.lp-btn[data-size="sm"] {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+/* ---------------------------------------------------------------- navigation */
+.lp-nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  transition: background-color 300ms var(--lp-ease);
+  animation: lp-fade 800ms var(--lp-ease) both;
+}
+.lp-nav[data-solid],
+.lp-nav[data-menu] {
+  background: rgb(7 11 18 / 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.lp-nav[data-solid] {
+  box-shadow: 0 1px 0 var(--lp-line);
+}
+.lp-menu-btn {
+  display: none;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--lp-fg);
+  cursor: pointer;
+}
+.lp-menu-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.lp-nav-in {
+  display: flex;
+  height: 64px;
+  align-items: center;
+  gap: 40px;
+}
+.lp-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lp-brand img.lp-brand-mark {
+  width: 28px;
+  height: 28px;
+}
+.lp-brand img.lp-brand-word {
+  height: 18px;
+  width: auto;
+}
+.lp-links {
+  display: flex;
+  flex: 1;
+  gap: 28px;
+}
+.lp-links a {
+  color: var(--lp-fg2);
+  font-size: 14px;
+  transition: color 160ms var(--lp-ease);
+}
+.lp-links a:hover {
+  color: var(--lp-fg);
+}
+
+/* ---------------------------------------------------------------- words and marks */
+.lp-w {
+  display: inline-block;
+  overflow: hidden;
+  padding: 0.08em 0 0.16em;
+  margin: -0.08em 0 -0.16em;
+  vertical-align: top;
+}
+.lp-w > i {
+  display: inline-block;
+  font-style: normal;
+  transform: translateY(115%);
+}
+.lp-h1 .lp-w > i {
+  animation: lp-word 1000ms var(--lp-ease) both;
+  animation-delay: calc(var(--i) * 60ms + 250ms);
+}
+[data-in] .lp-w > i,
+[data-in].lp-h2 .lp-w > i {
+  animation: lp-word 900ms var(--lp-ease) both;
+  animation-delay: calc(var(--i) * 45ms);
+}
+@keyframes lp-word {
+  to {
+    transform: none;
+  }
+}
+.lp-hl {
+  color: inherit;
+  background: linear-gradient(transparent 56%, var(--lp-hl) 56%, var(--lp-hl) 92%, transparent 92%) no-repeat 0 0 / 0% 100%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.lp-h1 .lp-hl {
+  animation: lp-sweep 900ms cubic-bezier(0.77, 0, 0.175, 1) 1150ms forwards;
+}
+[data-in] .lp-hl {
+  animation: lp-sweep 900ms cubic-bezier(0.77, 0, 0.175, 1) 500ms forwards;
+}
+@keyframes lp-sweep {
+  to {
+    background-size: 100% 100%;
+  }
+}
+@keyframes lp-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes lp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 800ms var(--lp-ease), transform 900ms var(--lp-ease);
+  transition-delay: calc(var(--i, 0) * 80ms);
+}
+[data-reveal][data-in] {
+  opacity: 1;
+  transform: none;
+}
+/* Loops only run while their block is on screen */
+[data-live="off"]::before,
+[data-live="off"] *,
+[data-live="off"] *::before {
+  animation-play-state: paused !important;
+}
+
+/* ---------------------------------------------------------------- hero: the scene */
+.lp-hero {
+  position: relative;
+  overflow: clip;
+}
+/* The pile of CVs that becomes a ranking, drawn by LandingSwarm.tsx */
+.lp-swarm {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: lp-fade 1400ms var(--lp-ease) 100ms both;
+}
+/* Shade along the top, so the navigation stays readable while sheets pass behind it */
+.lp-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 150px;
+  background: linear-gradient(rgb(7 11 18 / 0.92), rgb(7 11 18 / 0.6) 45%, transparent);
+  pointer-events: none;
+}
+/* The scene runs out into the page instead of ending on an edge */
+.lp-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 140px;
+  background: linear-gradient(transparent, var(--lp-bg));
+  pointer-events: none;
+}
+.lp-hero-in {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: max(100vh, 620px);
+  min-height: max(100dvh, 620px);
+  flex-direction: column;
+  justify-content: center;
+  padding-top: 96px;
+  padding-bottom: 96px;
+}
+.lp-hero-copy {
+  position: relative;
+  max-width: 560px;
+}
+/* A pool of shade under the copy; sheets passing behind it are dimmed by the scene as well */
+.lp-hero-copy::before {
+  content: "";
+  position: absolute;
+  inset: -96px -140px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(7 11 18 / 0.86), rgb(7 11 18 / 0.6) 60%, transparent);
+  pointer-events: none;
+}
+.lp-hud {
+  position: absolute;
+  bottom: 32px;
+  left: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--lp-fg2);
+  font-size: 13px;
+  line-height: 18px;
+  animation: lp-fade 800ms var(--lp-ease) 1400ms both;
+}
+.lp-hud i {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--lp-acc);
+}
+
+/* ---------------------------------------------------------------- how it works: the walkthrough */
+.lp-tour {
+  position: relative;
+  overflow: clip;
+}
+/* The field of cells behind the walkthrough, drawn by LandingField.tsx */
+.lp-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: lp-fade 1600ms var(--lp-ease) 200ms both;
+}
+/* The desk lamp: a neutral lift of the surface, no hue, drifting slowly */
+.lp-lamp {
+  position: absolute;
+  top: 50%;
+  right: -10%;
+  width: 70%;
+  aspect-ratio: 1;
+  margin-top: -35%;
+  background: radial-gradient(closest-side, rgb(238 240 245 / 0.055), transparent);
+  pointer-events: none;
+  animation: lp-lamp 22s ease-in-out infinite alternate;
+}
+@keyframes lp-lamp {
+  from {
+    transform: translate3d(-6%, -4%, 0) scale(0.94);
+  }
+  to {
+    transform: translate3d(6%, 5%, 0) scale(1.06);
+  }
+}
+.lp-tour-in {
+  position: relative;
+  display: grid;
+  min-height: 100vh;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "copy slot"
+    "how how";
+  align-items: center;
+  column-gap: 48px;
+  padding-top: 88px;
+  padding-bottom: 40px;
+}
+.lp-tour-copy {
+  grid-area: copy;
+}
+.lp-h1 {
+  font-size: clamp(38px, min(5vw, 8.4vh), 68px);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.lp-sub {
+  max-width: 34rem;
+  margin-top: 24px;
+  color: var(--lp-fg2);
+  font-size: 19px;
+  line-height: 29px;
+  animation: lp-rise 900ms var(--lp-ease) 700ms both;
+}
+.lp-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+  animation: lp-rise 900ms var(--lp-ease) 850ms both;
+}
+.lp-h2 {
+  font-size: clamp(32px, 3.7vw, 52px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+.lp-lede {
+  max-width: 32rem;
+  margin-top: 20px;
+  color: var(--lp-fg2);
+  font-size: 17px;
+  line-height: 27px;
+}
+
+/* The four steps: where the walkthrough is, and the way to jump to one */
+.lp-how {
+  grid-area: how;
+  margin-top: 32px;
+  animation: lp-rise 900ms var(--lp-ease) 1000ms both;
+}
+.lp-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  scroll-margin-top: 96px;
+}
+.lp-step {
+  position: relative;
+}
+.lp-step button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+/* The whole column is the button's target */
+.lp-step button::after {
+  content: "";
+  position: absolute;
+  inset: -12px -8px;
+  border-radius: 10px;
+}
+.lp-step button:focus-visible {
+  outline: none;
+}
+.lp-step button:focus-visible::after {
+  outline: 2px solid var(--lp-acc);
+}
+.lp-step-bar {
+  display: block;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--lp-line);
+}
+.lp-step-bar i {
+  display: block;
+  height: 100%;
+  background: var(--lp-fg3);
+  transform: scaleX(var(--p, 0));
+  transform-origin: 0 50%;
+}
+.lp-step[data-state="on"] .lp-step-bar i {
+  background: var(--lp-acc);
+}
+.lp-step-no {
+  display: block;
+  margin-top: 14px;
+  color: var(--lp-fg3);
+  font-size: 12px;
+  line-height: 16px;
+  transition: color 300ms var(--lp-ease);
+}
+.lp-step[data-state="on"] .lp-step-no {
+  color: var(--lp-acc);
+}
+.lp-step-cap h3 {
+  margin-top: 6px;
+  color: var(--lp-fg2);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 24px;
+  transition: color 300ms var(--lp-ease);
+}
+.lp-step-cap p {
+  margin-top: 6px;
+  color: var(--lp-fg3);
+  font-size: 14px;
+  line-height: 21px;
+  transition: color 300ms var(--lp-ease);
+}
+.lp-step[data-state="on"] .lp-step-cap h3,
+.lp-step:hover .lp-step-cap h3 {
+  color: var(--lp-fg);
+}
+.lp-step[data-state="on"] .lp-step-cap p {
+  color: var(--lp-fg2);
+}
+
+/* ---------------------------------------------------------------- the artboard */
+.lp-slot {
+  position: relative;
+  grid-area: slot;
+  height: clamp(400px, calc(100vh - 324px), 620px);
+  height: clamp(400px, calc(100dvh - 324px), 620px);
+  min-height: 0;
+}
+.lp-board {
+  --a: 0;
+  --b: 0;
+  --c: 0;
+  --d1: 0;
+  --d2: 0;
+  --e1: 0;
+  --e2: 0;
+  --mx: 0;
+  --my: 0;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 440px;
+  height: 540px;
+  margin: -270px 0 0 -220px;
+  transform: scale(var(--k, 1));
+  font-size: 13px;
+  line-height: 19px;
+  transition: opacity 260ms var(--lp-ease);
+  animation: lp-float 7s ease-in-out infinite;
+}
+/* A jump between steps: the board fades out, the clock moves, the board fades back in */
+.lp-board[data-cut] {
+  opacity: 0;
+}
+@keyframes lp-float {
+  50% {
+    translate: 0 -6px;
+  }
+}
+.lp-pause {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--lp-raised);
+  color: var(--lp-fg2);
+  box-shadow: inset 0 0 0 1px var(--lp-line), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  cursor: pointer;
+  transition: color 160ms var(--lp-ease), background-color 160ms var(--lp-ease);
+  animation: lp-fade 800ms var(--lp-ease) 1200ms both;
+}
+.lp-pause:hover {
+  background: #1d2533;
+  color: var(--lp-fg);
+}
+.lp-pause svg {
+  width: 14px;
+  height: 14px;
+}
+.lp-doc-in {
+  position: absolute;
+  top: 30px;
+  left: 60px;
+  width: 320px;
+  height: 470px;
+  perspective: 1500px;
+  translate: calc(var(--mx) * -5px) calc(var(--my) * -4px);
+  animation: lp-doc-in 1500ms var(--lp-ease) 150ms both;
+}
+@keyframes lp-doc-in {
+  from {
+    opacity: 0;
+    transform: translateY(120px) rotate(8deg) scale(0.9);
+  }
+}
+.lp-doc {
+  position: absolute;
+  inset: 0;
+  transform: translate3d(calc((1 - var(--a)) * 16px), calc(var(--e1) * -90px), 0)
+    rotateX(calc((1 - var(--a)) * (12deg - var(--my) * 5deg)))
+    rotateY(calc((1 - var(--a)) * (-24deg + var(--mx) * 8deg) + var(--d1) * 180deg))
+    rotateZ(calc((1 - var(--a)) * 4deg)) scale(calc(1 - var(--e1) * 0.25));
+  opacity: clamp(0, calc(1 - var(--e1) * 2.5), 1);
+  will-change: transform;
+}
+.lp-deck i {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  opacity: calc(1 - var(--a));
+}
+.lp-deck i:nth-child(1) {
+  background: #7d7a73;
+  transform: translate(calc((1 - var(--a)) * 64px), calc((1 - var(--a)) * 34px)) rotate(calc((1 - var(--a)) * 10deg));
+}
+.lp-deck i:nth-child(2) {
+  background: #a6a299;
+  transform: translate(calc((1 - var(--a)) * 42px), calc((1 - var(--a)) * 22px)) rotate(calc((1 - var(--a)) * 6.5deg));
+}
+.lp-deck i:nth-child(3) {
+  background: #cfcbc2;
+  transform: translate(calc((1 - var(--a)) * 20px), calc((1 - var(--a)) * 10px)) rotate(calc((1 - var(--a)) * 3deg));
+}
+.lp-front {
+  position: absolute;
+  inset: 0;
+  opacity: clamp(0, calc((0.5 - var(--d1)) * 1000), 1);
+}
+.lp-paper-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: var(--lp-sheet);
+  box-shadow: 0 32px 56px -24px rgb(0 0 0 / 0.6);
+  opacity: clamp(0, calc(1 - var(--c) * 2.2), 1);
+}
+.lp-blks {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+}
+.lp-blk {
+  position: relative;
+  transform: translateY(calc(var(--c) * var(--dy, 0px)));
+}
+.lp-blk-card {
+  position: absolute;
+  inset: -8px -12px;
+  border-radius: 10px;
+  background: var(--lp-card);
+  box-shadow: inset 0 0 0 1px var(--lp-line), inset 0 1px 0 rgb(255 255 255 / 0.04);
+  opacity: clamp(0, calc(var(--c) * 2.2 - 0.6), 1);
+}
+.lp-blk-txt {
+  position: relative;
+  color: var(--lp-ink);
+  opacity: clamp(0, calc(1 - var(--c) * 2.4), 1);
+}
+.lp-blk-vec {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  opacity: clamp(0, calc(var(--c) * 2.4 - 1.2), 1);
+}
+.lp-vec-head {
+  display: flex;
+  justify-content: space-between;
+  color: var(--lp-fg2);
+  font-size: 11px;
+  line-height: 14px;
+}
+.lp-vec-head span + span {
+  color: var(--lp-fg3);
+}
+.lp-cells {
+  display: grid;
+  grid-template-columns: repeat(28, 1fr);
+  gap: 2px;
+}
+.lp-cells i {
+  aspect-ratio: 1;
+  border-radius: 1.5px;
+  background: var(--lp-acc);
+  opacity: var(--o);
+}
+.lp-cv-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lp-av {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #e7e3da;
+  color: var(--lp-ink2);
+  font-size: 12px;
+  font-weight: 500;
+}
+.lp-cv-name {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.lp-cv-role,
+.lp-cv-label {
+  color: var(--lp-ink3);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.lp-cv-label {
+  margin-bottom: 4px;
+}
+.lp-cv-list li {
+  position: relative;
+  padding-left: 12px;
+}
+.lp-cv-list li::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 1px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--lp-ink3);
+}
+.lp-cv-mark {
+  color: inherit;
+  /* The highlighter follows the beam: each mark fills as the beam passes its line (--t) */
+  background: linear-gradient(transparent 50%, var(--lp-hl-paper) 50%, var(--lp-hl-paper) 94%, transparent 94%) no-repeat 0 0 /
+    calc(clamp(0, (var(--b) - var(--t)) * 8, 1) * 100%) 100%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.lp-beam {
+  position: absolute;
+  inset: 0 -8px auto;
+  height: 48px;
+  margin-top: -48px;
+  border-bottom: 1.5px solid var(--lp-acc);
+  background: linear-gradient(to top, rgb(47 196 178 / 0.18), transparent);
+  pointer-events: none;
+  transform: translateY(calc(40px + var(--b) * 430px));
+  opacity: clamp(0, calc(min(var(--b), 1 - var(--b)) * 14), 1);
+}
+
+/* Step 1: the structured record that comes out of the read */
+.lp-data {
+  position: absolute;
+  top: 236px;
+  left: 196px;
+  width: 244px;
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--lp-card);
+  box-shadow: inset 0 0 0 1px var(--lp-line), inset 0 1px 0 rgb(255 255 255 / 0.05), 0 24px 40px -16px rgb(0 0 0 / 0.7);
+  opacity: clamp(0, calc(min(var(--b) * 8, 1) - var(--c) * 4), 1);
+  transform: translateX(calc((1 - min(var(--b) * 5, 1)) * -72px)) translateY(calc(var(--c) * 24px));
+  translate: calc(var(--mx) * 8px) calc(var(--my) * 6px);
+}
+.lp-data-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  color: var(--lp-fg);
+  font-size: 13px;
+  font-weight: 500;
+}
+.lp-data-head span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--lp-acc);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.lp-data-head svg {
+  width: 13px;
+  height: 13px;
+}
+.lp-data dl {
+  display: grid;
+  gap: 8px;
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.lp-data dl > div {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 8px;
+  opacity: clamp(0, calc((var(--b) - var(--t)) * 10), 1);
+  transform: translateX(calc((1 - clamp(0, (var(--b) - var(--t)) * 10, 1)) * -8px));
+}
+.lp-data dt {
+  color: var(--lp-fg3);
+}
+.lp-data dd {
+  color: var(--lp-fg);
+}
+
+/* Step 3: the back of the sheet is the score */
+.lp-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  padding: 24px;
+  background: var(--lp-card);
+  box-shadow: inset 0 0 0 1px var(--lp-line), inset 0 1px 0 rgb(255 255 255 / 0.05), 0 32px 56px -24px rgb(0 0 0 / 0.7);
+  transform: scaleX(-1);
+  opacity: clamp(0, calc((var(--d1) - 0.5) * 1000), 1);
+}
+.lp-back-job {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--lp-fg3);
+  font-size: 11.5px;
+}
+.lp-back-job span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.lp-back-job svg {
+  width: 12px;
+  height: 12px;
+}
+.lp-back-name {
+  margin-top: 4px;
+  color: var(--lp-fg);
+  font-size: 15px;
+  font-weight: 500;
+}
+.lp-score {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 24px 0 28px;
+}
+.lp-score b {
+  min-width: 2ch;
+  color: var(--lp-fg);
+  font-size: 72px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.lp-band {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--lp-fg2);
+  font-size: 13px;
+  opacity: clamp(0, calc(var(--d2) * 4 - 3), 1);
+}
+.lp-band::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lp-acc);
+}
+.lp-crit-label {
+  color: var(--lp-fg3);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+/* The lines of the CV the score rests on, ticked off one after another as the score counts up */
+.lp-crit {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.lp-crit li {
+  --show: clamp(0, (var(--d2) - var(--t)) * 5, 1);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lp-fg);
+  font-size: 12.5px;
+  line-height: 18px;
+  opacity: var(--show);
+  transform: translateX(calc((1 - var(--show)) * -10px));
+}
+.lp-crit svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--lp-acc);
+}
+.lp-back-foot {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--lp-line);
+  color: var(--lp-fg3);
+  font-size: 11.5px;
+}
+
+/* Step 4: the ranking */
+.lp-rank {
+  position: absolute;
+  inset: 16px 12px auto;
+  height: 508px;
+  opacity: clamp(0, calc(var(--e1) * 4), 1);
+  pointer-events: none;
+}
+.lp-rank-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 4px 0 32px;
+  color: var(--lp-fg3);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.lp-rank-no {
+  position: absolute;
+  top: 32px;
+  left: 4px;
+  display: grid;
+  width: 20px;
+  color: var(--lp-fg3);
+  font-size: 11.5px;
+}
+.lp-rank-no span {
+  height: 64px;
+  line-height: 56px;
+}
+.lp-row {
+  position: absolute;
+  top: 32px;
+  right: 0;
+  left: 32px;
+  display: flex;
+  height: 56px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 10px;
+  padding: 0 16px 0 12px;
+  background: var(--lp-card);
+  box-shadow: inset 0 0 0 1px var(--lp-line);
+  --show: clamp(0, (var(--e1) - var(--from) * 0.12) * 3, 1);
+  opacity: var(--show);
+  transform: translate3d(calc((1 - var(--show)) * 48px), calc((var(--from) + (var(--to) - var(--from)) * var(--e2)) * 64px), 0);
+}
+.lp-row[data-top] {
+  background: var(--lp-raised);
+  box-shadow: inset 0 0 0 1px rgb(47 196 178 / 0.45);
+  z-index: 1;
+}
+.lp-row .lp-av {
+  width: 32px;
+  height: 32px;
+  background: var(--lp-raised);
+  color: var(--lp-fg2);
+  font-size: 11px;
+}
+.lp-row[data-top] .lp-av {
+  background: #222b3a;
+}
+.lp-row-name {
+  color: var(--lp-fg);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.lp-row-role {
+  color: var(--lp-fg3);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.lp-row-score {
+  margin-left: auto;
+  color: var(--lp-fg);
+  font-size: 15px;
+  font-weight: 500;
+}
+.lp-row[data-top] .lp-row-score {
+  color: var(--lp-acc);
+}
+.lp-why {
+  position: absolute;
+  top: 364px;
+  right: 0;
+  left: 32px;
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: var(--lp-sheet);
+  color: var(--lp-ink);
+  --show: clamp(0, (var(--e2) - 0.55) * 4, 1);
+  opacity: var(--show);
+  transform: translateY(calc((1 - var(--show)) * 16px));
+}
+.lp-why-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: var(--lp-ink3);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.lp-why mark {
+  color: inherit;
+  background: linear-gradient(transparent 50%, var(--lp-hl-paper) 50%, var(--lp-hl-paper) 94%, transparent 94%) no-repeat 0 0 / calc(clamp(0, (var(--e2) - 0.75) * 4, 1) * 100%) 100%;
+}
+
+/* ---------------------------------------------------------------- marquee */
+.lp-marq-sec {
+  position: relative;
+  padding: 64px 0 160px;
+}
+.lp-marq {
+  overflow: clip;
+  white-space: nowrap;
+}
+/* The phrases are written twice, so moving by half the width loops without a seam */
+.lp-marq-in {
+  display: inline-flex;
+  will-change: transform;
+  animation: lp-marq 80s linear infinite;
+}
+@keyframes lp-marq {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+.lp-marq-in span {
+  display: inline-flex;
+  align-items: center;
+  padding-right: 0.45em;
+  color: rgb(238 240 245 / 0.2);
+  font-size: clamp(48px, 9vw, 128px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.lp-marq-in span::after {
+  content: "";
+  width: 0.14em;
+  height: 0.14em;
+  margin-left: 0.45em;
+  border-radius: 50%;
+  background: var(--lp-acc);
+}
+.lp-marq-in span[data-on] {
+  color: var(--lp-fg);
+}
+.lp-marq-in span[data-on] b {
+  font-weight: inherit;
+  background: linear-gradient(transparent 56%, var(--lp-hl) 56%, var(--lp-hl) 90%, transparent 90%);
+}
+
+/* ---------------------------------------------------------------- the paper section */
+.lp-sheet-sec {
+  position: relative;
+  z-index: 2;
+  margin-top: -64px;
+  border-radius: 32px;
+  padding: 128px 0;
+  overflow: clip;
+  background: var(--lp-paper);
+  color: var(--lp-ink);
+}
+/* Lamp light moving slowly over the paper */
+.lp-sheet-sec::before {
+  content: "";
+  position: absolute;
+  top: -10%;
+  left: 50%;
+  width: 90vmax;
+  aspect-ratio: 1;
+  margin-left: -45vmax;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.8), transparent);
+  pointer-events: none;
+  animation: lp-lamp-paper 26s ease-in-out infinite alternate;
+}
+@keyframes lp-lamp-paper {
+  from {
+    transform: translate3d(-30%, -8%, 0);
+  }
+  to {
+    transform: translate3d(30%, 24%, 0);
+  }
+}
+.lp-sheet-sec > .lp-wrap,
+.lp-score-sec > .lp-wrap,
+.lp-end > .lp-wrap {
+  position: relative;
+}
+.lp-sheet-sec .lp-lede {
+  color: var(--lp-ink2);
+}
+.lp-sheet-sec .lp-hl {
+  background-image: linear-gradient(transparent 56%, var(--lp-hl-paper) 56%, var(--lp-hl-paper) 92%, transparent 92%);
+}
+.lp-sec-head {
+  max-width: 44rem;
+  margin-bottom: 64px;
+}
+.lp-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px;
+}
+.lp-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  padding: 24px;
+  background: var(--lp-sheet);
+  box-shadow: 0 0 0 1px var(--lp-ink-line), 0 1px 2px rgb(27 26 23 / 0.04);
+}
+.lp-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(320px circle at var(--sx, 50%) var(--sy, 50%), #fff, transparent 70%);
+  opacity: 0;
+  transition: opacity 300ms var(--lp-ease);
+  pointer-events: none;
+}
+.lp-card:hover::before {
+  opacity: 1;
+}
+.lp-card > * {
+  position: relative;
+}
+.lp-card h3 {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+}
+.lp-card > p,
+.lp-card-copy > p {
+  max-width: 30rem;
+  margin-top: 8px;
+  color: var(--lp-ink2);
+  font-size: 15px;
+  line-height: 23px;
+}
+.lp-demo {
+  margin-top: 24px;
+  border-radius: 10px;
+  background: var(--lp-paper);
+  box-shadow: inset 0 0 0 1px var(--lp-ink-line);
+}
+.lp-span-7 {
+  grid-column: span 7;
+}
+.lp-span-5 {
+  grid-column: span 5;
+}
+.lp-span-12 {
+  grid-column: span 12;
+}
+
+/* Inbox demo */
+.lp-inbox {
+  display: grid;
+  /* minmax(0, …) lets a row shrink, so a long subject is cut with an ellipsis and the verdict stays in view */
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 212px;
+  align-content: start;
+  gap: 4px;
+  padding: 8px;
+  animation: lp-out 400ms var(--lp-ease) 8400ms both;
+}
+@keyframes lp-out {
+  to {
+    opacity: 0;
+  }
+}
+.lp-mail {
+  display: flex;
+  height: 60px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--lp-sheet);
+  box-shadow: 0 0 0 1px var(--lp-ink-line);
+  animation: lp-mail 600ms var(--lp-ease) both;
+  animation-delay: calc(var(--i) * 1900ms + 300ms);
+}
+@keyframes lp-mail {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.98);
+  }
+}
+.lp-mail-main {
+  min-width: 0;
+  flex: 1;
+}
+.lp-mail-main p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  line-height: 20px;
+}
+.lp-mail-main p + p {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--lp-ink3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.lp-mail-main svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.lp-verdict {
+  position: relative;
+  display: grid;
+  flex: none;
+  justify-items: end;
+  font-size: 12px;
+  line-height: 16px;
+}
+.lp-verdict span {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.lp-verdict span::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.lp-verdict span:first-child {
+  color: var(--lp-ink3);
+  animation: lp-out 300ms var(--lp-ease) both;
+  animation-delay: calc(var(--i) * 1900ms + 1500ms);
+}
+.lp-verdict span:last-child {
+  color: var(--lp-acc-ink);
+  animation: lp-rise 400ms var(--lp-ease) both;
+  animation-delay: calc(var(--i) * 1900ms + 1650ms);
+}
+.lp-verdict[data-skip] span:last-child {
+  color: var(--lp-ink3);
+}
+
+/* Evidence demo */
+.lp-ev {
+  padding: 16px;
+  animation: lp-out 400ms var(--lp-ease) 8400ms both;
+}
+.lp-ev-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 20px;
+}
+.lp-ev-head span:first-child {
+  font-weight: 500;
+}
+.lp-ev-head {
+  margin-bottom: 8px;
+}
+.lp-ev blockquote {
+  padding: 10px 0;
+  border-top: 1px solid var(--lp-ink-line);
+  font-size: 14px;
+  line-height: 22px;
+}
+.lp-ev blockquote footer {
+  margin-top: 2px;
+  color: var(--lp-ink3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.lp-ev mark {
+  color: inherit;
+  background: linear-gradient(transparent 50%, var(--lp-hl-paper) 50%, var(--lp-hl-paper) 94%, transparent 94%) no-repeat 0 0 / 0% 100%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  animation: lp-sweep 900ms cubic-bezier(0.77, 0, 0.175, 1) forwards;
+  animation-delay: calc(900ms + var(--i) * 500ms);
+}
+
+/* Search demo */
+.lp-search {
+  min-height: 196px;
+  padding: 8px;
+  animation: lp-out 400ms var(--lp-ease) 6400ms both;
+}
+.lp-search-in {
+  display: flex;
+  height: 40px;
+  align-items: center;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--lp-sheet);
+  box-shadow: 0 0 0 1px var(--lp-ink-line);
+  font-size: 14px;
+}
+.lp-search-in > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--lp-ink3);
+}
+.lp-type {
+  display: inline-block;
+  width: 0;
+  overflow: hidden;
+  border-right: 1.5px solid var(--lp-acc-ink);
+  white-space: nowrap;
+  font-family: var(--lp-mono);
+  animation: lp-type 900ms steps(4) 700ms forwards;
+}
+@keyframes lp-type {
+  to {
+    width: calc(4ch + 2px);
+  }
+}
+.lp-keys {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.lp-keys kbd {
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 5px;
+  padding: 0 6px;
+  background: var(--lp-paper);
+  box-shadow: 0 0 0 1px var(--lp-ink-line), 0 1px 0 rgb(27 26 23 / 0.12);
+  color: var(--lp-ink2);
+  font-family: var(--lp-mono);
+  font-size: 11px;
+}
+.lp-hit {
+  display: flex;
+  height: 52px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 8px;
+  padding: 0 12px;
+  margin-top: 4px;
+  animation: lp-rise 500ms var(--lp-ease) both;
+  animation-delay: calc(1800ms + var(--i) * 140ms);
+}
+.lp-hit[data-on] {
+  background: rgb(27 26 23 / 0.05);
+}
+.lp-hit > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--lp-ink3);
+}
+.lp-hit p {
+  font-size: 14px;
+  line-height: 20px;
+}
+.lp-hit p + p {
+  color: var(--lp-ink3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.lp-hit b {
+  font-weight: inherit;
+  background: var(--lp-hl-paper);
+}
+
+/* Export demo */
+.lp-formats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 24px;
+}
+.lp-formats span {
+  display: grid;
+  height: 44px;
+  place-items: center;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--lp-ink-line);
+  color: var(--lp-ink2);
+  font-family: var(--lp-mono);
+  font-size: 12px;
+  animation: lp-chip 7200ms var(--lp-ease) infinite;
+  animation-delay: calc(var(--i) * 600ms);
+}
+@keyframes lp-chip {
+  0%,
+  10%,
+  100% {
+    background: transparent;
+    color: var(--lp-ink2);
+  }
+  2%,
+  7% {
+    background: var(--lp-ink);
+    color: var(--lp-sheet);
+  }
+}
+.lp-export-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 16px;
+  color: var(--lp-ink3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Roles and audit log */
+.lp-roles {
+  flex-direction: row;
+  align-items: center;
+  gap: 48px;
+}
+.lp-card-copy {
+  flex: 1;
+  min-width: 0;
+}
+.lp-role-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-top: 20px;
+  font-size: 13px;
+}
+.lp-role-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lp-role-list li::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lp-acc-ink);
+}
+.lp-role-list span {
+  color: var(--lp-ink3);
+}
+.lp-log {
+  position: relative;
+  width: 460px;
+  max-width: 100%;
+  height: 160px;
+  flex: none;
+  overflow: hidden;
+  margin-top: 0;
+  padding: 0 16px;
+  font-size: 12px;
+  -webkit-mask-image: linear-gradient(transparent, #000 24%, #000 76%, transparent);
+  mask-image: linear-gradient(transparent, #000 24%, #000 76%, transparent);
+}
+.lp-log ol {
+  transition: transform 700ms var(--lp-ease);
+}
+.lp-log li {
+  display: grid;
+  height: 32px;
+  grid-template-columns: 44px 148px 1fr;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  color: var(--lp-ink2);
+}
+.lp-log li span:first-child {
+  color: var(--lp-ink3);
+}
+.lp-log li span:nth-child(2) {
+  color: var(--lp-ink);
+}
+.lp-log li span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------- scoring */
+.lp-score-sec {
+  position: relative;
+  overflow: clip;
+  padding: 160px 0 128px;
+}
+.lp-score-sec .lp-lamp {
+  top: 38%;
+  right: auto;
+  left: -18%;
+  animation-duration: 28s;
+}
+/* The formula at work without the formula: five sample candidates on one scale, one after another measured again */
+.lp-sd {
+  margin-top: 64px;
+}
+.lp-sd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 16px;
+  color: var(--lp-fg2);
+  font-size: 14px;
+  line-height: 20px;
+}
+/* The formula itself stays shut */
+.lp-sd-seal {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--lp-raised);
+  box-shadow: inset 0 0 0 1px var(--lp-line), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  color: var(--lp-fg);
+  font-size: 13px;
+}
+.lp-sd-seal svg {
+  width: 13px;
+  height: 13px;
+  color: var(--lp-acc);
+}
+.lp-sd-row {
+  display: grid;
+  height: 72px;
+  grid-template-columns: 280px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 32px;
+  border-top: 1px solid var(--lp-line);
+}
+.lp-sd-row:last-child {
+  border-bottom: 1px solid var(--lp-line);
+}
+.lp-sd-who {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+.lp-sd-who .lp-av {
+  width: 36px;
+  height: 36px;
+  background: var(--lp-raised);
+  color: var(--lp-fg2);
+  font-size: 12px;
+}
+.lp-sd-name {
+  color: var(--lp-fg2);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 22px;
+  transition: color 300ms var(--lp-ease);
+}
+.lp-sd-role {
+  overflow: hidden;
+  color: var(--lp-fg3);
+  font-size: 13px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A scale of fine ticks from 0 to 100; the ticks up to the score are lit */
+.lp-sd-meter {
+  height: 22px;
+  background: var(--lp-raised);
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 8px);
+  mask-image: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 8px);
+}
+.lp-sd-meter i {
+  display: block;
+  height: 100%;
+  background: rgb(238 240 245 / 0.34);
+  transform: scaleX(var(--r));
+  transform-origin: 0 50%;
+  transition: background-color 400ms var(--lp-ease);
+}
+.lp-sd-score {
+  color: var(--lp-fg2);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-align: right;
+  transition: color 300ms var(--lp-ease);
+}
+/* The one being measured right now */
+.lp-sd-row[data-on] .lp-sd-name,
+.lp-sd-row[data-on] .lp-sd-score {
+  color: var(--lp-fg);
+}
+.lp-sd-row[data-on] .lp-sd-meter i {
+  background: var(--lp-acc);
+  animation: lp-sd-fill 1100ms var(--lp-ease) both;
+}
+@keyframes lp-sd-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.lp-notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 48px;
+  margin-top: 96px;
+  padding-top: 32px;
+  border-top: 1px solid var(--lp-line);
+}
+.lp-notes h3 {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 24px;
+}
+.lp-notes p {
+  margin-top: 8px;
+  color: var(--lp-fg2);
+  font-size: 15px;
+  line-height: 23px;
+}
+.lp-figs {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  gap: 48px;
+  margin-top: 96px;
+}
+.lp-figs b {
+  display: block;
+  font-size: clamp(56px, 7vw, 104px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.lp-figs b small {
+  margin-left: 0.12em;
+  color: var(--lp-fg3);
+  font-size: 0.32em;
+  letter-spacing: 0;
+}
+.lp-figs p {
+  margin-top: 12px;
+  color: var(--lp-fg2);
+  font-size: 14px;
+  line-height: 20px;
+}
+.lp-figs > div:first-child b {
+  color: var(--lp-acc);
+}
+
+/* ---------------------------------------------------------------- closing */
+.lp-end {
+  position: relative;
+  overflow: clip;
+  padding: 128px 0 0;
+  border-top: 1px solid var(--lp-line);
+}
+.lp-end-in {
+  max-width: 36rem;
+}
+.lp-end .lp-lede {
+  margin-top: 16px;
+}
+.lp-end-cta {
+  margin-top: 32px;
+}
+/* Columns of blank CV sheets drifting past, every other one the opposite way */
+.lp-drift {
+  position: absolute;
+  top: 0;
+  right: max(0px, calc((100% - 1280px) / 2));
+  display: flex;
+  width: min(48%, 624px);
+  height: 440px;
+  justify-content: flex-end;
+  gap: 16px;
+  overflow: hidden;
+  padding-right: 32px;
+  -webkit-mask-image: linear-gradient(transparent, #000 28%, #000 60%, transparent);
+  mask-image: linear-gradient(transparent, #000 28%, #000 60%, transparent);
+  pointer-events: none;
+}
+.lp-drift-col {
+  width: 132px;
+  flex: none;
+  will-change: transform;
+  animation: lp-drift var(--d) linear infinite;
+}
+.lp-drift-col:nth-child(even) {
+  animation-direction: reverse;
+}
+/* Each column holds its sheets twice, so moving by half its height loops without a seam */
+@keyframes lp-drift {
+  to {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+.lp-drift-set {
+  display: grid;
+  gap: 16px;
+  padding-bottom: 16px;
+}
+.lp-drift i {
+  position: relative;
+  display: block;
+  height: 176px;
+  border-radius: 8px;
+  background:
+    linear-gradient(rgb(238 240 245 / 0.14), rgb(238 240 245 / 0.14)) 14px 18px / 44% 6px no-repeat,
+    repeating-linear-gradient(to bottom, rgb(238 240 245 / 0.07) 0 4px, transparent 4px 14px) 14px 46px / calc(100% - 28px) 88px no-repeat,
+    var(--lp-card);
+  box-shadow: inset 0 0 0 1px var(--lp-line);
+}
+/* One line on some sheets is the evidence */
+.lp-drift i[data-hot]::after {
+  content: "";
+  position: absolute;
+  top: 74px;
+  left: 14px;
+  width: 52%;
+  height: 4px;
+  border-radius: 1px;
+  background: rgb(234 179 8 / 0.6);
+}
+/* The wordmark rests dim; a beam crosses it and leaves it lit, like the CV in the hero */
+.lp-giant {
+  position: relative;
+  overflow: clip;
+  margin-top: 96px;
+  -webkit-mask-image: linear-gradient(#000 30%, transparent 96%);
+  mask-image: linear-gradient(#000 30%, transparent 96%);
+  user-select: none;
+}
+.lp-giant img {
+  display: block;
+  width: 100%;
+}
+.lp-giant > img {
+  opacity: 0.3;
+}
+.lp-giant-lit {
+  position: absolute;
+  inset: 0;
+  animation: lp-read 10s linear infinite;
+}
+@keyframes lp-read {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    opacity: 1;
+  }
+  38%,
+  84% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    opacity: 0;
+  }
+}
+.lp-giant-beam {
+  position: absolute;
+  inset: 0;
+  border-right: 1.5px solid var(--lp-acc);
+  background: linear-gradient(to left, rgb(47 196 178 / 0.16), transparent 140px);
+  animation: lp-read-beam 10s linear infinite;
+}
+@keyframes lp-read-beam {
+  0% {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  2%,
+  36% {
+    opacity: 1;
+  }
+  38%,
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+}
+
+/* ---------------------------------------------------------------- footer (LandingFooter.tsx) */
+.lp-footer {
+  position: relative;
+  padding: 64px 0 32px;
+}
+.lp-footer-top {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) repeat(3, minmax(0, 2fr)) minmax(0, 2.4fr);
+  gap: 40px;
+}
+/* A phone number with what kind of line it is under it */
+.lp-footer-phones li {
+  display: grid;
+  gap: 2px;
+}
+.lp-footer-phones a {
+  white-space: nowrap;
+}
+.lp-footer-phones span {
+  color: var(--lp-fg3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.lp-footer-brand .lp-brand {
+  display: inline-flex;
+}
+.lp-footer-brand p {
+  max-width: 26rem;
+  margin-top: 20px;
+  color: var(--lp-fg2);
+  font-size: 15px;
+  line-height: 23px;
+}
+.lp-footer-brand p.lp-footer-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  color: var(--lp-fg3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.lp-footer-note i {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--lp-acc);
+}
+.lp-footer h2 {
+  color: var(--lp-fg);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.lp-footer ul {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.lp-footer li a {
+  color: var(--lp-fg2);
+  font-size: 14px;
+  line-height: 20px;
+  transition: color 160ms var(--lp-ease);
+}
+.lp-footer li a:hover {
+  color: var(--lp-fg);
+}
+.lp-footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 32px;
+  margin-top: 56px;
+  padding-top: 24px;
+  border-top: 1px solid var(--lp-line);
+  color: var(--lp-fg3);
+  font-size: 13px;
+  line-height: 20px;
+}
+.lp-footer-bottom a {
+  color: var(--lp-fg2);
+  text-decoration: underline;
+  text-decoration-color: rgb(238 240 245 / 0.3);
+  text-underline-offset: 3px;
+  transition: color 160ms var(--lp-ease);
+}
+.lp-footer-bottom a:hover {
+  color: var(--lp-fg);
+}
+
+/* ---------------------------------------------------------------- smaller screens */
+@media (max-width: 1023px) {
+  .lp-wrap {
+    padding: 0 20px;
+  }
+  .lp-nav-in {
+    gap: 8px;
+  }
+  .lp-brand {
+    margin-right: auto;
+  }
+  .lp-nav-in > .lp-btn {
+    order: 2;
+  }
+  .lp-menu-btn {
+    display: grid;
+    order: 3;
+  }
+  /* The section links become a panel under the bar, opened by the menu button */
+  .lp-links {
+    position: absolute;
+    inset: 64px 0 auto;
+    display: none;
+    flex-direction: column;
+    gap: 0;
+    padding: 4px 20px 16px;
+    border-bottom: 1px solid var(--lp-line);
+    background: var(--lp-bg);
+  }
+  /* Open, the bar and its panel are one solid surface: nothing of the page shows through the links */
+  .lp-nav[data-menu] {
+    background: var(--lp-bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .lp-links[data-open] {
+    display: flex;
+  }
+  .lp-links a {
+    padding: 12px 0;
+    color: var(--lp-fg);
+    font-size: 16px;
+  }
+  /* The copy sits on top and the ranked line forms in the room under it */
+  .lp-hero-in {
+    min-height: max(100vh, 760px);
+    min-height: max(100dvh, 760px);
+    justify-content: flex-start;
+    padding-top: 104px;
+  }
+  .lp-hero-copy::before {
+    inset: -64px -40px;
+  }
+  .lp-hud {
+    bottom: 28px;
+    left: 20px;
+  }
+  .lp-tour-in {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      "copy"
+      "slot"
+      "how";
+    padding-top: 104px;
+    padding-bottom: 48px;
+  }
+  .lp-sub {
+    margin-top: 16px;
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .lp-cta {
+    margin-top: 24px;
+  }
+  /* Never taller than the window, so the whole board is in view at once on a short screen too */
+  .lp-slot {
+    height: clamp(280px, min(118vw, 100vh - 88px), 520px);
+    height: clamp(280px, min(118vw, 100dvh - 88px), 520px);
+    margin-top: 32px;
+  }
+  .lp-how {
+    margin-top: 24px;
+  }
+  /* The four bars sit in a row; the captions share one cell under them and the active one shows */
+  .lp-steps {
+    gap: 0 8px;
+  }
+  .lp-step {
+    display: contents;
+  }
+  .lp-step button {
+    position: relative;
+    grid-row: 1;
+    padding: 12px 0;
+  }
+  .lp-step:nth-child(1) button {
+    grid-column: 1;
+  }
+  .lp-step:nth-child(2) button {
+    grid-column: 2;
+  }
+  .lp-step:nth-child(3) button {
+    grid-column: 3;
+  }
+  .lp-step:nth-child(4) button {
+    grid-column: 4;
+  }
+  .lp-step button::after {
+    inset: 0;
+  }
+  .lp-step-no {
+    margin-top: 10px;
+  }
+  .lp-step-cap {
+    grid-area: 2 / 1 / 3 / -1;
+    padding-top: 4px;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 300ms var(--lp-ease), transform 400ms var(--lp-ease);
+    pointer-events: none;
+  }
+  .lp-step[data-state="on"] .lp-step-cap {
+    opacity: 1;
+    transform: none;
+    transition-delay: 150ms;
+  }
+  .lp-step-cap h3 {
+    margin-top: 0;
+    color: var(--lp-fg);
+    font-size: 20px;
+    line-height: 26px;
+  }
+  .lp-step-cap p {
+    max-width: 34rem;
+    margin-top: 8px;
+    color: var(--lp-fg2);
+    font-size: 15px;
+    line-height: 23px;
+  }
+  .lp-lamp {
+    top: 60%;
+    right: -20%;
+    width: 140%;
+    margin-top: -70%;
+  }
+  .lp-marq-sec {
+    padding: 48px 0 128px;
+  }
+  .lp-sheet-sec {
+    border-radius: 24px;
+    padding: 80px 0;
+  }
+  .lp-sec-head {
+    margin-bottom: 40px;
+  }
+  .lp-span-7,
+  .lp-span-5 {
+    grid-column: span 12;
+  }
+  .lp-roles {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 24px;
+  }
+  .lp-log {
+    width: 100%;
+  }
+  .lp-score-sec {
+    padding: 128px 0 80px;
+  }
+  .lp-sd {
+    margin-top: 40px;
+  }
+  /* Name and score on one line, the scale under them */
+  .lp-sd-row {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr) 56px;
+    gap: 10px 16px;
+    padding: 14px 0;
+  }
+  .lp-sd-meter {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 16px;
+  }
+  .lp-sd-score {
+    font-size: 24px;
+  }
+  .lp-notes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    margin-top: 64px;
+  }
+  .lp-figs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px 24px;
+    margin-top: 64px;
+  }
+  .lp-end {
+    padding-top: 80px;
+  }
+  .lp-footer {
+    padding-top: 48px;
+  }
+  .lp-footer-top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px 24px;
+  }
+  .lp-footer-brand {
+    grid-column: 1 / -1;
+  }
+  .lp-footer-bottom {
+    margin-top: 40px;
+  }
+  .lp-drift {
+    display: none;
+  }
+  .lp-giant {
+    margin-top: 64px;
+  }
+}
+@media (max-width: 599px) {
+  .lp-formats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .lp-log li {
+    grid-template-columns: 40px 128px 1fr;
+    gap: 8px;
+  }
+  .lp-mail {
+    gap: 8px;
+  }
+  .lp-sd-role {
+    white-space: normal;
+  }
+}
+
+/* ---------------------------------------------------------------- reduced motion */
+/* Nothing loops or travels: the walkthrough rests on a step and the four steps switch between them */
+@media (prefers-reduced-motion: reduce) {
+  html:has(.lp-root) {
+    scroll-behavior: auto;
+  }
+  .lp-root *,
+  .lp-root *::before,
+  .lp-root *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
+  .lp-pause,
+  .lp-giant-beam {
+    display: none;
+  }
+  .lp-board,
+  .lp-lamp,
+  .lp-sheet-sec::before,
+  .lp-marq-in,
+  .lp-drift-col,
+  .lp-giant-lit,
+  .lp-formats span,
+  .lp-inbox,
+  .lp-search,
+  .lp-ev {
+    animation: none !important;
+  }
+}
