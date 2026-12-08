@@ -49,12 +49,13 @@ export interface Crumb {
 }
 
 const SETTINGS_TABS: Record<string, string> = {
-  platform: "Platform overview", scoring: "Scoring model", gmail: "Gmail", email: "Outgoing email", ai: "AI & processing",
+  platform: "Platform overview", scoring: "Scoring model", gmail: "Gmail", email: "Outgoing email", rejections: "Rejection e-mails",
+  ai: "AI & processing",
   uploads: "Uploads", retention: "Data retention", users: "Users", audit: "Audit log", account: "My account",
 };
 
 /** Route patterns, in the order the router matches them, with the breadcrumb each one shows. */
-const ROUTES: { path: string; crumb: (p: Record<string, string | undefined>, search: URLSearchParams, isAdmin: boolean) => Crumb }[] = [
+const ROUTES: { path: string; crumb: (p: Record<string, string | undefined>, search: URLSearchParams, can: (r: Role) => boolean) => Crumb }[] = [
   { path: "/dashboard", crumb: () => ({ section: "Workspace", page: "Dashboard" }) },
   { path: "/upload", crumb: () => ({ section: "Workspace", page: "Upload CVs" }) },
   { path: "/pipeline", crumb: () => ({ section: "Workspace", page: "Pipeline" }) },
@@ -70,18 +71,21 @@ const ROUTES: { path: string; crumb: (p: Record<string, string | undefined>, sea
   { path: "/exports/:id", crumb: () => ({ section: "Account", page: "Export" }) },
   {
     path: "/settings",
-    crumb: (_p, search, isAdmin) => {
-      const tab = isAdmin ? search.get("tab") || "platform" : "account";
+    crumb: (_p, search, can) => {
+      // The same tabs as the Settings page: everything for the super admin, Rejection e-mails for recruiters.
+      const requested = search.get("tab");
+      const tab = can("super_admin") ? (requested && requested in SETTINGS_TABS ? requested : "platform")
+        : can("recruiter") ? (requested === "account" ? "account" : "rejections") : "account";
       return tab === "account" ? { section: "Account", page: "My account" } : { section: "Settings", page: SETTINGS_TABS[tab] ?? "Settings" };
     },
   },
 ];
 
-export function crumbFor(pathname: string, search: string, isAdmin: boolean): Crumb {
+export function crumbFor(pathname: string, search: string, can: (r: Role) => boolean): Crumb {
   const params = new URLSearchParams(search);
   for (const r of ROUTES) {
     const m = matchPath({ path: r.path, end: true }, pathname);
-    if (m) return r.crumb(m.params, params, isAdmin);
+    if (m) return r.crumb(m.params, params, can);
   }
   return { section: "Workspace", page: "Dashboard" };
 }

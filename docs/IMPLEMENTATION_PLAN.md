@@ -69,7 +69,8 @@ Statuses: `uploaded → queued → extracting_text → processing_ai → generat
 ### Pipeline D: Gmail inbox (automatic, every 2 minutes)
 
 `Settings → Gmail` stores the Google OAuth Client ID and (encrypted) secret. "Connect Gmail" runs the
-OAuth authorization-code flow once (`access_type=offline`, scope `gmail.readonly`, signed state bound to
+OAuth authorization-code flow once (`access_type=offline`, scopes `gmail.readonly` and `gmail.send`, the latter only
+for rejection e-mails and recorded per inbox as `can_send`; signed state bound to
 the super admin's browser by a cookie); the **refresh token** is stored encrypted (Fernet, key from
 `CREDENTIALS_KEY` or derived from `JWT_SECRET`), 1-hour **access tokens** are renewed automatically.
 `invalid_grant` (revoked / expired) → status *reconnect required*, polling stops.
@@ -83,6 +84,32 @@ detection** (`app/mail/detect.py`, score 0–100: ≥55 likely, 30–54 possible
 the AI rejects becomes `not_cv` (no candidate, file deleted). Sender, subject and decision of every
 attachment are recorded; e-mails without a CV are anonymised after 90 days and records are erased
 with the candidate.
+
+**Fetch older CVs** (on request, `app/mail/fetch.py`): a recruiter asks for N older e-mails of one inbox. A
+`mail_fetches` row records it; the mailbox worker thread runs one batch (40 e-mails) per turn under the same advisory
+lock as the poller. Each batch lists `QUERY_FILTER before:<cursor>` newest first, skips ids already in `mail_messages`
+(failed ones under 3 attempts are retried), processes the rest with `process_message`, and counts each e-mail in its own
+transaction. `cursor_at` (the oldest date reached, also taken from known e-mails while listing) makes the next batch
+list below it, so a long history is never re-listed from the top. Done when N e-mails were checked or Gmail has no
+older page (`exhausted`). Lost access / switched off / removed inbox → `failed` with the reason; Gmail 5xx → retried
+after a minute, failed after 15 in a row. One active fetch per inbox (partial unique index).
+
+### Pipeline E: Rejection e-mails (on request, off by default)
+
+Settings (`app_settings` row `rejections`): enabled, `enabled_since`, days, bands, company, subject, body. Only
+processed e-mails received after `enabled_since` count; due = received + days. `app/mail/rejections.py` assesses each
+due e-mail in one batched pass (`_facts`: candidates, shortlists, open jobs, current scores, inboxes, team addresses,
+already-sent pairs, sends in the last 24 h) and decides: *not planned* (with the reason), *waiting* (CV being read or
+scored, inbox cannot send, daily limit) or *send*. The role: recruiter's choice, else a title named in the subject,
+else the best score; the band comes from the scoring model's bands.
+
+The mailbox worker thread calls `run_due()` every 30 s under advisory lock 724102 (200 assessed, 20 sent per pass).
+Sending claims the `mail_rejections` row with an upsert to `sending` (only from `scheduled`), guarded by a partial
+unique index on `(lower(to_address), job_id)` for `sending`/`sent`, so one person gets at most one e-mail per role. The
+e-mail (`EmailMessage`, plain text, fixed Message-ID) goes through `POST /gmail/v1/users/me/messages/send`. Retryable
+errors back off 5 m / 30 m / 2 h / 6 h, 5 attempts; before resending, `in:sent rfc822msgid:<id>` is searched. A row left
+in `sending` for 15 minutes (a crash) goes back to `scheduled`. Missing send permission sets `can_send=false` and tells
+the super admin; a revoked token marks the inbox for reconnecting.
 
 ### Pipeline C: Automatic scoring (no AI calls)
 

@@ -5,11 +5,14 @@ import { api } from "./api";
 export interface NotificationPart {
   text: string;
   bold?: boolean;
+  /** A date (ISO), or the start of a range ending at ``until``, shown in the reader's own time zone instead of ``text``. */
+  date?: string;
+  until?: string;
 }
 
 export interface AppNotification {
   id: number;
-  kind: "cvs_received" | "cv_failed" | "possible_duplicate" | "inbox_attention" | string;
+  kind: "cvs_received" | "cv_failed" | "possible_duplicate" | "inbox_attention" | "inbox_fetch" | "rejection_failed" | string;
   parts: NotificationPart[];
   href: string;
   createdAt: string;

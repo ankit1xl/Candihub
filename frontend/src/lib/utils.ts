@@ -21,6 +21,24 @@ export function formatDate(s: string | null | undefined, withTime = false): stri
     : d.toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
+/** "Nov 21 to 23, 2026", or one date when both fall on the same day, in the reader's time zone (``timeZone`` for tests). */
+export function formatDateRange(from: string, until?: string | null, locale?: string, timeZone?: string): string {
+  const a = new Date(from);
+  const b = until ? new Date(until) : a;
+  if (Number.isNaN(a.getTime())) return "No date";
+  const f = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone });
+  if (Number.isNaN(b.getTime())) return f.format(a);
+  const [lo, hi] = a <= b ? [a, b] : [b, a];
+  // The browser's own range, with the dash between the two ends spelled "to".
+  if (typeof f.formatRangeToParts === "function") {
+    return f.formatRangeToParts(lo, hi)
+      .map((p) => (p.type === "literal" && p.source === "shared" && /^\s*[–—-]\s*$/.test(p.value) ? " to " : p.value))
+      .join("");
+  }
+  const x = f.format(lo), y = f.format(hi);
+  return x === y ? x : `${x} to ${y}`;
+}
+
 export function formatMonthYear(s: string | null | undefined): string {
   if (!s) return "?";
   const d = new Date(s);

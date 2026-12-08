@@ -1,10 +1,11 @@
-"""Google OAuth 2.0 + Gmail API client (read-only).
+"""Google OAuth 2.0 + Gmail API client.
 
 * The administrator enters the OAuth Client ID / Client Secret of their Google Cloud project.
 * "Connect Gmail" sends the browser to Google once; the callback exchanges the code for a
   **refresh token** (stored encrypted) and a short-lived **access token**.
 * Access tokens (≈1 hour) are renewed automatically with the refresh token.
-* Scope: ``gmail.readonly``: the mailbox is never modified.
+* Scopes: ``gmail.readonly`` to import CVs (the mailbox is never modified) and ``gmail.send`` for rejection
+  e-mails. Google lets the person untick the second one: the inbox then imports CVs but sends nothing.
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 API_BASE = "https://gmail.googleapis.com/gmail/v1/users/me"
 SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
+SEND_LIMIT_REASONS = ("rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded", "quotaExceeded")
 TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 
 _transport: httpx.BaseTransport | None = None
@@ -51,6 +54,15 @@ class ReauthRequired(GmailError):
         super().__init__(message, retryable=False)
 
 
+class SendNotAllowed(GmailError):
+    """The inbox was connected without Google's permission to send e-mail; reconnecting it and allowing sending
+    fixes it. Reading is not affected."""
+
+    def __init__(self, message: str = "This inbox is not allowed to send e-mail. Reconnect it in Settings → Gmail "
+                                      "and allow sending."):
+        super().__init__(message, retryable=False)
+
+
 def redirect_uri() -> str:
     return get_settings().public_app_url.rstrip("/") + "/api/pipeline/gmail/callback"
 
@@ -60,7 +72,7 @@ def authorization_url(client_id: str, state: str, login_hint: str | None = None)
         "client_id": client_id,
         "redirect_uri": redirect_uri(),
         "response_type": "code",
-        "scope": SCOPE,
+        "scope": f"{SCOPE} {SEND_SCOPE}",
         "access_type": "offline",             # issue a refresh token
         "prompt": "select_account consent",   # pick the mailbox; always return a refresh token, also on reconnect
         "include_granted_scopes": "false",
@@ -154,26 +166,32 @@ class GmailClient:
     def __init__(self, token: Callable[[bool], str]):
         self._token = token
 
-    def _get(self, path: str, params: dict | None = None) -> dict:
+    def _call(self, method: str, path: str, params: dict | None = None, body: dict | None = None) -> httpx.Response:
         for attempt in (0, 1):
             headers = {"Authorization": f"Bearer {self._token(attempt == 1)}", "Accept": "application/json"}
             try:
                 with _http() as c:
-                    r = c.get(f"{API_BASE}{path}", params=params, headers=headers)
+                    r = c.request(method, f"{API_BASE}{path}", params=params, json=body, headers=headers)
             except httpx.HTTPError as exc:
                 raise GmailError(f"Could not reach Gmail: {exc.__class__.__name__}") from exc
-            if r.status_code == 401 and attempt == 0:
-                continue  # access token expired early, refresh once
-            break
-        if r.status_code == 200:
-            return r.json()
-        reason = ""
+            if r.status_code != 401 or attempt == 1:
+                return r
+            # 401 on the first try: the access token expired early; refresh it once.
+        raise AssertionError("unreachable")
+
+    @staticmethod
+    def _error(r: httpx.Response) -> tuple[str, str]:
         try:
             err = r.json().get("error", {})
-            reason = (err.get("errors") or [{}])[0].get("reason", "") or err.get("status", "")
-            message = err.get("message", "")
+            return (err.get("errors") or [{}])[0].get("reason", "") or err.get("status", ""), err.get("message", "")
         except (ValueError, AttributeError):
-            message = r.text[:200]
+            return "", r.text[:200]
+
+    def _get(self, path: str, params: dict | None = None) -> dict:
+        r = self._call("GET", path, params)
+        if r.status_code == 200:
+            return r.json()
+        reason, message = self._error(r)
         if r.status_code == 401:
             raise ReauthRequired("Gmail rejected the stored authorization. Reconnect Gmail in Settings.")
         if r.status_code == 403 and reason in ("insufficientPermissions", "PERMISSION_DENIED", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"):
@@ -190,20 +208,51 @@ class GmailClient:
     def profile_email(self) -> str:
         return str(self._get("/profile").get("emailAddress", "")).lower()
 
+    def list_page(self, query: str, page_token: str | None = None, page_size: int = 500) -> tuple[list[str], str | None]:
+        """One page of message ids matching ``query`` (newest first, as Gmail returns them) and the token of the
+        next page (None on the last page)."""
+        params: dict = {"q": query, "maxResults": max(1, min(500, page_size))}
+        if page_token:
+            params["pageToken"] = page_token
+        body = self._get("/messages", params)
+        ids = [m["id"] for m in body.get("messages", []) if m.get("id")]
+        return ids, body.get("nextPageToken") or None
+
     def list_message_ids(self, query: str, limit: int) -> list[str]:
         """Newest first, as Gmail returns them."""
         ids: list[str] = []
         token = None
         while len(ids) < limit:
-            params = {"q": query, "maxResults": min(500, limit - len(ids))}
-            if token:
-                params["pageToken"] = token
-            body = self._get("/messages", params)
-            ids += [m["id"] for m in body.get("messages", []) if m.get("id")]
-            token = body.get("nextPageToken")
+            page, token = self.list_page(query, token, limit - len(ids))
+            ids += page
             if not token:
                 break
         return ids
+
+    def send_raw(self, raw: bytes) -> str:
+        """Send one RFC 822 message from this inbox. Returns Gmail's id of the sent message."""
+        r = self._call("POST", "/messages/send", body={"raw": base64.urlsafe_b64encode(raw).decode("ascii")})
+        if r.status_code == 200:
+            return str(r.json().get("id") or "")
+        reason, message = self._error(r)
+        if r.status_code == 401:
+            raise ReauthRequired("Gmail rejected the stored authorization. Reconnect Gmail in Settings.")
+        if r.status_code == 403 and reason in ("insufficientPermissions", "PERMISSION_DENIED", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"):
+            raise SendNotAllowed()
+        if r.status_code == 403 and ("has not been used" in message or reason in ("accessNotConfigured", "SERVICE_DISABLED")):
+            raise GmailError("The Gmail API is not enabled in your Google Cloud project. Enable it, then wait a few minutes.",
+                             retryable=False)
+        if r.status_code in (429, 500, 502, 503, 504) or (r.status_code == 403 and reason in SEND_LIMIT_REASONS):
+            # Includes Gmail's daily sending limit (dailyLimitExceeded, userRateLimitExceeded): try again later.
+            raise GmailError(f"Gmail did not accept the e-mail for now ({r.status_code}{', ' + reason if reason else ''})")
+        raise GmailError(f"Gmail refused the e-mail ({r.status_code}): {message or reason}"[:300], retryable=False)
+
+    def find_sent(self, message_id_header: str) -> str | None:
+        """Gmail's id of a message this inbox sent with this Message-ID, or None. Before an e-mail is sent again
+        after an error, this tells whether the first try got through after all."""
+        mid = message_id_header.strip().strip("<>")
+        ids, _ = self.list_page(f"in:sent rfc822msgid:{mid}", page_size=1)
+        return ids[0] if ids else None
 
     def get_raw(self, message_id: str) -> RawMessage:
         body = self._get(f"/messages/{message_id}", {"format": "raw"})

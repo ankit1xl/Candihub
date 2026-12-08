@@ -38,7 +38,7 @@ function RecordName({ kind, id }: { kind: "candidate" | "job"; id: string }) {
 function Breadcrumb() {
   const { pathname, search } = useLocation();
   const { can } = useAuth();
-  const c = crumbFor(pathname, search, can("super_admin"));
+  const c = crumbFor(pathname, search, can);
   return (
     <nav aria-label="You are here" className="gh-crumbs">
       <span className="lvl">{c.section}</span>

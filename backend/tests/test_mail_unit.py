@@ -89,12 +89,13 @@ def google():
     gmail.set_transport(None)
 
 
-def test_authorization_url_requests_offline_read_only_access():
+def test_authorization_url_requests_offline_read_and_send_access():
     url = gmail.authorization_url("123-abc.apps.googleusercontent.com", "STATE")
     q = parse_qs(urlparse(url).query)
     assert url.startswith(gmail.AUTH_URL)
     # Google's account picker (several mailboxes) and consent every time (a refresh token is always issued).
-    assert q["scope"] == [gmail.SCOPE] and q["access_type"] == ["offline"] and q["prompt"] == ["select_account consent"]
+    # Read the inbox; send only rejection e-mails.
+    assert q["scope"] == [f"{gmail.SCOPE} {gmail.SEND_SCOPE}"] and q["access_type"] == ["offline"] and q["prompt"] == ["select_account consent"]
     assert q["state"] == ["STATE"] and q["redirect_uri"][0].endswith("/api/pipeline/gmail/callback")
     assert "login_hint" not in q
     # Reconnecting a mailbox preselects its address.

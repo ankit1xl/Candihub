@@ -255,15 +255,28 @@ class Worker:
 
     def _mailbox(self) -> None:
         """Gmail pipeline: every connected mailbox is checked every 2 minutes (or on "Check now"), each under its
-        own lock; a mailbox with a backlog gets another turn after the others."""
+        own lock; a mailbox with a backlog gets another turn after the others. Between those checks, "Fetch older
+        CVs" requests take one batch per turn, so a large fetch never holds up the new e-mails. Rejection e-mails
+        whose day has come go out in small batches too (at most every 30 seconds when there is nothing to send)."""
+        from app.mail import rejections
+        from app.mail.fetch import run_due
         from app.mail.poller import poll_once
 
         while not self._stop.is_set():
+            busy = False
             try:
                 poll_once()
             except Exception:  # noqa: BLE001 - keep polling after DB / network hiccups
                 log.exception("mailbox poll error")
-            self._stop.wait(5)
+            try:
+                busy = run_due()
+            except Exception:  # noqa: BLE001
+                log.exception("mailbox fetch error")
+            try:
+                busy = rejections.run_due() or busy
+            except Exception:  # noqa: BLE001
+                log.exception("rejection e-mail error")
+            self._stop.wait(0.5 if busy else 5)
 
     def start(self) -> None:
         search.install_index_hooks()  # documents processed here appear in global search at once

@@ -223,6 +223,8 @@ No accuracy figure is claimed until measured on your own data.
     | Job descriptions: create from text, upload, re-extract, confirm | 30 per 10 minutes |
     | Retrying failed CVs or processing jobs | 60 per 10 minutes |
     | Manual mailbox checks | 20 per 10 minutes |
+    | Fetch older CVs (starting one) | 10 per hour |
+    | Rejection e-mails: "Send me a test" | 10 per hour |
     | AI key checks with the provider (super admin) | 10 per 10 minutes |
     | Re-embedding everything (super admin) | 3 per hour |
   - Over a limit the API answers `429` with a `Retry-After` header and a message such as "Too many sign-in attempts
@@ -240,11 +242,20 @@ open job, so nobody has to click "Match".
 
 1. **Settings → Gmail** (super admin): follow the one-time Google Cloud steps shown on the page
    (enable the Gmail API, OAuth consent screen, a *Web application* OAuth client with the redirect URI
-   the page displays). Paste the Client ID / Client secret, save, click **Connect Gmail** and sign in
-   with the HR mailbox once. For a personal Gmail account set the consent screen to *In production*
-   (in *Testing* mode Google expires the access every 7 days).
+   the page displays). Paste the Client ID / Client secret as the shared Google app, save, click
+   **Add Gmail account** and sign in with the HR mailbox once. Up to 10 mailboxes can be connected.
+   - Set the consent screen to *Internal* while signed in to the Google Workspace that owns the mailbox:
+     no publishing or verification is needed. Add the scopes `gmail.readonly` and `gmail.send` (send is only used
+     for rejection e-mails).
+   - A mailbox in another Workspace can sign in with **its own Google app**: an *Internal* project in that
+     Workspace, whose Client ID / secret are entered when the mailbox is added (or later, with the key
+     button on the mailbox). Changing one mailbox's app, or the shared app, only signs out the mailboxes
+     that use it.
+   - Personal Gmail addresses cannot use *Internal*: set the consent screen to *External* and *In production*
+     (in *Testing* mode Google expires the access every 7 days).
 2. The backend stores the refresh token encrypted, renews the 1-hour access tokens itself and checks
-   the inbox **every 2 minutes** (read-only `gmail.readonly` scope, so nothing in the mailbox is changed).
+   the inbox **every 2 minutes** (`gmail.readonly` to read: nothing in the mailbox is changed, moved or deleted;
+   `gmail.send` only for rejection e-mails, see below).
 3. Each attachment is classified **without AI**: PDF/DOCX only → malware/format checks → text → CV
    likeness score (CV headings, contact details, date ranges, file name, application subject vs
    invoice / offer-letter / contract / job-description / brochure / cover-letter wording).
@@ -253,5 +264,67 @@ open job, so nobody has to click "Match".
 4. When a CV finishes processing it is scored against every confirmed job; when a job is confirmed
    every candidate is scored against it. Results are stored per (candidate, job) and shown on the
    **Pipeline** page, the job's scores page, the candidate profile and the dashboard.
+
+### Fetch older CVs
+
+A new inbox imports e-mails from the moment it is connected (or from its *Import e-mails received from* date). To bring
+in CVs that arrived before that, use **Fetch older CVs** at the top of the **Pipeline** page (recruiters and the super
+admin; the clock button on a mailbox in Settings → Gmail opens it with that inbox chosen).
+
+- **Choose the inbox and how many e-mails to check** (50, 100, 250, 500, 1,000, 2,000 or any number up to 2,000).
+  The dialog shows the start date and how many older e-mails were already checked.
+- **Only e-mails never checked before count.** Every e-mail is recorded once per inbox whatever its outcome (CV, no CV,
+  unreadable), and a fetch skips those records, newest first, going back from the start date. So "100" means 100 new
+  e-mails, every fetch reaches further back, and the strip says *No older e-mails left* when the inbox is done. E-mails
+  that failed before are tried again, up to 3 times. Only e-mails with a PDF, Word or e-mail attachment are listed.
+- **The same import path as new e-mail**: rule-based CV check, then the shared queue; a CV already on file is recognised
+  and costs no AI call. Old CVs appear in the list under the date they arrived and are scored like any other.
+- **In the background**: the worker checks 40 e-mails per turn between the regular 2-minute checks, under the same
+  per-inbox lock (an e-mail is never handled twice at once). The strip on the Pipeline page follows the counts e-mail by
+  e-mail and has a **Stop** button (what was imported stays). A restart carries on where it stopped. One fetch at a time
+  per inbox; at most 10 started per person per hour.
+- **The dates it covered**: each fetch shows when the e-mails it checked were received (*E-mails received Oct 17 to Dec 5,
+  2026*), so back-to-back fetches show they never overlap. The notification says the same; dates are shown in the
+  reader's own time zone.
+- **When it ends** the person who started it gets a notification. If the inbox is switched off, disconnected or removed,
+  the fetch stops and says why; if Gmail is briefly unavailable it waits a minute and tries again (it gives up after
+  about 15 minutes). Every start and stop is in the audit log (`gmail.fetch_started`, `gmail.fetch_cancelled`).
+- Code: `backend/app/mail/fetch.py`, table `mail_fetches` (migrations 012 and 013), API under `/api/pipeline/gmail/…/fetch-older`,
+  `frontend/src/components/FetchOlder.tsx`.
+
+### Rejection e-mails
+
+A polite e-mail to people whose CV scored low for the role they applied for, sent automatically a set number of days
+after the CV arrived. Recruiters and the super admin set it up in **Settings → Rejection e-mails**; it is off until
+someone switches it on.
+
+- **Who gets one**: the recruiter picks the score bands (*Weak*, *Partial*, *Good match*; *Strong* is never offered) and
+  the number of days (1 to 90, default 14). Only CVs received **after** it was switched on are included.
+- **The role**: the one a recruiter chose for that e-mail in the Pipeline, else an open role named word for word in the
+  e-mail subject (the longest title wins), else the open role the CV scores best for. The e-mail names that role.
+- **From and to**: a new e-mail (not a reply), from the inbox that received the CV, to the address the CV came from.
+  Plain text, with `Auto-Submitted: auto-generated` so autoresponders stay quiet.
+- **The template**: subject and message are editable, with fill-ins `{first_name}`, `{full_name}`, `{role}`,
+  `{company}`, `{applied_date}`, a live preview, *Default text* and **Send me a test** (goes to your own address, from an
+  inbox you pick, with sample details).
+- **Never sent** to: shortlisted, archived or deleted candidates; forwarded CVs; e-mails with CVs of several people or
+  none; no-reply addresses, your own inboxes, team members or your own company domain; anyone who already got one for
+  the same role (a database index makes a second one impossible, also with several workers).
+- **Decided again on the day**, with the latest scores, shortlists and settings. A CV still being read or scored waits
+  (up to 3 days past the due date).
+- **Recruiter control**: the Pipeline's detail panel shows each application's rejection e-mail (when, for which role,
+  why not) with **Don't send**, **Send as planned**, a role picker and **Try again**. Settings lists *Planned*, *Waiting*,
+  *Don't send*, *Sent*, *Failed* and *Not sent*, with the reason for each.
+- **Safe sending**: at most 300 per inbox per 24 hours (the rest wait), 20 per worker pass. Gmail errors are retried
+  after 5 minutes, 30 minutes, 2 hours and 6 hours; after 5 attempts it is marked *Failed* and recruiters get a
+  notification. Before a retry, Gmail's Sent folder is searched for the e-mail's Message-ID, so a lost answer from
+  Gmail never leads to a second e-mail.
+- **Sending permission**: inboxes connected before this feature, or whose owner did not tick *Send email on your
+  behalf*, show **Allow sending** in Settings → Gmail (sign in again). Until then their rejection e-mails wait (up to
+  30 days past the due date).
+- Every settings change, test e-mail and recruiter action is in the audit log (`rejection.*`).
+- Code: `backend/app/mail/rejections.py`, `backend/app/api/rejections.py`, table `mail_rejections` and
+  `mail_connections.can_send` (migration 014), `frontend/src/components/RejectionSettings.tsx` and
+  `RejectionPanel.tsx`.
 
 `PUBLIC_APP_URL` (backend/.env) must be the address users open the app at, because it forms the redirect URI.

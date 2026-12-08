@@ -24,6 +24,8 @@ Each e-mail is processed exactly once per mailbox (``mail_messages`` is unique o
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
@@ -66,7 +68,29 @@ def get_oauth_client(db: Session, create: bool = False) -> MailOAuthClient | Non
 
 
 def mailboxes(db: Session) -> list[MailConnection]:
-    return list(db.execute(select(MailConnection).order_by(MailConnection.created_at, MailConnection.id)).scalars())
+    """Every mailbox, oldest first. A mailbox still waiting for its first Google sign-in ("pending") is left out."""
+    return list(db.execute(select(MailConnection).where(MailConnection.status != "pending")
+                           .order_by(MailConnection.created_at, MailConnection.id)).scalars())
+
+
+def drop_stale_pending(db: Session, older_than: timedelta) -> int:
+    """Remove mailboxes that were being added with their own Google app but whose sign-in was never finished."""
+    stale = db.execute(select(MailConnection).where(MailConnection.status == "pending",
+                                                    MailConnection.created_at < now() - older_than)).scalars().all()
+    for c in stale:
+        db.delete(c)
+    return len(stale)
+
+
+def oauth_credentials(db: Session, conn: MailConnection | None) -> tuple[str, str] | None:
+    """The Client ID and (encrypted) secret that sign in this mailbox: its own Google app, else the shared one
+    (also for ``None``, a mailbox being added with the shared app). None when that app is incomplete."""
+    if conn is not None and conn.client_id:
+        return (conn.client_id, conn.client_secret_enc) if conn.client_secret_enc else None
+    app = get_oauth_client(db)
+    if app is None or not app.client_id or not app.client_secret_enc:
+        return None
+    return app.client_id, app.client_secret_enc
 
 
 def is_connected(conn: MailConnection | None) -> bool:
@@ -93,16 +117,16 @@ def access_token(connection_id: int, force_refresh: bool = False) -> str:
     """A valid access token for one mailbox; refreshed with its stored refresh token when expired."""
     with session_scope() as db:
         conn = db.get(MailConnection, connection_id)
-        app = get_oauth_client(db)
         if conn is None or not conn.refresh_token_enc:
             raise gmail.ReauthRequired("This mailbox is not connected")
-        if app is None or not app.client_id or not app.client_secret_enc:
+        creds = oauth_credentials(db, conn)
+        if creds is None:
             raise gmail.ReauthRequired("The Google Client ID and secret are missing. Enter them in Settings → Gmail.")
         if (not force_refresh and conn.access_token_enc and conn.access_token_expires
                 and conn.access_token_expires > now() + timedelta(seconds=90)):
             return crypto.decrypt(conn.access_token_enc)
         token, expires_in = gmail.refresh_access_token(
-            app.client_id, crypto.decrypt(app.client_secret_enc), crypto.decrypt(conn.refresh_token_enc))
+            creds[0], crypto.decrypt(creds[1]), crypto.decrypt(conn.refresh_token_enc))
         conn.access_token_enc = crypto.encrypt(token)
         conn.access_token_expires = now() + timedelta(seconds=max(60, expires_in))
         return token
@@ -151,19 +175,29 @@ def poll_once(connection_id: int | None = None) -> PollResult | None:
     return total
 
 
+@contextmanager
+def mailbox_lock(connection_id: int) -> Iterator[bool]:
+    """Hold the mailbox's lock while the block runs; yields False (and holds nothing) when another process has it.
+    The regular check and "Fetch older CVs" both read a mailbox only under this lock, so an e-mail is never handled
+    by two of them at once."""
+    with engine.connect() as lock_conn:
+        got = bool(lock_conn.execute(text("SELECT pg_try_advisory_lock(:k, :id)"),
+                                     {"k": LOCK_KEY, "id": int(connection_id)}).scalar())
+        lock_conn.commit()  # the session-level lock outlives the transaction
+        try:
+            yield got
+        finally:
+            if got:
+                lock_conn.execute(text("SELECT pg_advisory_unlock(:k, :id)"), {"k": LOCK_KEY, "id": int(connection_id)})
+                lock_conn.commit()
+
+
 def poll_mailbox(connection_id: int) -> PollResult | None:
     """Poll one mailbox if no other process is polling it. Returns None when skipped or failed."""
-    with engine.connect() as lock_conn:
-        got = lock_conn.execute(text("SELECT pg_try_advisory_lock(:k, :id)"),
-                                {"k": LOCK_KEY, "id": int(connection_id)}).scalar()
-        lock_conn.commit()  # the session-level lock outlives the transaction
+    with mailbox_lock(connection_id) as got:
         if not got:
             return None
-        try:
-            return _poll(connection_id)
-        finally:
-            lock_conn.execute(text("SELECT pg_advisory_unlock(:k, :id)"), {"k": LOCK_KEY, "id": int(connection_id)})
-            lock_conn.commit()
+        return _poll(connection_id)
 
 
 def _poll(connection_id: int) -> PollResult | None:

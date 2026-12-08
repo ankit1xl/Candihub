@@ -1,9 +1,9 @@
 /* featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Copy, Lock, Mail, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, History, Info, KeyRound, Lock, Mail, Pencil, Plus, RefreshCw, Send, ShieldCheck, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { ROLE_LABEL, roleLabel, useAuth } from "@/lib/auth";
 import type { GmailState, Mailbox, Paged, Role, User } from "@/lib/types";
@@ -13,6 +13,7 @@ import { listQuery, useListState } from "@/lib/listState";
 import { cn, formatDate, relativeTime } from "@/lib/utils";
 import { Avatar, Badge, Button, Card, CardBody, CardHeader, CountUp, Dialog, ErrorState, Input, Label, PageHeader, Select, Skeleton, Switch, Table, Tabs, Td, Th } from "@/components/ui";
 import { ScoringModelCard, useScoringModel } from "@/components/ScoringModel";
+import { RejectionSettings } from "@/components/RejectionSettings";
 import { FilterBar, NoMatches, Pagination, SearchInput } from "@/components/ListControls";
 import { describeFilters, ExportButton, exportParams } from "@/components/export/ExportDialog";
 
@@ -27,17 +28,21 @@ interface SettingsData {
   };
 }
 
-type TabKey = "platform" | "scoring" | "gmail" | "email" | "ai" | "uploads" | "retention" | "users" | "audit" | "account";
-const TAB_KEYS: TabKey[] = ["platform", "scoring", "gmail", "email", "ai", "uploads", "retention", "users", "audit", "account"];
+type TabKey = "platform" | "scoring" | "gmail" | "email" | "rejections" | "ai" | "uploads" | "retention" | "users" | "audit" | "account";
+const TAB_KEYS: TabKey[] = ["platform", "scoring", "gmail", "email", "rejections", "ai", "uploads", "retention", "users", "audit", "account"];
+const RECRUITER_TABS: TabKey[] = ["rejections", "account"];
 
 export default function SettingsPage() {
   const { can } = useAuth();
   const isAdmin = can("super_admin");
+  const isRecruiter = can("recruiter");
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab") as TabKey | null;
-  const tab: TabKey = isAdmin ? (requested && TAB_KEYS.includes(requested) ? requested : "platform") : "account";
+  const allowed = isAdmin ? TAB_KEYS : isRecruiter ? RECRUITER_TABS : (["account"] as TabKey[]);
+  const first = allowed[0]!;
+  const tab: TabKey = requested && allowed.includes(requested) ? requested : first;
   // A new tab starts with its own lists unfiltered.
-  const setTab = (next: TabKey) => setParams(next === "platform" ? {} : { tab: next });
+  const setTab = (next: TabKey) => setParams(next === first ? {} : { tab: next });
   const q = useQuery({ queryKey: ["settings"], queryFn: () => api.get<SettingsData>("/settings"), enabled: isAdmin });
 
   // Result of the Google sign-in redirect (/settings?tab=gmail&gmail=connected|denied|error&message=...).
@@ -47,7 +52,13 @@ export default function SettingsPage() {
     if (!outcome || handled.current === params.toString()) return;  // once, also under StrictMode
     handled.current = params.toString();
     const who = params.get("message");
-    if (outcome === "connected") toast.success(`${who || "Gmail"} connected. New CVs will be imported automatically.`);
+    const noSend = params.get("send") === "no";
+    if ((outcome === "connected" || outcome === "reconnected") && noSend) {
+      toast.warning(`${who || "Gmail"} ${outcome}, without permission to send`, {
+        description: "CVs are imported, but rejection e-mails cannot go out from it. Click Allow sending and tick “Send email on your behalf”",
+        duration: 12000,
+      });
+    } else if (outcome === "connected") toast.success(`${who || "Gmail"} connected. New CVs will be imported automatically.`);
     else if (outcome === "reconnected") toast.success(`${who || "Gmail"} reconnected.`);
     else if (outcome === "denied") toast.error("Gmail was not connected: access was not granted.");
     else toast.error(params.get("message") || "Gmail could not be connected.");
@@ -55,16 +66,19 @@ export default function SettingsPage() {
   }, [params, setParams]);
 
   const tabs: { value: TabKey; label: string }[] = isAdmin
-    ? [{ value: "platform", label: "Platform overview" }, { value: "scoring", label: "Scoring model" }, { value: "gmail", label: "Gmail" }, { value: "email", label: "Outgoing email" }, { value: "ai", label: "AI & processing" }, { value: "uploads", label: "Uploads" },
+    ? [{ value: "platform", label: "Platform overview" }, { value: "scoring", label: "Scoring model" }, { value: "gmail", label: "Gmail" }, { value: "email", label: "Outgoing email" },
+       { value: "rejections", label: "Rejection e-mails" }, { value: "ai", label: "AI & processing" }, { value: "uploads", label: "Uploads" },
        { value: "retention", label: "Data retention" }, { value: "users", label: "Users" }, { value: "audit", label: "Audit log" },
        { value: "account", label: "My account" }]
+    : isRecruiter ? [{ value: "rejections", label: "Rejection e-mails" }, { value: "account", label: "My account" }]
     : [{ value: "account", label: "My account" }];
 
   return (
     <>
-      <PageHeader title="Settings" description={isAdmin ? "Platform settings and accounts, managed by the super admin. Changes are recorded in the audit log" : "Your account. Platform settings are managed by the super admin"} actions={tabs.length > 1 ? undefined : <Tabs value={tab} onChange={setTab} items={tabs} />} />
+      <PageHeader title="Settings" description={isAdmin ? "Platform settings and accounts, managed by the super admin. Changes are recorded in the audit log"
+        : isRecruiter ? "Rejection e-mails and your account. Platform settings are managed by the super admin" : "Your account. Platform settings are managed by the super admin"} actions={tabs.length > 1 ? undefined : <Tabs value={tab} onChange={setTab} items={tabs} />} />
       {tabs.length > 1 && <SectionSwitcher value={tab} onChange={setTab} items={tabs} />}
-      {tab === "account" || !isAdmin ? <Account /> : tab === "platform" ? <PlatformOverview /> : tab === "gmail" ? <GmailSettings /> : tab === "email" ? <MailSettingsCard /> : q.isError ? <ErrorState error={q.error} /> : !q.data ? <Skeleton className="h-80" /> : (
+      {tab === "account" ? <Account /> : tab === "rejections" ? <RejectionSettings /> : !isAdmin ? <Account /> : tab === "platform" ? <PlatformOverview /> : tab === "gmail" ? <GmailSettings /> : tab === "email" ? <MailSettingsCard /> : q.isError ? <ErrorState error={q.error} /> : !q.data ? <Skeleton className="h-80" /> : (
         <>
           {tab === "scoring" && <ScoringInfo />}
           {tab === "ai" && <AISettings data={q.data} />}
@@ -120,12 +134,17 @@ function toLocalInput(iso: string | null): string {
 
 function GmailSettings() {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const q = useQuery({ queryKey: ["gmail"], queryFn: () => api.get<GmailState>("/pipeline/gmail"), refetchInterval: 15000 });
   const now = useNow(15000);
   const [clientId, setClientId] = useState("");
   const [secret, setSecret] = useState("");
   const [editing, setEditing] = useState<Mailbox | null>(null);
   const [removing, setRemoving] = useState<Mailbox | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [appFor, setAppFor] = useState<Mailbox | null>(null);
+  const [confirmShared, setConfirmShared] = useState(false);
+  const [guide, setGuide] = useState(false);
   const loadedClient = useRef<string | null>(null);
   useEffect(() => {
     // Fill the Client ID once per value from the server; never overwrite what is being typed.
@@ -141,12 +160,26 @@ function GmailSettings() {
   const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Request failed");
   const saveCreds = useMutation({
     mutationFn: () => api.put<GmailState>("/pipeline/gmail/credentials", { client_id: clientId.trim(), client_secret: secret.trim() || null }),
-    onSuccess: (g) => { setSecret(""); qc.setQueryData(["gmail"], g); refresh(); toast.success("Google credentials saved"); },
+    onSuccess: (g) => { setSecret(""); setConfirmShared(false); qc.setQueryData(["gmail"], g); refresh(); toast.success("Google credentials saved"); },
     onError: fail,
   });
+  // A mailbox id reconnects it; null adds one with the shared app; a Client ID and secret add one with its own app.
   const connect = useMutation({
-    mutationFn: (mailboxId: number | null) => api.post<{ auth_url: string }>("/pipeline/gmail/connect", mailboxId ? { mailbox_id: mailboxId } : {}),
+    mutationFn: (v: number | null | OwnApp) =>
+      api.post<{ auth_url: string }>("/pipeline/gmail/connect", typeof v === "number" ? { mailbox_id: v } : v ?? {}),
     onSuccess: (r) => window.location.assign(r.auth_url),
+    onError: fail,
+  });
+  const saveApp = useMutation({
+    mutationFn: ({ id, body }: { id: number; body: { client_id: string | null; client_secret?: string | null }; reconnect: boolean }) =>
+      api.put<GmailState>(`/pipeline/gmail/mailboxes/${id}/google-app`, body),
+    onSuccess: (g, v) => {
+      qc.setQueryData(["gmail"], g);
+      refresh();
+      setAppFor(null);
+      if (v.reconnect) connect.mutate(v.id);  // straight on to Google to sign in with the new app
+      else toast.success("Google app saved");
+    },
     onError: fail,
   });
   const update = useMutation({
@@ -170,27 +203,37 @@ function GmailSettings() {
   if (!q.data) return <Skeleton className="h-80" />;
   const g = q.data;
   const full = g.mailboxes.length >= g.max_mailboxes;
+  // Mailboxes signed in with the shared app: a different shared Client ID signs them out.
+  const onShared = g.mailboxes.filter((m) => !m.own_app && m.connected);
+  const sharedChanging = !!g.client_id && !!clientId.trim() && clientId.trim() !== g.client_id;
   const copy = () => navigator.clipboard?.writeText(g.redirect_uri).then(() => toast.success("Redirect URI copied"));
   const interval = g.poll_interval_seconds || 120;
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div>
       <div className="space-y-6">
         <Card>
           <CardHeader title="Connected mailboxes"
-            description={`Read-only access: e-mails are never changed, moved or deleted. Each mailbox is checked every ${Math.round(interval / 60)} minutes and every CV found goes into one shared queue`}
+            description={`E-mails are never changed, moved or deleted; the only e-mails sent are rejection e-mails, when switched on. Each mailbox is checked every ${Math.round(interval / 60)} minutes and every CV found goes into one shared queue`}
             action={
-              <Button size="sm" disabled={!g.configured || full} loading={connect.isPending && connect.variables === null}
-                title={!g.configured ? "Save the Google credentials first" : full ? `At most ${g.max_mailboxes} mailboxes` : undefined}
-                onClick={() => connect.mutate(null)}>
-                <Plus className="h-3.5 w-3.5" /> Add Gmail account
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <Button variant="ghost" size="icon" aria-label="Google setup guide" title="Google setup guide" onClick={() => setGuide(true)}>
+                  <Info className="h-4 w-4" />
+                </Button>
+                <Button size="sm" disabled={full} title={full ? `At most ${g.max_mailboxes} mailboxes` : undefined}
+                  onClick={() => setAdding(true)}>
+                  <Plus className="h-3.5 w-3.5" /> Add Gmail account
+                </Button>
+              </div>
             } />
           {g.mailboxes.length === 0 ? (
             <CardBody className="pt-1">
               <div className="flex items-center gap-3 rounded-lg bg-sunken px-4 py-3 text-[0.8125rem] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
                 <Mail className="h-4 w-4 shrink-0" />
-                {g.configured ? "No mailbox yet. Click Add Gmail account and sign in with the HR mailbox" : "Save your Google credentials below, then add the HR mailbox"}
+                <span className="flex-1">No mailbox yet. Click Add Gmail account and sign in with the HR mailbox</span>
+                <button type="button" onClick={() => setGuide(true)} className="shrink-0 font-medium text-foreground underline-offset-2 hover:underline">
+                  Setup guide
+                </button>
               </div>
             </CardBody>
           ) : (
@@ -208,10 +251,13 @@ function GmailSettings() {
                       </p>
                       <p className="mt-0.5 text-xs text-faint">
                         {[st.label, st.live ? agoText(st.since) : null, `${m.cvs_imported} CV${m.cvs_imported === 1 ? "" : "s"}`,
-                          m.import_since ? `from ${formatDate(m.import_since)}` : null].filter(Boolean).join(" · ")}
+                          m.import_since ? `from ${formatDate(m.import_since)}` : null, m.own_app ? "Own Google app" : null].filter(Boolean).join(" · ")}
                       </p>
                       {m.last_error && (m.status !== "connected" || !m.connected) && (
                         <p className={cn("mt-1 text-xs [overflow-wrap:anywhere]", m.status === "reauth_required" ? "text-destructive" : "text-warning")}>{m.last_error}</p>
+                      )}
+                      {m.connected && !m.can_send && (
+                        <p className="mt-1 text-xs text-warning">Not allowed to send: rejection e-mails cannot go out from it. Click Allow sending</p>
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 max-sm:w-full max-sm:flex-nowrap max-sm:pl-6">
@@ -222,12 +268,24 @@ function GmailSettings() {
                           <span className="mr-1 text-xs text-muted-foreground sm:w-13">{m.enabled ? "On" : "Paused"}</span>
                           <Button variant="ghost" size="sm" disabled={!m.enabled} loading={check.isPending && busy(check.variables)}
                             onClick={() => check.mutate(m.id)}><RefreshCw className="h-3.5 w-3.5" /> Check now</Button>
+                          <Button variant="ghost" size="icon" disabled={!m.enabled} aria-label={`Fetch older CVs from ${m.email}`}
+                            title={m.enabled ? "Fetch older CVs" : "Switch the inbox on to fetch older CVs"}
+                            onClick={() => navigate(`/pipeline?fetch=${m.id}`)}><History className="h-3.5 w-3.5" /></Button>
+                          {!m.can_send && (
+                            <Button variant="outline" size="sm" disabled={!g.configured && !m.own_app} loading={connect.isPending && busy(connect.variables)}
+                              title="Sign in again and allow sending, for rejection e-mails" onClick={() => connect.mutate(m.id)}>
+                              <Send className="h-3.5 w-3.5" /> Allow sending
+                            </Button>
+                          )}
                         </>
                       ) : (
-                        <Button size="sm" disabled={!g.configured} loading={connect.isPending && busy(connect.variables)}
+                        <Button size="sm" disabled={!g.configured && !m.own_app} loading={connect.isPending && busy(connect.variables)}
+                          title={!g.configured && !m.own_app ? "Save the shared Google app or give this mailbox its own" : undefined}
                           onClick={() => connect.mutate(m.id)}><Mail className="h-3.5 w-3.5" /> Reconnect</Button>
                       )}
-                      <Button variant="ghost" size="icon" className="max-sm:ml-auto" aria-label={`Edit ${m.email}`} onClick={() => setEditing(m)}><Pencil className="h-3.5 w-3.5" /></Button>
+                      <Button variant="ghost" size="icon" className="max-sm:ml-auto" aria-label={`Google app for ${m.email}`} title="Google app"
+                        onClick={() => setAppFor(m)}><KeyRound className="h-3.5 w-3.5" /></Button>
+                      <Button variant="ghost" size="icon" aria-label={`Edit ${m.email}`} onClick={() => setEditing(m)}><Pencil className="h-3.5 w-3.5" /></Button>
                       <Button variant="ghost" size="icon" aria-label={`Remove ${m.email}`} className="text-faint hover:text-destructive"
                         onClick={() => setRemoving(m)}><Trash2 className="h-3.5 w-3.5" /></Button>
                     </div>
@@ -240,7 +298,8 @@ function GmailSettings() {
         </Card>
 
         <Card>
-          <CardHeader title="Google app credentials" description="One Google Cloud OAuth client signs in every mailbox above" />
+          <CardHeader title="Shared Google app"
+            description="One Client ID and secret that every mailbox can use, unless it has its own. Best when your mailboxes are on the same company domain" />
           <CardBody className="space-y-4 pt-1 text-sm">
             <div>
               <Label htmlFor="gcid">Client ID</Label>
@@ -259,33 +318,56 @@ function GmailSettings() {
                 <Button variant="outline" size="icon" aria-label="Copy redirect URI" onClick={copy}><Copy className="h-4 w-4" /></Button>
               </div>
             </div>
-            {g.mailboxes.some((m) => m.connected) && clientId.trim() && g.client_id && clientId.trim() !== g.client_id && (
+            {sharedChanging && onShared.length > 0 && (
               <p className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                A different Client ID disconnects every mailbox; each one then has to be reconnected
+                A different Client ID signs out {onShared.length === 1 ? "1 mailbox" : `${onShared.length} mailboxes`} that {onShared.length === 1 ? "uses" : "use"} this app; each one then has to be reconnected.
+                Mailboxes with their own Google app are not affected
               </p>
             )}
             <div className="flex justify-end">
               <Button variant="outline" disabled={!clientId.trim() || (!secret.trim() && !g.has_client_secret)} loading={saveCreds.isPending}
-                onClick={() => saveCreds.mutate()}>Save credentials</Button>
+                onClick={() => (sharedChanging && onShared.length > 0 ? setConfirmShared(true) : saveCreds.mutate())}>Save credentials</Button>
             </div>
           </CardBody>
         </Card>
       </div>
 
-      <Card className="h-fit">
-        <CardHeader title="One-time Google setup" description="About 10 minutes, done once by the super admin" />
-        <CardBody>
-          <ol className="list-decimal space-y-2.5 pl-4 text-xs leading-relaxed text-muted-foreground">
+      <Dialog open={guide} onClose={() => setGuide(false)} title="One-time Google setup" wide
+        description="About 10 minutes, done once by the super admin"
+        footer={<Button variant="outline" onClick={() => setGuide(false)}>Close</Button>}>
+          <ol className="list-decimal space-y-2.5 pl-4 text-[0.8125rem] leading-relaxed text-muted-foreground">
             <li>Open <strong className="text-foreground">console.cloud.google.com</strong>, create a project, then go to <em>APIs &amp; Services → Library</em> and enable the <strong className="text-foreground">Gmail API</strong>.</li>
-            <li>Open <em>OAuth consent screen</em>. Choose <strong className="text-foreground">Internal</strong> for a Google Workspace account, or <strong className="text-foreground">External</strong> for personal Gmail accounts. Add the scope <code className="text-foreground">gmail.readonly</code>.</li>
-            <li>External only: click <strong className="text-foreground">Publish app</strong> so the status is <em>In production</em>. In “Testing” mode Google expires the access every 7 days. Google shows an “unverified app” notice once per mailbox: choose <em>Advanced → Continue</em>.</li>
-            <li>Open <em>Credentials → Create credentials → OAuth client ID</em>, type <strong className="text-foreground">Web application</strong>, and add the redirect URI shown on the left under <em>Authorized redirect URIs</em>.</li>
-            <li>Paste the Client ID and Client secret here and save. Then click <strong className="text-foreground">Add Gmail account</strong> and sign in with an HR mailbox. Repeat for every mailbox that receives CVs, up to {g.max_mailboxes}.</li>
+            <li>Open <em>OAuth consent screen</em> and choose <strong className="text-foreground">Internal</strong>, while signed in to the Google Workspace that owns the mailbox. Internal needs no publishing and no verification. Add the scopes <code className="text-foreground">gmail.readonly</code> and <code className="text-foreground">gmail.send</code> (send is only used for rejection e-mails).</li>
+            <li>Open <em>Credentials → Create credentials → OAuth client ID</em>, type <strong className="text-foreground">Web application</strong>, and add this redirect URI under <em>Authorized redirect URIs</em>:
+              <button type="button" onClick={copy} className="mt-1.5 flex w-full items-center gap-2 rounded-md bg-sunken px-2.5 py-1.5 text-left font-mono text-xs text-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-hover">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{g.redirect_uri}</span>
+                <Copy className="h-3.5 w-3.5 shrink-0 text-faint" aria-hidden />
+                <span className="sr-only">Copy redirect URI</span>
+              </button>
+            </li>
+            <li>Mailboxes in one Workspace: save the Client ID and secret as the shared Google app. A mailbox in another Workspace: repeat steps 1 to 3 signed in to that Workspace, and enter that Client ID and secret when you add the mailbox (<em>Its own Google app</em>).</li>
+            <li>Then click <strong className="text-foreground">Add Gmail account</strong> and sign in with an HR mailbox. Repeat for every mailbox that receives CVs, up to {g.max_mailboxes}.</li>
+            <li>Personal Gmail addresses cannot use Internal: choose <strong className="text-foreground">External</strong> and click <strong className="text-foreground">Publish app</strong> so the status is <em>In production</em> (in “Testing” Google ends the access every 7 days). Google then shows an “unverified app” notice once per mailbox: choose <em>Advanced → Continue</em>.</li>
           </ol>
-        </CardBody>
-      </Card>
+      </Dialog>
 
+      <AddMailbox open={adding} g={g} onClose={() => setAdding(false)} busy={connect.isPending && typeof connect.variables !== "number"}
+        onContinue={(own) => connect.mutate(own)} />
+      <MailboxApp mailbox={appFor} g={g} onClose={() => setAppFor(null)} saving={saveApp.isPending || connect.isPending}
+        onSave={(m, body, reconnect) => saveApp.mutate({ id: m.id, body, reconnect })} />
+      <Dialog open={confirmShared} onClose={() => setConfirmShared(false)} title="Change the shared Client ID?"
+        description="Google ties each sign-in to the app that made it"
+        footer={<>
+          <Button variant="outline" onClick={() => setConfirmShared(false)}>Cancel</Button>
+          <Button variant="destructive" loading={saveCreds.isPending} onClick={() => saveCreds.mutate()}>Save and sign them out</Button>
+        </>}>
+        <p className="text-sm leading-relaxed text-muted-foreground">These mailboxes stop importing until you reconnect them:</p>
+        <ul className="mt-2 space-y-1 text-sm font-medium">
+          {onShared.map((m) => <li key={m.id} className="[overflow-wrap:anywhere]">{m.email}</li>)}
+        </ul>
+        <p className="mt-3 text-xs text-faint">Mailboxes with their own Google app keep working.</p>
+      </Dialog>
       <EditMailbox mailbox={editing} onClose={() => setEditing(null)} saving={update.isPending}
         onSave={(id, body) => update.mutate({ id, body }, { onSuccess: () => setEditing(null) })} />
       <Dialog open={!!removing} onClose={() => setRemoving(null)} title={`Remove ${removing?.email ?? "mailbox"}`}
@@ -300,6 +382,169 @@ function GmailSettings() {
         </p>
       </Dialog>
     </div>
+  );
+}
+
+interface OwnApp {
+  client_id: string;
+  client_secret: string;
+}
+type AppChoice = "shared" | "own";
+
+/** Which Google app signs a mailbox in: the shared one, or its own Client ID and secret (another Workspace). */
+function AppFields({ g, choice, onChoice, clientId, onClientId, secret, onSecret, secretSaved }: {
+  g: GmailState;
+  choice: AppChoice;
+  onChoice: (c: AppChoice) => void;
+  clientId: string;
+  onClientId: (v: string) => void;
+  secret: string;
+  onSecret: (v: string) => void;
+  secretSaved?: boolean;
+}) {
+  const copy = () => navigator.clipboard?.writeText(g.redirect_uri).then(() => toast.success("Redirect URI copied"));
+  return (
+    <div className="space-y-4">
+      <div role="radiogroup" aria-label="Google app" className="grid gap-2 sm:grid-cols-2">
+        <label className="xp-choice">
+          <input type="radio" name="gapp" className="xp-sr-input" checked={choice === "shared"} disabled={!g.configured}
+            onChange={() => onChoice("shared")} />
+          <span className="min-w-0 flex-1">
+            <span className="xp-choice-title block text-[0.8125rem]">Shared Google app</span>
+            <span className="block text-xs text-faint">{g.configured ? "The one saved on this page" : "None saved yet"}</span>
+          </span>
+        </label>
+        <label className="xp-choice">
+          <input type="radio" name="gapp" className="xp-sr-input" checked={choice === "own"} onChange={() => onChoice("own")} />
+          <span className="min-w-0 flex-1">
+            <span className="xp-choice-title block text-[0.8125rem]">Its own Google app</span>
+            <span className="block text-xs text-faint">For a mailbox in another Workspace</span>
+          </span>
+        </label>
+      </div>
+      <div aria-live="polite" className="flex items-start gap-2.5 rounded-lg bg-sunken px-3 py-2.5 text-xs leading-relaxed text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-faint" aria-hidden />
+        {choice === "shared" ? (
+          <p>
+            <strong className="font-medium text-foreground">Shared Google app:</strong> one Client ID and secret, saved once under
+            “Shared Google app” on this page, used by every mailbox that picks it. Choose this when the mailbox is on the same
+            company domain as the others, for example hr@company.com and careers@company.com.
+          </p>
+        ) : (
+          <p>
+            <strong className="font-medium text-foreground">Its own Google app:</strong> a separate Client ID and secret just for this
+            mailbox. Choose this when the mailbox is on a different company domain, for example hr@company.com and hr@company-two.com.
+            Someone from that domain creates the app in Google Cloud and sets it to <em>Internal</em>: no publishing, no verification
+            and no “unverified app” warning.
+          </p>
+        )}
+      </div>
+      {choice === "own" && (
+        <>
+          <div>
+            <Label htmlFor="ogcid">Client ID</Label>
+            <Input id="ogcid" value={clientId} placeholder="1234567890-abc123.apps.googleusercontent.com" autoComplete="off"
+              onChange={(e) => onClientId(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="ogcs" hint={secretSaved ? "(saved, leave empty to keep it)" : undefined}>Client secret</Label>
+            <Input id="ogcs" type="password" value={secret} autoComplete="new-password"
+              placeholder={secretSaved ? "••••••••••••••••" : "GOCSPX-..."} onChange={(e) => onSecret(e.target.value)} />
+          </div>
+          <p className="text-xs leading-relaxed text-faint">
+            In that Google Cloud project, set the consent screen to <em>Internal</em> and add this redirect URI to the OAuth client:
+            <button type="button" onClick={copy} className="mt-1 flex w-full items-center gap-2 rounded-md bg-sunken px-2.5 py-1.5 text-left font-mono text-[0.6875rem] text-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-hover">
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{g.redirect_uri}</span>
+              <Copy className="h-3.5 w-3.5 shrink-0 text-faint" aria-hidden />
+              <span className="sr-only">Copy redirect URI</span>
+            </button>
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function AddMailbox({ open, g, onClose, onContinue, busy }: {
+  open: boolean;
+  g: GmailState;
+  onClose: () => void;
+  onContinue: (own: OwnApp | null) => void;
+  busy: boolean;
+}) {
+  const [choice, setChoice] = useState<AppChoice>("shared");
+  const [clientId, setClientId] = useState("");
+  const [secret, setSecret] = useState("");
+  const configured = g.configured;
+  useEffect(() => {
+    if (open) {
+      setChoice(configured ? "shared" : "own");
+      setClientId("");
+      setSecret("");
+    }
+  }, [open, configured]);
+  if (!open) return null;
+  const ready = choice === "shared" ? g.configured : !!clientId.trim() && !!secret.trim();
+  return (
+    <Dialog open onClose={onClose} title="Add Gmail account"
+      description="Google then asks you to pick the mailbox and allow reading it and sending e-mail (only used for rejection e-mails)"
+      footer={<>
+        <Button variant="outline" onClick={onClose}>Cancel</Button>
+        <Button disabled={!ready} loading={busy}
+          onClick={() => onContinue(choice === "own" ? { client_id: clientId.trim(), client_secret: secret.trim() } : null)}>
+          Continue to Google
+        </Button>
+      </>}>
+      <AppFields g={g} choice={choice} onChoice={setChoice} clientId={clientId} onClientId={setClientId} secret={secret} onSecret={setSecret} />
+    </Dialog>
+  );
+}
+
+/** Give one mailbox its own Google app, change it, or move it back to the shared one. */
+function MailboxApp({ mailbox, g, onClose, onSave, saving }: {
+  mailbox: Mailbox | null;
+  g: GmailState;
+  onClose: () => void;
+  onSave: (m: Mailbox, body: { client_id: string | null; client_secret?: string | null }, reconnect: boolean) => void;
+  saving: boolean;
+}) {
+  const [choice, setChoice] = useState<AppChoice>("shared");
+  const [clientId, setClientId] = useState("");
+  const [secret, setSecret] = useState("");
+  useEffect(() => {
+    if (mailbox) {
+      setChoice(mailbox.own_app ? "own" : "shared");
+      setClientId(mailbox.client_id ?? "");
+      setSecret("");
+    }
+  }, [mailbox]);
+  if (!mailbox) return null;
+  const own = choice === "own";
+  const current = mailbox.own_app ? mailbox.client_id : g.client_id;
+  const next = own ? clientId.trim() : g.client_id;
+  const changesApp = next !== current;  // the sign-in belongs to the old app: sign in again
+  const ready = own ? !!clientId.trim() && (!!secret.trim() || mailbox.own_app) : g.configured;
+  const unchanged = own === mailbox.own_app && !changesApp && !secret.trim();
+  const reconnect = changesApp || !mailbox.connected;
+  return (
+    <Dialog open onClose={onClose} title={`Google app for ${mailbox.email}`}
+      description="The Google Cloud OAuth client this mailbox signs in with"
+      footer={<>
+        <Button variant="outline" onClick={onClose}>Cancel</Button>
+        <Button disabled={!ready || unchanged} loading={saving}
+          onClick={() => onSave(mailbox, own ? { client_id: clientId.trim(), client_secret: secret.trim() || null } : { client_id: null }, reconnect)}>
+          {reconnect ? "Save and reconnect" : "Save"}
+        </Button>
+      </>}>
+      <AppFields g={g} choice={choice} onChoice={setChoice} clientId={clientId} onClientId={setClientId}
+        secret={secret} onSecret={setSecret} secretSaved={mailbox.own_app} />
+      {changesApp && mailbox.connected && (
+        <p className="mt-4 flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          A different app signs this mailbox out. Google opens next so you can sign in to {mailbox.email} again
+        </p>
+      )}
+    </Dialog>
   );
 }
 

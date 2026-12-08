@@ -26,7 +26,7 @@ export const LEGAL_OPERATOR: { name: string | null; address: string | null; emai
   law: null, // the law that governs the terms, for example "England and Wales"
 };
 
-export const LEGAL_UPDATED = "1 December 2026";
+export const LEGAL_UPDATED = "7 December 2026";
 
 export type LegalDoc = "privacy" | "terms" | "cookies";
 export const LEGAL_ORDER: LegalDoc[] = ["privacy", "terms", "cookies"];
@@ -166,14 +166,26 @@ const privacy: LegalPageContent = {
           </ul>
           <h3>CVs that arrive by e-mail</h3>
           <p>
-            If an HR Gmail inbox is connected, {APP_NAME} checks it every 2 minutes with read-only access and looks
-            only at messages that carry a PDF, Word or e-mail file. For those messages it stores the sender's name
+            If an HR Gmail inbox is connected, {APP_NAME} checks it every 2 minutes and looks only at messages that
+            carry a PDF, Word or e-mail file. It never changes, moves or deletes messages in the inbox. For those messages it stores the sender's name
             and address, the subject, the time received and details of each attachment. The body of the e-mail is
             not stored.
           </p>
           <p>
+            A recruiter can also ask {APP_NAME} to check a number of older messages, received before the inbox was
+            connected. Those are read in the same way, and each message is only ever read once.
+          </p>
+          <p>
             Attachments that are CVs are imported. For messages that turn out not to contain a CV, the sender and
             subject are removed after 90 days.
+          </p>
+          <h3>Rejection e-mails</h3>
+          <p>
+            If a recruiter switches rejection e-mails on, a candidate whose CV scored low for the role they applied
+            for gets one short e-mail, a set number of days after their CV arrived. It is sent from the inbox that
+            received the CV to the address the CV came from, and says that they were not selected for that role.
+            {APP_NAME} records when it was sent, to which address and for which role, so nobody gets it twice.
+            Shortlisted candidates do not get one, and a recruiter can stop any of them before it is sent.
           </p>
         </>
       ),
@@ -216,6 +228,7 @@ const privacy: LegalPageContent = {
             <li>To show recruiters a ranked list with the evidence for each score, and to let them search.</li>
             <li>To keep accounts secure and to keep a record of who accessed candidate data.</li>
             <li>To send the e-mails the service needs: sign-in codes, sign-in notices and "export ready" messages.</li>
+            <li>When a recruiter has switched them on: to tell candidates who were not selected for a role.</li>
           </ul>
           <h3>Scores are an aid, not a decision</h3>
           <p>
@@ -244,7 +257,7 @@ const privacy: LegalPageContent = {
                 </>,
                 "To turn a CV or a job description into structured data, once per document",
               ],
-              ["Google (Gmail)", "Nothing is sent. Messages are read from the connected HR inbox with read-only access.", "To import CVs that arrive by e-mail"],
+              ["Google (Gmail)", "Messages are read from the connected HR inbox. When rejection e-mails are on: the candidate's name, address and the role, in the rejection e-mail sent from that inbox.", "To import CVs that arrive by e-mail, and to send rejection e-mails"],
               ["E-mail delivery", "The account holder's e-mail address and the message", "To send sign-in codes and notices"],
               ["Hosting", "Everything stored by the site", "To run the database and keep the files"],
             ]}
@@ -281,8 +294,8 @@ const privacy: LegalPageContent = {
             ]}
           />
           <p>
-            Deleting a candidate removes the profile, the CV files, the extracted text, the embeddings, the scores
-            and the shortlist entries. A record that a deletion happened stays in the audit log, and the identifier
+            Deleting a candidate removes the profile, the CV files, the extracted text, the embeddings, the scores,
+            the shortlist entries and the record of any rejection e-mail. A record that a deletion happened stays in the audit log, and the identifier
             of the original e-mail is kept so the same message is not imported again.
           </p>
         </>

@@ -310,6 +310,10 @@ export interface Mailbox {
   id: number;
   email: string | null;
   label: string | null;
+  /** Signs in with its own Google app (Client ID) instead of the shared one. */
+  own_app: boolean;
+  /** Its own Client ID; only for the super admin. */
+  client_id: string | null;
   status: GmailStatus;
   /** Has a working sign-in (not waiting to be reconnected). */
   connected: boolean;
@@ -322,10 +326,13 @@ export interface Mailbox {
   connected_at: string | null;
   /** CVs received through this mailbox. */
   cvs_imported: number;
+  /** Was allowed to send e-mail (rejection e-mails) when it was last connected. */
+  can_send: boolean;
 }
 
-/** The Google app and every connected mailbox (Settings → Gmail). */
+/** The shared Google app and every connected mailbox (Settings → Gmail). */
 export interface GmailState {
+  /** The shared Google app has a Client ID and secret. */
   configured: boolean;
   /** Only for the super admin. */
   client_id: string | null;
@@ -336,9 +343,62 @@ export interface GmailState {
   mailboxes: Mailbox[];
 }
 
+export type MailFetchStatus = "queued" | "running" | "completed" | "cancelled" | "failed";
+
+/** "Fetch older CVs": one request to check a number of older e-mails of one inbox. */
+export interface MailFetch {
+  id: number;
+  mailbox_id: number | null;
+  mailbox: string;
+  /** Name of the person who asked for it. */
+  requested_by: string | null;
+  /** E-mails to check (never checked before). */
+  requested: number;
+  /** Only e-mails received before this: the date the inbox started importing. */
+  received_before: string;
+  /** The oldest e-mail date reached so far. */
+  reached: string | null;
+  /** Dates of the oldest and newest e-mails it checked; null until the first one is checked. */
+  oldest: string | null;
+  newest: string | null;
+  status: MailFetchStatus;
+  checked: number;
+  /** New CVs sent to processing. */
+  imported: number;
+  /** CVs already on file. */
+  duplicates: number;
+  /** E-mails without a CV attachment. */
+  no_cv: number;
+  /** E-mails that could not be read. */
+  failed: number;
+  /** No older e-mails left in the inbox. */
+  exhausted: boolean;
+  /** Why it stopped; while running, a temporary problem it is waiting out. */
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+/** What a fetch of one inbox would read (GET /pipeline/gmail/mailboxes/{id}/fetch-older). */
+export interface FetchOlderInfo {
+  mailbox_id: number;
+  received_before: string;
+  /** Older e-mails already checked: they are skipped. */
+  already_checked: number;
+  oldest_checked: string | null;
+  /** Why this inbox cannot be read now, or null. */
+  unavailable: string | null;
+  max_request: number;
+  active: MailFetch | null;
+  last: MailFetch | null;
+}
+
 export interface PipelineSummary {
   mailboxes: Mailbox[];
   poll_interval_seconds: number;
+  /** Fetches waiting or running, and those that finished in the last 30 minutes (newest first). */
+  fetches: MailFetch[];
   /** The flow of e-mailed attachments. *_today: what arrived today. */
   counts: {
     received_total: number; received_today: number;
@@ -352,6 +412,8 @@ export interface PipelineSummary {
 
 export interface PipelineCv {
   id: number;
+  /** The application e-mail it came in (one e-mail can carry several CVs). */
+  message_id: number;
   received_at: string | null;
   from_name: string | null;
   from_address: string | null;

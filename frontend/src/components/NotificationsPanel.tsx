@@ -1,8 +1,8 @@
 /* featureos:global-header@1.0.0 */
 import { useState, type ComponentType } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CircleCheck, Copy, FileWarning, MailPlus, MailWarning, Bell } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { CircleCheck, Copy, FileWarning, History, MailPlus, MailWarning, MailX, Bell } from "lucide-react";
+import { cn, formatDateRange } from "@/lib/utils";
 import { relativeTime, useMarkAllRead, useMarkRead, useNotificationList, type AppNotification, type NotificationFilter } from "@/lib/notifications";
 import { Button, Skeleton } from "./ui";
 
@@ -11,13 +11,18 @@ const KIND_ICON: Record<string, ComponentType<{ className?: string }>> = {
   cv_failed: FileWarning,
   possible_duplicate: Copy,
   inbox_attention: MailWarning,
+  inbox_fetch: History,
+  rejection_failed: MailX,
 };
 
 /** Bold parts are <b>; everything else is plain text (React escapes it). Never HTML from the server. */
 export function NotificationText({ n }: { n: AppNotification }) {
   return (
     <>
-      {n.parts.map((p, i) => (p.bold ? <b key={i} className="font-medium text-foreground">{p.text}</b> : <span key={i}>{p.text}</span>))}
+      {n.parts.map((p, i) => {
+        const text = p.date ? formatDateRange(p.date, p.until) : p.text;
+        return p.bold ? <b key={i} className="font-medium text-foreground">{text}</b> : <span key={i}>{text}</span>;
+      })}
     </>
   );
 }

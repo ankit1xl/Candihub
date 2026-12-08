@@ -68,6 +68,8 @@ POLICIES: dict[str, Policy] = {p.name: p for p in (
     _p("ai_retry", 60, 10 * MINUTES, "retries"),
     _p("jd_ai", 30, 10 * MINUTES, "job description requests"),
     _p("mailbox_check", 20, 10 * MINUTES, "mailbox checks"),
+    _p("mailbox_fetch", 10, 60 * MINUTES, "requests to fetch older CVs"),
+    _p("rejection_test", 10, 60 * MINUTES, "test e-mails"),
     _p("ai_key", 10, 10 * MINUTES, "API key checks"),
     _p("mail_check", 10, 10 * MINUTES, "mail server checks"),
     _p("reembed", 3, 60 * MINUTES, "re-embedding requests"),

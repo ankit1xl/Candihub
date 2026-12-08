@@ -7,8 +7,10 @@ ingestion → processing → AI not-a-CV safety net → automatic scoring agains
 """
 
 import base64
+import json
 import os
 from datetime import datetime, timedelta, timezone
+from email import message_from_bytes
 from email.message import EmailMessage
 from urllib.parse import parse_qs, urlparse
 
@@ -34,8 +36,13 @@ from tests.test_integration import JD, drain_queue, make_docx  # noqa: E402
 H = {"X-Requested-With": "XMLHttpRequest"}
 CLIENT_ID = "1234567890-testclient.apps.googleusercontent.com"
 CLIENT_SECRET = "GOCSPX-test-secret-value"
+# A second Google app: a mailbox of another Workspace organisation signs in with its own Client ID.
+OWN_ID = "5555555555-ownclient.apps.googleusercontent.com"
+OWN_SECRET = "GOCSPX-own-app-secret"
+CLIENTS = {CLIENT_ID: CLIENT_SECRET, OWN_ID: OWN_SECRET}
 HR = "hr@company.example.com"
 CAREERS = "careers@company.example.com"
+INFRA = "hr@infra.example.com"
 
 PAT = cv_fixture(
     "Pat Rivera", "pat@example.com", "+1 555 0101 100", "Python Developer",
@@ -102,6 +109,7 @@ class FakeBox:
         self.messages: dict[str, tuple[int, bytes]] = {}
         self.order: list[str] = []
         self.n = 0
+        self.sent: dict[str, str] = {}   # Gmail id -> Message-ID of the e-mails it sent
 
 
 class FakeGoogle:
@@ -112,10 +120,17 @@ class FakeGoogle:
         self.boxes: dict[str, FakeBox] = {}
         self.access_tokens: dict[str, str] = {}   # access token → account
         self.revoked: set[str] = set()            # accounts whose refresh token was revoked
+        self.issued_by: dict[str, str] = {}       # account → Client ID that issued its refresh token
         self.fail_list: set[str] = set()          # accounts whose message list fails (503)
         self.refreshes = 0
         self.revoke_calls = 0
         self.raw_fetches = 0
+        self.list_calls = 0
+        self.fail_raw: set[str] = set()           # message ids whose download fails (503)
+        self.sent: list[tuple[str, bytes]] = []   # (account, raw e-mail) sent through the API
+        self.send_errors: list[tuple[int, str]] = []   # the next sends answer with these (status, reason), in turn
+        self.lost_replies = 0                     # the next sends go out, but the answer is lost (503)
+        self.no_send: set[str] = set()            # accounts without the gmail.send permission
         self.n = 0
 
     def box(self, account: str) -> FakeBox:
@@ -140,7 +155,8 @@ class FakeGoogle:
         url = str(r.url)
         if url.startswith(gmail.TOKEN_URL):
             form = parse_qs(r.content.decode())
-            if form["client_id"] != [CLIENT_ID] or form["client_secret"] != [CLIENT_SECRET]:
+            cid = form["client_id"][0]
+            if CLIENTS.get(cid) != form["client_secret"][0]:
                 return httpx.Response(401, json={"error": "invalid_client"})
             if form["grant_type"] == ["authorization_code"]:
                 code = form["code"][0]
@@ -150,11 +166,20 @@ class FakeGoogle:
                                                      "refresh_token": f"rt-{HR}", "scope": "openid"})
                 assert form["redirect_uri"][0].endswith("/api/pipeline/gmail/callback")
                 self.revoked.discard(account)
+                self.issued_by[account] = cid
+                # "readonly:<account>": the person unticked the permission to send.
+                scope = gmail.SCOPE if code.startswith("readonly:") else f"{gmail.SCOPE} {gmail.SEND_SCOPE}"
+                if code.startswith("readonly:"):
+                    self.no_send.add(account)
+                else:
+                    self.no_send.discard(account)
                 return httpx.Response(200, json={"access_token": self._token("at", account), "expires_in": 3599,
-                                                 "refresh_token": f"rt-{account}", "scope": gmail.SCOPE})
+                                                 "refresh_token": f"rt-{account}", "scope": scope})
             account = form["refresh_token"][0].removeprefix("rt-")
             if account in self.revoked or not form["refresh_token"][0].startswith("rt-"):
                 return httpx.Response(400, json={"error": "invalid_grant", "error_description": "Token has been revoked."})
+            if self.issued_by.get(account, CLIENT_ID) != cid:  # a refresh token works only with its own app
+                return httpx.Response(400, json={"error": "unauthorized_client", "error_description": "Unauthorized"})
             self.refreshes += 1
             return httpx.Response(200, json={"access_token": self._token("refreshed", account), "expires_in": 3599,
                                              "scope": gmail.SCOPE})
@@ -170,15 +195,50 @@ class FakeGoogle:
         if path == "/profile":
             return httpx.Response(200, json={"emailAddress": account})
         b = self.box(account)
+        if path == "/messages/send":
+            assert r.method == "POST"
+            if account in self.no_send:
+                return httpx.Response(403, json={"error": {"code": 403, "message": "Request had insufficient authentication scopes.",
+                                                           "errors": [{"reason": "insufficientPermissions"}]}})
+            if self.send_errors:
+                status, reason = self.send_errors.pop(0)
+                return httpx.Response(status, json={"error": {"code": status, "message": reason, "errors": [{"reason": reason}]}})
+            raw = base64.urlsafe_b64decode(json.loads(r.content)["raw"])
+            self.sent.append((account, raw))
+            gid = f"sent{len(b.sent) + 1:03d}"
+            b.sent[gid] = message_from_bytes(raw)["Message-ID"]
+            if self.lost_replies:
+                self.lost_replies -= 1
+                return httpx.Response(503, json={"error": {"message": "backend error"}})
+            return httpx.Response(200, json={"id": gid, "threadId": gid, "labelIds": ["SENT"]})
+        if path == "/messages" and "rfc822msgid:" in r.url.params["q"]:
+            want = r.url.params["q"].split("rfc822msgid:", 1)[1].split()[0].strip("<>")
+            found = [g for g, mid in b.sent.items() if (mid or "").strip("<>") == want]
+            return httpx.Response(200, json={"messages": [{"id": g, "threadId": g} for g in found]} if found else {})
         if path == "/messages":
             if account in self.fail_list:
                 return httpx.Response(503, json={"error": {"message": "backend error"}})
+            self.list_calls += 1
             q = r.url.params["q"]
-            assert "has:attachment" in q and "after:" in q
-            after = int(q.rsplit("after:", 1)[1]) * 1000
-            ids = [g for g in b.order if b.messages[g][0] >= after]
-            return httpx.Response(200, json={"messages": [{"id": g, "threadId": g} for g in ids]} if ids else {})
+            assert "has:attachment" in q and ("after:" in q or "before:" in q)
+            # Newest first by date, as Gmail lists them; "after:" / "before:" take epoch seconds.
+            ids = sorted(b.order, key=lambda g: -b.messages[g][0])
+            if "after:" in q:
+                after = int(q.split("after:", 1)[1].split()[0]) * 1000
+                ids = [g for g in ids if b.messages[g][0] >= after]
+            if "before:" in q:
+                before = int(q.split("before:", 1)[1].split()[0]) * 1000
+                ids = [g for g in ids if b.messages[g][0] < before]
+            start = int(r.url.params.get("pageToken") or 0)
+            size = int(r.url.params.get("maxResults") or 100)
+            page = ids[start:start + size]
+            body: dict = {"messages": [{"id": g, "threadId": g} for g in page]} if page else {}
+            if start + size < len(ids):
+                body["nextPageToken"] = str(start + size)
+            return httpx.Response(200, json=body)
         gid = path.rsplit("/", 1)[1]
+        if gid in self.fail_raw:
+            return httpx.Response(503, json={"error": {"message": "backend error"}})
         self.raw_fetches += 1
         ms, raw = b.messages[gid]
         return httpx.Response(200, json={"id": gid, "threadId": gid, "internalDate": str(ms),
@@ -269,7 +329,8 @@ def test_gmail_settings_and_oauth_connect(ctx):
 
     auth = c.post("/api/pipeline/gmail/connect", headers=H)
     q = parse_qs(urlparse(auth.json()["auth_url"]).query)
-    assert q["client_id"] == [CLIENT_ID] and q["scope"] == [gmail.SCOPE] and q["access_type"] == ["offline"]
+    assert q["client_id"] == [CLIENT_ID] and q["access_type"] == ["offline"]
+    assert q["scope"] == [f"{gmail.SCOPE} {gmail.SEND_SCOPE}"]  # read, and send rejection e-mails
     assert "select_account" in q["prompt"][0] and "login_hint" not in q  # adding: Google's account picker
     state = q["state"][0]
 
@@ -751,6 +812,112 @@ def test_multiple_mailboxes(ctx):
     assert c.put("/api/pipeline/gmail/credentials", json={"client_id": CLIENT_ID}, headers=H).status_code == 200
     assert "gmail=reconnected" in callback(c, connect(c, hr["id"]))
     assert mailbox(c)["connected"] and not mailbox(c, CAREERS)["connected"]
+
+
+def pending_rows() -> int:
+    with engine.connect() as conn:
+        return conn.execute(text("SELECT COUNT(*) FROM mail_connections WHERE status = 'pending'")).scalar()
+
+
+def connect_own(c, client_id=OWN_ID, secret=OWN_SECRET) -> dict:
+    r = c.post("/api/pipeline/gmail/connect", json={"client_id": client_id, "client_secret": secret}, headers=H)
+    assert r.status_code == 200, r.text
+    return parse_qs(urlparse(r.json()["auth_url"]).query)
+
+
+def expire_token(mailbox_id: int) -> None:
+    with session_scope() as db:
+        db.get(MailConnection, mailbox_id).access_token_expires = datetime.now(timezone.utc) - timedelta(minutes=1)
+
+
+def test_mailbox_with_its_own_google_app(ctx):
+    c, _, google = ctx
+    hr = mailbox(c)
+    count = len(c.get("/api/pipeline/gmail").json()["mailboxes"])
+    url = "/api/pipeline/gmail/connect"
+    assert c.post(url, json={"client_id": OWN_ID}, headers=H).status_code == 400              # the secret is needed
+    assert c.post(url, json={"client_id": "not-an-id", "client_secret": OWN_SECRET}, headers=H).status_code == 400
+
+    # Adding a mailbox with its own app: Google is asked with that app, and the mailbox only appears once signed in.
+    q = connect_own(c)
+    assert q["client_id"] == [OWN_ID] and "login_hint" not in q
+    assert len(c.get("/api/pipeline/gmail").json()["mailboxes"]) == count and pending_rows() == 1
+    assert "gmail=connected" in callback(c, q["state"][0], f"good:{INFRA}")
+    infra = mailbox(c, INFRA)
+    assert infra["connected"] and infra["own_app"] and infra["client_id"] == OWN_ID and not mailbox(c)["own_app"]
+    assert google.issued_by[INFRA] == OWN_ID and pending_rows() == 0
+    with engine.connect() as conn:
+        stored = conn.execute(text("SELECT client_secret_enc FROM mail_connections WHERE email = :e"), {"e": INFRA}).scalar()
+    assert stored and OWN_SECRET not in stored and OWN_SECRET not in c.get("/api/pipeline/gmail").text
+
+    # Its access token is refreshed with its own app (the fake refuses any other app).
+    expire_token(infra["id"])
+    refreshes = google.refreshes
+    res = poll()
+    assert res is not None and infra["id"] in res.mailboxes and google.refreshes > refreshes
+    assert mailbox(c, INFRA)["status"] == "connected"
+
+    # Reconnecting uses its own app; a Client ID for a known mailbox goes through its Google app setting instead.
+    q = parse_qs(urlparse(c.post(url, json={"mailbox_id": infra["id"]}, headers=H).json()["auth_url"]).query)
+    assert q["client_id"] == [OWN_ID] and q["login_hint"] == [INFRA]
+    assert c.post(url, json={"mailbox_id": infra["id"], "client_id": OWN_ID, "client_secret": OWN_SECRET},
+                  headers=H).status_code == 400
+
+    # A different shared Client ID disconnects only the mailboxes that use the shared app.
+    other = "9876543210-otherclient.apps.googleusercontent.com"
+    g = {m["email"]: m for m in c.put("/api/pipeline/gmail/credentials", json={"client_id": other}, headers=H).json()["mailboxes"]}
+    assert not g[HR]["connected"] and g[INFRA]["connected"]
+    assert c.put("/api/pipeline/gmail/credentials", json={"client_id": CLIENT_ID}, headers=H).status_code == 200
+    assert "gmail=reconnected" in callback(c, connect(c, hr["id"]))
+
+    # A cancelled or failed sign-in leaves nothing behind.
+    assert "gmail=denied" in c.get("/api/pipeline/gmail/callback", params={"state": connect_own(c)["state"][0],
+                                    "error": "access_denied"}, follow_redirects=False).headers["location"]
+    assert "gmail=error" in callback(c, connect_own(c, secret="GOCSPX-wrong-secret")["state"][0], "good:new@infra.example.com")
+    assert pending_rows() == 0 and len(c.get("/api/pipeline/gmail").json()["mailboxes"]) == count + 1
+    # So does a sign-in that is never finished.
+    with session_scope() as db:
+        db.add(MailConnection(status="pending", enabled=True, client_id=OWN_ID, client_secret_enc="x",
+                              created_at=datetime.now(timezone.utc) - timedelta(hours=1)))
+    assert pending_rows() == 1
+    connect(c)
+    assert pending_rows() == 0
+
+    # Moving a mailbox to its own app: only that mailbox signs in again.
+    app_url = f"/api/pipeline/gmail/mailboxes/{hr['id']}/google-app"
+    assert c.put(app_url, json={"client_id": OWN_ID}, headers=H).status_code == 400            # the secret is needed
+    g = {m["email"]: m for m in c.put(app_url, json={"client_id": OWN_ID, "client_secret": OWN_SECRET}, headers=H).json()["mailboxes"]}
+    assert g[HR]["own_app"] and not g[HR]["connected"] and "Reconnect" in g[HR]["last_error"] and g[INFRA]["connected"]
+    q = parse_qs(urlparse(c.post(url, json={"mailbox_id": hr["id"]}, headers=H).json()["auth_url"]).query)
+    assert q["client_id"] == [OWN_ID]
+    assert "gmail=reconnected" in callback(c, connect(c, hr["id"]))
+    assert google.issued_by[HR] == OWN_ID
+    expire_token(hr["id"])
+    assert poll() is not None and mailbox(c)["status"] == "connected"
+    # A new secret for the same Client ID keeps the mailbox connected.
+    assert c.put(app_url, json={"client_id": OWN_ID, "client_secret": OWN_SECRET}, headers=H).status_code == 200
+    assert mailbox(c)["connected"]
+    # Back to the shared app: reconnect.
+    m = {x["email"]: x for x in c.put(app_url, json={"client_id": None}, headers=H).json()["mailboxes"]}[HR]
+    assert not m["own_app"] and not m["connected"] and m["client_id"] is None
+    assert "gmail=reconnected" in callback(c, connect(c, hr["id"]))
+    assert google.issued_by[HR] == CLIENT_ID and mailbox(c)["connected"]
+
+    # Adding, with its own app, an address that is already a mailbox reconnects it with that app: no duplicate.
+    assert "gmail=reconnected" in callback(c, connect_own(c)["state"][0])
+    assert mailbox(c)["own_app"] and mailbox(c)["id"] == hr["id"] and pending_rows() == 0
+    assert len(c.get("/api/pipeline/gmail").json()["mailboxes"]) == count + 1
+    # And adding it with the shared app moves it back.
+    assert "gmail=reconnected" in callback(c, connect(c))
+    assert not mailbox(c)["own_app"] and google.issued_by[HR] == CLIENT_ID
+
+    # Viewers see which app a mailbox uses, never its Client ID, and cannot change it.
+    v = TestClient(c.app)
+    assert v.post("/api/auth/login", json={"email": "viewer@example.com", "password": "correct-horse-42"}, headers=H).status_code == 200
+    vm = next(m for m in v.get("/api/pipeline/gmail").json()["mailboxes"] if m["email"] == INFRA)
+    assert vm["own_app"] and vm["client_id"] is None
+    assert v.put(app_url, json={"client_id": None}, headers=H).status_code == 403
+    assert v.post(url, json={"client_id": OWN_ID, "client_secret": OWN_SECRET}, headers=H).status_code == 403
 
 
 def test_deleting_a_candidate_erases_their_email_records(ctx):

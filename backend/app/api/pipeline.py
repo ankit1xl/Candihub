@@ -12,18 +12,23 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
 from app.api.listing import LIKE_ESCAPE, csv_values, like, search_text
 from app.config import get_settings
+from app.mail import fetch as mail_fetch
 from app.mail import gmail
+from app.mail import rejections
 from app.mail.poller import (
     MAX_MAILBOXES,
     POLL_INTERVAL,
+    drop_stale_pending,
     get_oauth_client,
     imported_counts,
     is_connected,
     mailboxes,
+    oauth_credentials,
 )
 from app.matching import config as C
 from app.models import (
@@ -33,6 +38,7 @@ from app.models import (
     JobDescription,
     MailAttachment,
     MailConnection,
+    MailFetch,
     MailMessage,
 )
 from app.security import DB, CurrentUser, Recruiter, SuperAdmin, get_current_user
@@ -52,11 +58,14 @@ def _state_key() -> str:
     return get_settings().jwt_secret + "::gmail-oauth-state"
 
 
-def mailbox_out(c: MailConnection, imported: int = 0) -> dict:
+def mailbox_out(c: MailConnection, imported: int = 0, admin: bool = False) -> dict:
     return {
         "id": c.id,
         "email": c.email,
         "label": c.label,
+        # Signs in with its own Google app (Client ID) instead of the shared one; the ID only for the super admin.
+        "own_app": bool(c.client_id),
+        "client_id": c.client_id if admin else None,
         "status": c.status,
         "connected": is_connected(c),
         "enabled": c.enabled,
@@ -66,6 +75,8 @@ def mailbox_out(c: MailConnection, imported: int = 0) -> dict:
         "last_error": c.last_error,
         "check_requested": bool(c.check_requested),
         "connected_at": c.connected_at,
+        # Google's permission to send was granted: rejection e-mails can go out from this inbox.
+        "can_send": bool(c.can_send),
         "cvs_imported": imported,
     }
 
@@ -81,15 +92,37 @@ def gmail_out(db, admin: bool) -> dict:
         "redirect_uri": gmail.redirect_uri(),
         "poll_interval_seconds": int(POLL_INTERVAL.total_seconds()),
         "max_mailboxes": MAX_MAILBOXES,
-        "mailboxes": [mailbox_out(c, counts.get(c.id, 0)) for c in mailboxes(db)],
+        "mailboxes": [mailbox_out(c, counts.get(c.id, 0), admin) for c in mailboxes(db)],
     }
 
 
 def _mailbox(db, mailbox_id: int) -> MailConnection:
     c = db.get(MailConnection, mailbox_id)
-    if c is None:
+    if c is None or c.status == "pending":
         raise HTTPException(404, "Mailbox not found")
     return c
+
+
+def _client_id(value: str) -> str:
+    client_id = value.strip()
+    if not CLIENT_ID_RE.fullmatch(client_id):
+        raise HTTPException(400, "The Client ID should look like 1234567890-abc.apps.googleusercontent.com")
+    return client_id
+
+
+def _client_secret(value: str | None) -> str:
+    secret = (value or "").strip()
+    if secret and (len(secret) < 10 or re.search(r"\s", secret)):
+        raise HTTPException(400, "The Client Secret looks invalid")
+    return secret
+
+
+def _disconnect(c: MailConnection, message: str) -> None:
+    """Refresh tokens belong to the Google app that issued them: after a change of app the mailbox signs in again."""
+    c.refresh_token_enc = c.access_token_enc = None
+    c.access_token_expires = None
+    c.can_send = False
+    c.status, c.last_error = "not_connected", message
 
 
 @router.get("/gmail")
@@ -104,12 +137,8 @@ class CredentialsIn(BaseModel):
 
 @router.put("/gmail/credentials")
 def put_credentials(body: CredentialsIn, admin: SuperAdmin, db: DB):
-    client_id = body.client_id.strip()
-    if not CLIENT_ID_RE.fullmatch(client_id):
-        raise HTTPException(400, "The Client ID should look like 1234567890-abc.apps.googleusercontent.com")
-    secret = (body.client_secret or "").strip()
-    if secret and (len(secret) < 10 or re.search(r"\s", secret)):
-        raise HTTPException(400, "The Client Secret looks invalid")
+    client_id = _client_id(body.client_id)
+    secret = _client_secret(body.client_secret)
     app = get_oauth_client(db, create=True)
     if not secret and not app.client_secret_enc:
         raise HTTPException(400, "Enter the Client Secret")
@@ -118,12 +147,11 @@ def put_credentials(body: CredentialsIn, admin: SuperAdmin, db: DB):
     if secret:
         app.client_secret_enc = crypto.encrypt(secret)
     if changed:
-        # Refresh tokens belong to the OAuth client that issued them: every mailbox must be connected again.
+        # Every mailbox that signs in with the shared app must be connected again; those with their own app are
+        # not affected.
         for c in mailboxes(db):
-            if c.refresh_token_enc:
-                c.refresh_token_enc = c.access_token_enc = None
-                c.access_token_expires = None
-                c.status, c.last_error = "not_connected", "The Google Client ID changed. Reconnect this mailbox."
+            if c.refresh_token_enc and not c.client_id:
+                _disconnect(c, "The Google Client ID changed. Reconnect this mailbox.")
     audit(db, admin.id, "gmail.credentials_updated", "mail_oauth_client", 1, {"client_changed": changed})
     db.commit()
     return gmail_out(db, True)
@@ -131,30 +159,53 @@ def put_credentials(body: CredentialsIn, admin: SuperAdmin, db: DB):
 
 class ConnectIn(BaseModel):
     mailbox_id: int | None = None  # reconnect this mailbox; empty = add a mailbox
+    # Adding a mailbox with its own Google app (instead of the shared one): its Client ID and secret.
+    client_id: str | None = Field(default=None, max_length=250)
+    client_secret: str | None = Field(default=None, max_length=250)
 
 
 @router.post("/gmail/connect")
 def connect(admin: SuperAdmin, db: DB, body: ConnectIn | None = None):
-    app = get_oauth_client(db)
-    if app is None or not app.client_id or not app.client_secret_enc:
-        raise HTTPException(400, "Save the Google Client ID and Client Secret first")
-    target = _mailbox(db, body.mailbox_id) if body and body.mailbox_id else None
-    if target is None and len(mailboxes(db)) >= MAX_MAILBOXES:
-        raise HTTPException(400, f"At most {MAX_MAILBOXES} mailboxes can be connected. Remove one first.")
-    nonce = secrets.token_urlsafe(24)
+    body = body or ConnectIn()
     now = datetime.now(timezone.utc)
+    drop_stale_pending(db, STATE_TTL + timedelta(minutes=5))
+    own = bool(body.client_id and body.client_id.strip())
+    if body.mailbox_id:
+        if own:
+            raise HTTPException(400, "Change a connected mailbox's Google app with its Google app setting")
+        target = _mailbox(db, body.mailbox_id)  # reconnect, with the app this mailbox uses
+    else:
+        if len(mailboxes(db)) >= MAX_MAILBOXES:
+            raise HTTPException(400, f"At most {MAX_MAILBOXES} mailboxes can be connected. Remove one first.")
+        target = None
+        if own:
+            # The address is only known after the sign-in: until then the mailbox waits, unlisted, with its app.
+            client_id, secret = _client_id(body.client_id), _client_secret(body.client_secret)
+            if not secret:
+                raise HTTPException(400, "Enter the Client Secret")
+            target = MailConnection(status="pending", enabled=True, client_id=client_id,
+                                    client_secret_enc=crypto.encrypt(secret), created_at=now)
+            db.add(target)
+            db.flush()
+    creds = oauth_credentials(db, target)
+    if creds is None:
+        raise HTTPException(400, "Save the Google Client ID and Client Secret first")
+    db.commit()
+    nonce = secrets.token_urlsafe(24)
     state = jwt.encode({"sub": str(admin.id), "nonce": nonce, "mb": target.id if target else None, "iat": now,
                         "exp": now + STATE_TTL}, _state_key(), algorithm="HS256")
-    resp = JSONResponse({"auth_url": gmail.authorization_url(app.client_id, state, target.email if target else None)})
+    resp = JSONResponse({"auth_url": gmail.authorization_url(creds[0], state, target.email if target else None)})
     resp.set_cookie(STATE_COOKIE, nonce, httponly=True, secure=get_settings().cookie_secure, samesite="lax",
                     max_age=int(STATE_TTL.total_seconds()), path="/api/pipeline/gmail")
     return resp
 
 
-def _back(outcome: str, message: str | None = None) -> RedirectResponse:
+def _back(outcome: str, message: str | None = None, can_send: bool = True) -> RedirectResponse:
     params = {"tab": "gmail", "gmail": outcome}
     if message:
         params["message"] = message[:300]
+    if not can_send:
+        params["send"] = "no"  # connected, but Google's permission to send was not ticked
     resp = RedirectResponse(f"{get_settings().public_app_url.rstrip('/')}/settings?{urlencode(params)}", status_code=303)
     resp.delete_cookie(STATE_COOKIE, path="/api/pipeline/gmail")
     return resp
@@ -179,17 +230,39 @@ def callback(request: Request, db: DB, state: str = "", code: str | None = None,
         return _back("error", "The Google sign-in did not start from this browser session. Try again.")
     if user.role != "super_admin":
         return _back("error", "Only the super admin can connect Gmail.")
+    wanted = db.get(MailConnection, claims["mb"]) if claims.get("mb") else None
+    pending_id = wanted.id if wanted is not None and wanted.status == "pending" else None
+    try:
+        return _finish_sign_in(db, user, claims, wanted, code, error)
+    finally:
+        if pending_id is not None:
+            # A mailbox being added with its own app that did not get its address: nothing is kept.
+            db.rollback()
+            left = db.get(MailConnection, pending_id)
+            if left is not None and left.status == "pending":
+                db.delete(left)
+                db.commit()
+
+
+def _finish_sign_in(db, user, claims: dict, wanted: MailConnection | None, code: str | None,
+                    error: str | None) -> RedirectResponse:
     if error:
         return _back("denied" if error == "access_denied" else "error",
                      "Access was not granted." if error == "access_denied" else f"Google returned: {error}")
     if not code:
         return _back("error", "Google did not return an authorization code.")
-    app = get_oauth_client(db)
-    if app is None or not app.client_id or not app.client_secret_enc:
+    if claims.get("mb") and wanted is None:
+        return _back("error", "That mailbox was removed meanwhile. Add it again.")
+    pending = wanted is not None and wanted.status == "pending"
+    creds = oauth_credentials(db, wanted)
+    if creds is None:
         return _back("error", "Save the Google Client ID and Client Secret first.")
+    # The mailbox signs in with this app from now on: its own (added or reconnected with it) or the shared one.
+    app_used = (wanted.client_id, wanted.client_secret_enc) if wanted is not None else (None, None)
     try:
-        tokens = gmail.exchange_code(app.client_id, crypto.decrypt(app.client_secret_enc), code)
-        if gmail.SCOPE not in tokens.scope.split():
+        tokens = gmail.exchange_code(creds[0], crypto.decrypt(creds[1]), code)
+        granted = tokens.scope.split()
+        if gmail.SCOPE not in granted:
             return _back("error", "Gmail read access was not granted. Connect again and tick the Gmail permission.")
         if not tokens.refresh_token:
             return _back("error", "Google did not issue a refresh token. Remove the app's access in your Google "
@@ -202,41 +275,48 @@ def callback(request: Request, db: DB, state: str = "", code: str | None = None,
     if not email:
         return _back("error", "Google did not return the mailbox address.")
 
-    wanted = db.get(MailConnection, claims["mb"]) if claims.get("mb") else None
-    if claims.get("mb") and wanted is None:
-        gmail.revoke(tokens.refresh_token)
-        return _back("error", "That mailbox was removed meanwhile. Add it again.")
-    if wanted is not None and wanted.email and wanted.email != email:
+    if wanted is not None and not pending and wanted.email and wanted.email != email:
         gmail.revoke(tokens.refresh_token)
         return _back("error", f"You signed in as {email}, but this mailbox is {wanted.email}. Choose {wanted.email} "
                               "on Google's account screen.")
-    conn = db.execute(select(MailConnection).where(MailConnection.email == email)).scalar_one_or_none() or wanted
-    added = conn is None
+    existing = db.execute(select(MailConnection).where(MailConnection.email == email)).scalar_one_or_none()
+    # A new address adds a mailbox (the pending one, if it was added with its own app); a known address is
+    # reconnected, and from now on signs in with the app used here.
+    conn = existing or wanted
+    added = existing is None if pending else conn is None
     if added and len(mailboxes(db)) >= MAX_MAILBOXES:
         gmail.revoke(tokens.refresh_token)
         return _back("error", f"At most {MAX_MAILBOXES} mailboxes can be connected. Remove one first.")
     now = datetime.now(timezone.utc)
-    if added:
+    if pending and existing is not None:
+        db.delete(wanted)
+    if conn is None:
         conn = MailConnection(email=email, enabled=True, import_since=now, created_at=now)
         db.add(conn)
+    elif added:  # the pending mailbox becomes a real one
+        conn.import_since, conn.created_at = now, now
     elif conn.import_since is None:
         conn.import_since = now  # import e-mails received from now on
+    conn.client_id, conn.client_secret_enc = app_used
     conn.email = email
     conn.refresh_token_enc = crypto.encrypt(tokens.refresh_token)
     conn.access_token_enc = crypto.encrypt(tokens.access_token)
     conn.access_token_expires = now + timedelta(seconds=max(60, tokens.expires_in))
     conn.status, conn.last_error = "connected", None
+    conn.can_send = gmail.SEND_SCOPE in granted
     conn.connected_at, conn.connected_by = now, user.id
     conn.check_requested = True
     db.flush()
+    if conn.can_send:
+        rejections.wake_inbox(db, conn.id)
     if added:
         # The mailbox was connected before and removed: its e-mail history belongs to it again.
         db.execute(update(MailMessage).where(MailMessage.mailbox == email, MailMessage.connection_id.is_(None))
                    .values(connection_id=conn.id))
     audit(db, user.id, "gmail.mailbox_added" if added else "gmail.mailbox_reconnected", "mail_connection", conn.id,
-          {"email": email})
+          {"email": email, "own_app": bool(conn.client_id), "can_send": conn.can_send})
     db.commit()
-    return _back("connected" if added else "reconnected", email)
+    return _back("connected" if added else "reconnected", email, conn.can_send)
 
 
 class MailboxIn(BaseModel):
@@ -255,6 +335,7 @@ def update_mailbox(mailbox_id: int, body: MailboxIn, admin: SuperAdmin, db: DB):
         conn.enabled = body.enabled
         if body.enabled:
             conn.check_requested = True
+            rejections.wake_inbox(db, conn.id)
     if "import_since" in changes and body.import_since is not None:
         since = body.import_since if body.import_since.tzinfo else body.import_since.replace(tzinfo=timezone.utc)
         now = datetime.now(timezone.utc)
@@ -269,7 +350,40 @@ def update_mailbox(mailbox_id: int, body: MailboxIn, admin: SuperAdmin, db: DB):
     audit(db, admin.id, "gmail.mailbox_updated", "mail_connection", conn.id,
           {k: str(v) for k, v in changes.items()} | {"email": conn.email})
     db.commit()
-    return mailbox_out(conn, imported_counts(db).get(conn.id, 0))
+    return mailbox_out(conn, imported_counts(db).get(conn.id, 0), True)
+
+
+class MailboxAppIn(BaseModel):
+    client_id: str | None = Field(default=None, max_length=250)  # empty = sign in with the shared Google app
+    client_secret: str | None = Field(default=None, max_length=250)
+
+
+@router.put("/gmail/mailboxes/{mailbox_id}/google-app")
+def put_mailbox_app(mailbox_id: int, body: MailboxAppIn, admin: SuperAdmin, db: DB):
+    """Give one mailbox its own Google app, change it, or move it back to the shared one. Only this mailbox has to
+    be reconnected, and only when its Client ID changes."""
+    conn = _mailbox(db, mailbox_id)
+    shared = get_oauth_client(db)
+    shared_id = shared.client_id if shared and shared.client_secret_enc else None
+    before = conn.client_id or (shared.client_id if shared else None)
+    if body.client_id and body.client_id.strip():
+        client_id, secret = _client_id(body.client_id), _client_secret(body.client_secret)
+        if not secret and not (conn.client_id and conn.client_secret_enc):
+            raise HTTPException(400, "Enter the Client Secret")
+        conn.client_id = client_id
+        if secret:
+            conn.client_secret_enc = crypto.encrypt(secret)
+    else:
+        if not shared_id:
+            raise HTTPException(400, "Save the shared Google app's Client ID and secret first")
+        conn.client_id = conn.client_secret_enc = None
+    changed = before != (conn.client_id or shared_id)
+    if changed and conn.refresh_token_enc:
+        _disconnect(conn, "This mailbox's Google app changed. Reconnect it.")
+    audit(db, admin.id, "gmail.mailbox_app_updated", "mail_connection", conn.id,
+          {"email": conn.email, "own_app": bool(conn.client_id), "client_changed": changed})
+    db.commit()
+    return gmail_out(db, True)
 
 
 @router.delete("/gmail/mailboxes/{mailbox_id}")
@@ -322,6 +436,73 @@ def check_mailbox(mailbox_id: int, user: Recruiter, db: DB):
     _request_check([conn])
     db.commit()
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- fetch older CVs
+@router.get("/gmail/mailboxes/{mailbox_id}/fetch-older")
+def fetch_older_info(mailbox_id: int, _: CurrentUser, db: DB):
+    """What a fetch of this inbox would read: e-mails from before its start date, and how many of those were
+    already checked (they are skipped)."""
+    conn = _mailbox(db, mailbox_id)
+    before = mail_fetch.start_date(conn)
+    checked, oldest = mail_fetch.checked_before(db, conn.email or "", before) if conn.email else (0, None)
+    active = mail_fetch.active_fetch(db, conn.id)
+    last = db.execute(select(MailFetch).where(MailFetch.connection_id == conn.id, MailFetch.status.not_in(mail_fetch.ACTIVE))
+                      .order_by(MailFetch.id.desc()).limit(1)).scalar_one_or_none()
+    names = mail_fetch.user_names(db, [f for f in (active, last) if f is not None])
+    return {
+        "mailbox_id": conn.id,
+        "received_before": before,
+        "already_checked": checked,
+        "oldest_checked": oldest,
+        "unavailable": mail_fetch.unavailable_reason(conn),
+        "max_request": mail_fetch.MAX_REQUEST,
+        "active": mail_fetch.fetch_out(active, names) if active else None,
+        "last": mail_fetch.fetch_out(last, names) if last else None,
+    }
+
+
+class FetchOlderIn(BaseModel):
+    count: int = Field(ge=1, le=mail_fetch.MAX_REQUEST)
+
+
+@router.post("/gmail/mailboxes/{mailbox_id}/fetch-older")
+def fetch_older(mailbox_id: int, body: FetchOlderIn, user: Recruiter, db: DB):
+    """Check ``count`` older e-mails of this inbox (never checked before) for CVs, in the background."""
+    conn = _mailbox(db, mailbox_id)
+    reason = mail_fetch.unavailable_reason(conn)
+    if reason:
+        raise HTTPException(400, reason)
+    if mail_fetch.active_fetch(db, conn.id):
+        raise HTTPException(409, "Older e-mails are already being fetched from this inbox. Wait for it to finish or cancel it")
+    rate_limit.enforce("mailbox_fetch", user.id)
+    f = MailFetch(connection_id=conn.id, mailbox=conn.email, requested_by=user.id, requested=body.count,
+                  received_before=mail_fetch.start_date(conn), status="queued")
+    db.add(f)
+    try:
+        db.flush()
+    except IntegrityError:  # another request started one for this inbox at the same moment
+        db.rollback()
+        raise HTTPException(409, "Older e-mails are already being fetched from this inbox. Wait for it to finish or cancel it")
+    audit(db, user.id, "gmail.fetch_started", "mail_fetch", f.id,
+          {"email": conn.email, "count": body.count, "before": f.received_before.isoformat()})
+    db.commit()
+    db.refresh(f)
+    return mail_fetch.fetch_out(f, mail_fetch.user_names(db, [f]))
+
+
+@router.post("/gmail/fetches/{fetch_id}/cancel")
+def cancel_fetch(fetch_id: int, user: Recruiter, db: DB):
+    """Stop a fetch. CVs it already imported stay; a new fetch carries on from where this one stopped."""
+    f = db.execute(select(MailFetch).where(MailFetch.id == fetch_id).with_for_update()).scalar_one_or_none()
+    if f is None:
+        raise HTTPException(404, "Fetch not found")
+    if f.status not in mail_fetch.ACTIVE:
+        raise HTTPException(400, "This fetch has already finished")
+    mail_fetch.cancel(db, f)
+    audit(db, user.id, "gmail.fetch_cancelled", "mail_fetch", f.id, {"email": f.mailbox, "checked": f.checked})
+    db.commit()
+    return mail_fetch.fetch_out(f, mail_fetch.user_names(db, [f]))
 
 
 # ---------------------------------------------------------------- received CVs
@@ -418,10 +599,14 @@ def summary(_: CurrentUser, db: DB):
 
     received, read, scored, strong, ignored = stage(), stage(["completed"]), stage(["scored"]), stage(["strong"]), stage(None, "ignored")
     imported = imported_counts(db)
+    fetches = mail_fetch.recent(db)
+    names = mail_fetch.user_names(db, fetches)
     return {
         # Status of every connected mailbox (no credentials).
         "mailboxes": [mailbox_out(c, imported.get(c.id, 0)) for c in mailboxes(db)],
         "poll_interval_seconds": int(POLL_INTERVAL.total_seconds()),
+        # "Fetch older CVs": those waiting or running, and those that finished in the last 30 minutes.
+        "fetches": [mail_fetch.fetch_out(f, names) for f in fetches],
         "counts": {
             # The flow of e-mailed attachments: received as CVs → read by AI → scored → strong (80+), and the
             # attachments skipped as not being CVs. *_today counts what arrived today (UTC).
@@ -452,7 +637,7 @@ def list_cvs(_: CurrentUser, db: DB, view: str = Query("received", pattern="^(re
         items.append({
             "id": a.id, "received_at": m.received_at, "from_name": m.from_name, "from_address": m.from_address,
             "subject": m.subject, "filename": a.filename, "decision": a.decision, "status": status,
-            "mailbox": m.mailbox or None, "mailbox_id": m.connection_id,
+            "mailbox": m.mailbox or None, "mailbox_id": m.connection_id, "message_id": m.id,
             "note": (d.error_message if d is not None and d.status in ("failed", "not_cv") else a.note),
             "cv_score": a.cv_score, "cv_band": a.cv_band, "reasons": a.reasons or [],
             "document_id": a.document_id, "candidate_id": c.id if c else None,

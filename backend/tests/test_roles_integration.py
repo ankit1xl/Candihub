@@ -196,9 +196,20 @@ def test_recruiter_keeps_day_to_day_work(ctx):
     # Not refused (404 / 422 because the ids or bodies are dummies, but never 403)
     for method, path in [("POST", "/api/jobs"), ("POST", "/api/documents/upload"), ("DELETE", "/api/candidates/{cid}"),
                          ("DELETE", "/api/documents/{doc_id}"), ("POST", "/api/pipeline/gmail/check"),
-                         ("PATCH", "/api/candidates/{cid}")]:
+                         ("PATCH", "/api/candidates/{cid}"), ("POST", "/api/pipeline/gmail/mailboxes/{mailbox_id}/fetch-older"),
+                         ("POST", "/api/pipeline/gmail/fetches/{fetch_id}/cancel"),
+                         ("GET", "/api/rejections/settings"), ("PUT", "/api/rejections/settings"),
+                         ("POST", "/api/rejections/test"), ("GET", "/api/rejections/upcoming"),
+                         ("GET", "/api/rejections/history"), ("POST", "/api/rejections/messages/{message_id}/hold"),
+                         ("POST", "/api/rejections/messages/{message_id}/release"),
+                         ("PUT", "/api/rejections/messages/{message_id}/role"),
+                         ("POST", "/api/rejections/messages/{message_id}/retry")]:
         r = call(rec, method, path, json={})
         assert r.status_code != 403, f"recruiter was refused {method} {path}"
+    # Rejection e-mails are the recruiters' (and the super admin's); a read-only user only sees one e-mail's state.
+    for path in ("/api/rejections/settings", "/api/rejections/upcoming", "/api/rejections/history"):
+        assert ctx["user"].get(path).status_code == 403, path
+    assert ctx["user"].get("/api/rejections/messages/1").status_code == 404
     assert call(rec, "DELETE", "/api/candidates/{cid}").status_code == 404
     assert rec.get("/api/pipeline/gmail").json()["client_id"] is None
 

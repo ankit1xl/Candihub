@@ -12,18 +12,22 @@ Kinds in Candihub (the recipients are worked out by the caller, with :func:`staf
 * ``possible_duplicate``  a new CV looks like a candidate already on file (recruiters and the super admin)
 * ``inbox_attention``     a Gmail inbox was disconnected and needs signing in again (the super admin)
 * ``export_ready``        a large export finished in the background (the person who started it)
+* ``inbox_fetch``         a "Fetch older CVs" request finished or stopped (the person who started it)
+* ``rejection_failed``    rejection e-mails could not be sent (recruiters and the super admin)
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Notification, User
 
-KINDS = ("cvs_received", "cv_failed", "possible_duplicate", "inbox_attention", "export_ready")
+KINDS = ("cvs_received", "cv_failed", "possible_duplicate", "inbox_attention", "export_ready", "inbox_fetch",
+         "rejection_failed")
 MAX_TEXT = 300
 
 
@@ -31,12 +35,42 @@ def part(text: str, bold: bool = False) -> dict:
     return {"text": text, "bold": True} if bold else {"text": text}
 
 
+def _utc(at: datetime) -> datetime:
+    return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+
+
+def date_part(at: datetime, until: datetime | None = None, bold: bool = False) -> dict:
+    """A calendar date, or a range of dates with ``until``. The browser shows it in the reader's own time zone and
+    format (one date when both ends fall on the same day there); ``text``, in UTC, is the fallback."""
+    start, end = _utc(at), _utc(until) if until is not None else None
+    day = lambda d: f"{d:%d %b %Y}".lstrip("0")  # noqa: E731
+    text = day(start) if end is None or day(end) == day(start) else f"{day(start)} to {day(end)}"
+    out = part(text, bold) | {"date": start.isoformat()}
+    if end is not None:
+        out["until"] = end.isoformat()
+    return out
+
+
+def _date(value) -> str | None:
+    if not isinstance(value, str) or len(value) > 40:
+        return None
+    try:
+        return datetime.fromisoformat(value).isoformat()
+    except ValueError:
+        return None
+
+
 def _clean_parts(parts: Iterable[dict]) -> list[dict]:
     out: list[dict] = []
     for p in parts:
         text = str(p.get("text") or "")[:MAX_TEXT]
         if text:
-            out.append(part(text, bool(p.get("bold"))))
+            clean = part(text, bool(p.get("bold")))
+            if (date := _date(p.get("date"))) is not None:
+                clean["date"] = date
+                if (until := _date(p.get("until"))) is not None:
+                    clean["until"] = until
+            out.append(clean)
     if not out:
         raise ValueError("A notification needs some text")
     return out

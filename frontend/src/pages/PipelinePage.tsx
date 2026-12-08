@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, ChevronDown, ChevronRight, Eye, FileText, Loader2, Mail, MailX, RefreshCw, Settings as SettingsIcon, UserRound, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, Eye, FileText, History, Loader2, Mail, MailX, RefreshCw, Settings as SettingsIcon, UserRound, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { DocStatus, Mailbox, Paged, PipelineCv, PipelineSummary } from "@/lib/types";
@@ -16,6 +16,9 @@ import { Avatar, Badge, Button, Card, Dialog, EmptyState, ErrorState, PageHeader
 import { FilterBar, NoMatches, Pagination, SearchInput } from "@/components/ListControls";
 import { DocStatusBadge, DocumentPreview, PENDING_STATUSES, ScoreDial } from "@/components/domain";
 import { describeFilters, ExportButton, exportParams } from "@/components/export/ExportDialog";
+import { FetchOlderDialog, FetchStrip } from "@/components/FetchOlder";
+import { RejectionPanel } from "@/components/RejectionPanel";
+import { isActive } from "@/lib/fetchOlder";
 
 /* The Pipeline: the HR inbox, read and scored.
  * Header with the live inbox status → a flow strip of the stages every e-mailed CV moves through (each stage
@@ -78,12 +81,32 @@ export default function PipelinePage() {
   // Stable, so dialogs do not re-run their focus handling on every refresh.
   const closeDetail = useCallback(() => select(null), [select]);
 
+  // "Fetch older CVs": open from the header, or from Settings → Gmail with ?fetch=<inbox id> (that inbox preselected).
+  const [fetchOpen, setFetchOpen] = useState(false);
+  const [fetchFor, setFetchFor] = useState<number | null>(null);
+  const closeFetch = useCallback(() => setFetchOpen(false), []);
+  const askedFetch = params.get("fetch");
+  useEffect(() => {
+    if (askedFetch === null) return;
+    if (can("recruiter")) {
+      setFetchFor(Number(askedFetch) || null);
+      setFetchOpen(true);
+    }
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("fetch");
+      return next;
+    }, { replace: true });
+  }, [askedFetch, can, setParams]);
+
   const summary = useQuery({
     queryKey: ["pipeline-summary"],
     queryFn: () => api.get<PipelineSummary>("/pipeline/summary"),
-    refetchInterval: (q) => (q.state.data?.counts.processing || q.state.data?.mailboxes.some((m) => m.check_requested) ? 3000 : 15000),
+    refetchInterval: (q) => (q.state.data?.counts.processing || q.state.data?.mailboxes.some((m) => m.check_requested)
+      || q.state.data?.fetches?.some(isActive) ? 3000 : 15000),
   });
-  const busy = !!(summary.data?.counts.processing || summary.data?.mailboxes.some((m) => m.check_requested));
+  const busy = !!(summary.data?.counts.processing || summary.data?.mailboxes.some((m) => m.check_requested)
+    || summary.data?.fetches?.some(isActive));
   const cvs = useQuery({
     queryKey: ["pipeline-cvs", qs],
     queryFn: () => api.get<Paged<PipelineCv>>(`/pipeline/cvs?${qs}`),
@@ -106,6 +129,7 @@ export default function PipelinePage() {
   if (summary.isError) return <ErrorState error={summary.error} onRetry={() => summary.refetch()} />;
   if (!summary.data) return <div className="space-y-4"><Skeleton className="h-16" /><Skeleton className="h-28" /><Skeleton className="h-96" /></div>;
   const { mailboxes, counts } = summary.data;
+  const fetches = summary.data.fetches ?? [];
   const interval = summary.data.poll_interval_seconds || 120;
   const live = mailboxes.filter((m) => m.connected && m.enabled);
   const checkingAll = live.length > 0 && live.every((m) => m.check_requested);
@@ -122,14 +146,24 @@ export default function PipelinePage() {
       <PageHeader
         title="Pipeline"
         description={<InboxStatus mailboxes={mailboxes} interval={interval} />}
-        actions={live.length > 0 && can("recruiter") && (
-          <Button variant="outline" loading={check.isPending || checkingAll} onClick={() => check.mutate()}>
-            {!(check.isPending || checkingAll) && <RefreshCw className="h-4 w-4" />} Check now
-          </Button>
+        actions={mailboxes.length > 0 && can("recruiter") && (
+          <>
+            <Button variant="outline" disabled={live.length === 0} title={live.length === 0 ? "No inbox is connected and switched on" : undefined}
+              onClick={() => { setFetchFor(null); setFetchOpen(true); }}>
+              <History className="h-4 w-4" /> Fetch older CVs
+            </Button>
+            {live.length > 0 && (
+              <Button variant="outline" loading={check.isPending || checkingAll} onClick={() => check.mutate()}>
+                {!(check.isPending || checkingAll) && <RefreshCw className="h-4 w-4" />} Check now
+              </Button>
+            )}
+          </>
         )}
       />
 
       <InboxAlert mailboxes={mailboxes} isAdmin={can("super_admin")} />
+
+      <FetchStrip fetches={fetches} mailboxes={mailboxes} canManage={can("recruiter")} />
 
       <FlowStrip counts={counts} view={view} status={status} onSelect={goStage} />
 
@@ -181,6 +215,10 @@ export default function PipelinePage() {
           description={selected ? (view === "received" ? selected.current_role || undefined : skipReason(selected)) : undefined}>
           {selected && <Detail item={selected} view={view} readyJobs={counts.ready_jobs} onClose={closeDetail} mailboxNames={names} inDialog />}
         </Dialog>
+      )}
+
+      {can("recruiter") && (
+        <FetchOlderDialog open={fetchOpen} onClose={closeFetch} mailboxes={mailboxes} fetches={fetches} initialMailbox={fetchFor} />
       )}
     </>
   );
@@ -645,6 +683,11 @@ function Detail({ item: it, view, readyJobs, onClose, inDialog, mailboxNames }: 
             <dt className="text-faint">Attachment</dt><dd className="[overflow-wrap:anywhere]">{it.filename}</dd>
           </dl>
         </DetailSection>
+
+        {received && it.message_id != null && (
+          <RejectionPanel key={it.message_id} messageId={it.message_id}
+            title={(body) => <DetailSection title="Rejection e-mail">{body}</DetailSection>} />
+        )}
 
         {(it.cv_score !== null || it.reasons.length > 0) && (
           <DetailSection title="CV check" hint="Rule-based, before any AI">

@@ -420,6 +420,9 @@ class MailConnection(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     provider: Mapped[str] = mapped_column(Text, default="gmail")
     label: Mapped[str | None] = mapped_column(Text)
+    # Its own Google OAuth app; empty = the shared one (MailOAuthClient).
+    client_id: Mapped[str | None] = mapped_column(Text)
+    client_secret_enc: Mapped[str | None] = mapped_column(Text)
     refresh_token_enc: Mapped[str | None] = mapped_column(Text)
     access_token_enc: Mapped[str | None] = mapped_column(Text)
     access_token_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -434,6 +437,8 @@ class MailConnection(Base):
     last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     connected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     connected_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    # Google's gmail.send permission was granted: rejection e-mails can go out from this inbox.
+    can_send: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -456,6 +461,33 @@ class MailMessage(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class MailFetch(Base):
+    """A request to check a number of older e-mails of one inbox for CVs ("Fetch older CVs")."""
+
+    __tablename__ = "mail_fetches"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    connection_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("mail_connections.id", ondelete="CASCADE"))
+    mailbox: Mapped[str] = mapped_column(Text)
+    requested_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    requested: Mapped[int] = mapped_column(Integer)
+    received_before: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    cursor_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # where the next batch lists from
+    oldest_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # oldest e-mail checked
+    newest_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # newest e-mail checked
+    status: Mapped[str] = mapped_column(Text, default="queued")
+    checked: Mapped[int] = mapped_column(Integer, default=0)
+    imported: Mapped[int] = mapped_column(Integer, default=0)
+    duplicates: Mapped[int] = mapped_column(Integer, default=0)
+    no_cv: Mapped[int] = mapped_column(Integer, default=0)
+    failed: Mapped[int] = mapped_column(Integer, default=0)
+    exhausted: Mapped[bool] = mapped_column(Boolean, default=False)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class MailAttachment(Base):
     __tablename__ = "mail_attachments"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -471,6 +503,37 @@ class MailAttachment(Base):
     note: Mapped[str | None] = mapped_column(Text)
     document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MailRejection(Base):
+    """The rejection e-mail of one application e-mail: a recruiter's choices before the due day, the outcome after."""
+
+    __tablename__ = "mail_rejections"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    message_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("mail_messages.id", ondelete="CASCADE"), unique=True)
+    candidate_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(Text, default="scheduled")
+    chosen_job_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("job_descriptions.id", ondelete="SET NULL"))
+    chosen_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    held_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    held_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reason: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    job_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("job_descriptions.id", ondelete="SET NULL"))
+    role_title: Mapped[str | None] = mapped_column(Text)
+    band: Mapped[str | None] = mapped_column(Text)
+    score: Mapped[float | None] = mapped_column(Float)
+    to_address: Mapped[str | None] = mapped_column(Text)
+    to_name: Mapped[str | None] = mapped_column(Text)
+    from_address: Mapped[str | None] = mapped_column(Text)
+    subject: Mapped[str | None] = mapped_column(Text)
+    message_id_header: Mapped[str | None] = mapped_column(Text)
+    gmail_id: Mapped[str | None] = mapped_column(Text)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
 class Notification(Base):
