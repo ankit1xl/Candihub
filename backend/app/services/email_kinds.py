@@ -1,4 +1,4 @@
-# featureos:mail-summary@1.0.0
+# featureos:mail-summary@1.0.0 featureos:scheduled-reports-module@1.0.10
 """Every kind of email Candihub sends to a person with an account (spec §3.2, §3.3, Appendix B).
 
 * Ordinary kinds have a choice: Now, Summary or Off, per person (Settings: Email settings).
@@ -110,6 +110,8 @@ LEFT_OUT: dict[str, str] = {
     "perf.test": "Technical test: the sample alert from Page performance → Settings & Recipients",
     "perf.alert.address": "Page speed alerts to typed-in addresses that are not an account",
     "rejection.candidate": "Rejection emails go to candidates, who have no account (sent through the company's Gmail)",
+    # featureos:scheduled-reports-module@1.0.10 (mailer.send_report)
+    "report.recipient": "Scheduled reports go to the addresses typed into each report, each email with its own stop link",
 }
 
 

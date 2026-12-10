@@ -1,4 +1,4 @@
-/* featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:mail-summary@1.0.0 */
+/* featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:mail-summary@1.0.0 featureos:scheduled-reports-module@1.0.10 */
 import { StrictMode, Suspense, lazy, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from "react-router-dom";
@@ -58,6 +58,14 @@ const emailSettings = (
   </Suspense>
 );
 
+// Scheduled reports: the super admin's and the developers' page, its own chunk (featureos:scheduled-reports-module)
+const ReportsPage = lazy(() => import("@/pages/reports/ReportsPage"));
+const reports = (
+  <Suspense fallback={<div className="grid h-40 place-items-center"><Spinner /></div>}>
+    <ReportsPage />
+  </Suspense>
+);
+
 // Privacy policy, terms and cookie policy: public pages, loaded only when someone opens one
 const LegalPage = lazy(() => import("@/pages/LegalPage"));
 const legal = (doc: "privacy" | "terms" | "cookies") => (
@@ -114,6 +122,12 @@ function PlatformOnly({ children }: { children: ReactNode }) {
   return isSuperAdmin ? <>{children}</> : <Navigate to="/dashboard" replace />;
 }
 
+/** Scheduled reports: the super admin and a company's developers only; everyone else goes home. */
+function ReportsOnly({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  return user?.role === "super_admin" || user?.role === "developer" ? <>{children}</> : <Navigate to={homeFor(user?.role)} replace />;
+}
+
 /** "/" is the landing page for visitors and the way into the app for people who are signed in. */
 function Home() {
   const { user, loading } = useAuth();
@@ -167,6 +181,7 @@ function App() {
         <Route path="notifications" element={<NotInView><NotificationsPage /></NotInView>} />
         <Route path="exports/:id" element={<NotInView><ExportDownloadPage /></NotInView>} />
         <Route path="email-settings/*" element={<NotInView>{emailSettings}</NotInView>} />
+        <Route path="reports/*" element={<NotInView><ReportsOnly>{reports}</ReportsOnly></NotInView>} />
         <Route path="*" element={<Fallback />} />
       </Route>
     </Routes>

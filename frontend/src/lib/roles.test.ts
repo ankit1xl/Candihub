@@ -1,4 +1,4 @@
-/* featureos:page-performance@1.2.0 */
+/* featureos:page-performance@1.2.0 featureos:scheduled-reports-module@1.0.10 */
 import { describe, expect, it } from "vitest";
 import { roleAllows } from "./auth";
 import { crumbFor, homeFor, settingsHref, settingsLinks, settingsTab, settingsTabsFor, visibleNav } from "./routes";
@@ -30,7 +30,7 @@ describe("roleAllows", () => {
 
 describe("navigation per role", () => {
   it("gives the super admin the platform only, never a company's pages", () => {
-    expect(nav("super_admin")).toEqual(["/companies", "/performance", "/settings"]);
+    expect(nav("super_admin")).toEqual(["/companies", "/performance", "/reports", "/settings"]);
     expect(homeFor("super_admin")).toBe("/companies");
   });
 
@@ -42,6 +42,13 @@ describe("navigation per role", () => {
       expect(nav(r)).toContain("/dashboard");
       expect(homeFor(r)).toBe("/dashboard");
     }
+  });
+
+  it("gives Scheduled reports to the super admin and developers only (featureos:scheduled-reports-module@1.0.10)", () => {
+    expect(nav("developer")).toContain("/reports");
+    expect(nav("recruiter")).not.toContain("/reports");
+    expect(nav("employee")).not.toContain("/reports");
+    expect(visibleNav("employee", true).map((n) => n.to)).not.toContain("/reports");
   });
 
   it("shows nothing but Settings to an unknown role", () => {

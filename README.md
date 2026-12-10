@@ -1,4 +1,4 @@
-<!-- featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0 -->
+<!-- featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0 featureos:scheduled-reports-module@1.0.10 -->
 # Candihub: AI-powered ATS & candidate matching
 
 HR uploads CVs (or they arrive automatically from the HR Gmail inbox) and job descriptions.
@@ -277,6 +277,25 @@ Everyone can choose, per email, how it reaches them: from the user menu, **Email
   `email_delivery.py`, `email_settings.py`, `email_schedule.py`, `backend/app/api/email_settings.py`,
   `frontend/src/pages/EmailSettingsPage.tsx`, `frontend/src/components/email-settings/`. Migration
   `019_email_settings.sql`. Details: `docs/email-settings-findings.md`.
+
+## Scheduled reports (super admin and developers)
+
+**Scheduled reports** (`/reports`) e-mails counts of what happened in Candihub on a schedule, as an email, a PDF and
+an Excel file. **Counts only**: no report ever names a candidate, and staff are named without their e-mail address.
+
+- **Who**: the super admin (every company, with a row per company) and a company's developer (their own company
+  only, filtered on the server). Recruiters and employees do not see the page.
+- **Make one**: **New report**, then a ready start or **Custom report**; four steps (What's in it, Who gets it, When,
+  Format & delivery) with a live preview. **Send a test** goes only to you. Nothing is sent until **Save and turn on**.
+- **Send now** sends the last full period (yesterday, last week or last month) at once; the schedule does not change.
+- **Each email** has a link to a web copy and a stop link for that recipient alone. Links work for 30 days.
+- **Needs** a mail server in Settings, Outgoing email. The emails go out whatever anyone chose in Email settings:
+  a recipient stops a report with its own stop link.
+- **Background job**: once a minute (PostgreSQL advisory lock `724007, 0`); retries +1, +5 and +15 minutes; stored
+  files are dropped after 31 days.
+- Code: `backend/app/reports/`, `backend/app/api/reports.py`, `frontend/src/pages/reports/`,
+  `frontend/src/components/reports/`. Migration `020_scheduled_reports.sql`. Details and the build report:
+  `docs/scheduled-reports-findings.md`.
 
 ## Tests
 

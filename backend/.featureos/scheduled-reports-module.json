@@ -1,0 +1,344 @@
+{
+  "feature": "scheduled-reports-module",
+  "version": "1.0.10",
+  "marker": "featureos:scheduled-reports-module@1.0.10",
+  "files": [
+    "backend/app/api/reports.py",
+    "backend/app/main.py",
+    "backend/app/migrations/020_scheduled_reports.sql",
+    "backend/app/migrations/down/020_scheduled_reports.sql",
+    "backend/app/models.py",
+    "backend/app/reports/__init__.py",
+    "backend/app/reports/catalogue.py",
+    "backend/app/reports/job.py",
+    "backend/app/reports/model.py",
+    "backend/app/services/email_kinds.py",
+    "backend/app/services/mailer.py",
+    "backend/app/services/rate_limit.py",
+    "backend/app/worker/runner.py",
+    "backend/requirements.txt",
+    "backend/tests/test_reports_mailer.py",
+    "backend/tests/test_reports_model.py",
+    "backend/app/reports/schedule.py",
+    "backend/app/reports/links.py",
+    "backend/app/reports/validate.py",
+    "backend/app/reports/service.py",
+    "backend/app/reports/send.py",
+    "backend/tests/test_reports_schedule.py",
+    "backend/tests/test_reports_links.py",
+    "backend/tests/test_reports_validate.py",
+    "backend/tests/test_reports_api_integration.py",
+    "backend/tests/test_reports_job_integration.py",
+    "backend/app/reports/palette.py",
+    "backend/app/reports/words.py",
+    "backend/app/reports/subject.py",
+    "backend/app/reports/email.py",
+    "backend/app/reports/pdf.py",
+    "backend/app/reports/xlsx.py",
+    "backend/app/reports/charts.py",
+    "backend/app/reports/page.py",
+    "backend/app/reports/fonts/LiberationSans-Regular.ttf",
+    "backend/app/reports/fonts/LiberationSans-Bold.ttf",
+    "backend/tests/reports_samples.py",
+    "backend/tests/test_reports_outputs.py",
+    "backend/tests/test_reports_xlsx.py",
+    "backend/tests/test_reports_email.py",
+    "backend/tests/test_reports_page.py",
+    "backend/app/reports/builder.py",
+    "backend/app/reports/data.py",
+    "backend/app/reports/login_history.py",
+    "backend/app/reports/board.py",
+    "backend/app/reports/people.py",
+    "backend/app/reports/explain.py",
+    "backend/tests/test_reports_builder.py",
+    "backend/tests/test_reports_board.py",
+    "backend/tests/test_reports_builder_integration.py",
+    "backend/app/reports/fonts/LICENSE_LIBERATION",
+    "README.md",
+    "docs/scheduled-reports-findings.md",
+    "backend/tests/dbkit.py",
+    "backend/tests/test_roles_integration.py"
+  ],
+  "implementedAt": "2026-12-09",
+  "notes": {
+    "project": "FastAPI + SQLAlchemy 2 on PostgreSQL with row-level security per company, numbered SQL migrations run on start-up, cookie session with roles super_admin/developer/recruiter/employee, PostgreSQL rate limiter and advisory locks, audit log, smtplib mailer with a server pool, background worker threads",
+    "mode": "New: no scheduled or e-mailed reports existed",
+    "topAdmin": "super_admin",
+    "hashedWith": "git hash-object",
+    "decisions": [
+      "Build all of it: 12 parts, 4 extra Excel sheets, public page, stop link, Send now, test, preview",
+      "Counts only: no candidate name, e-mail, phone or CV text in any output; staff named, never a staff e-mail",
+      "Roles: super_admin (every company) and developer (own company, filtered on the server); others 403",
+      "Report mail passes the Email-settings gate (LEFT_OUT report.recipient): each recipient has a stop link",
+      "Signed links: key derived from the JWT secret with a fixed label, 30-day window judged on the server",
+      "Send now covers the last full period, never the one still running",
+      "Advisory lock 724007, 0; retries +1, +5, +15 minutes; files and frozen model dropped after 31 days",
+      "A CV counts as read by the AI only once processed_at is set (upload duplicates are received, not read)",
+      "tests/dbkit.reset_schema refuses a database whose name does not end in _test (after the dev wipe of 2026-12-09)"
+    ],
+    "places": [
+      {
+        "place": "GET /api/reports/options",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/reports/companies",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/reports/companies/{company_id}/people",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/reports/recipients",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/reports",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/reports",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/reports/runs",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/reports/runs/{run_id}",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/reports/runs/{run_id}/files/{kind}",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/reports/{report_id}",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "PUT /api/reports/{report_id}",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "DELETE /api/reports/{report_id}",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/reports/{report_id}/duplicate",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/reports/{report_id}/enabled",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/reports/{report_id}/send-now",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/reports/test",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/reports/preview",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/reports/preview/pdf",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/reports/login-size",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /r/{token} (public page)",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET|POST /r/s/{token} (stop page)",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/r/f/{token} (public file)",
+        "file": "backend/app/api/reports.py",
+        "status": "FULL"
+      }
+    ],
+    "parts": [
+      {
+        "part": "tables: reports, runs, deliveries",
+        "at": "backend/app/migrations/020_scheduled_reports.sql:18"
+      },
+      {
+        "part": "rollback",
+        "at": "backend/app/migrations/down/020_scheduled_reports.sql:6"
+      },
+      {
+        "part": "ORM models",
+        "at": "backend/app/models.py:900"
+      },
+      {
+        "part": "frozen shared types",
+        "at": "backend/app/reports/model.py:121"
+      },
+      {
+        "part": "parts catalogue",
+        "at": "backend/app/reports/catalogue.py:46"
+      },
+      {
+        "part": "report builder",
+        "at": "backend/app/reports/builder.py:288"
+      },
+      {
+        "part": "summary board",
+        "at": "backend/app/reports/board.py:220"
+      },
+      {
+        "part": "email",
+        "at": "backend/app/reports/email.py:311"
+      },
+      {
+        "part": "PDF",
+        "at": "backend/app/reports/pdf.py:300"
+      },
+      {
+        "part": "Excel",
+        "at": "backend/app/reports/xlsx.py:728"
+      },
+      {
+        "part": "public page",
+        "at": "backend/app/reports/page.py:47"
+      },
+      {
+        "part": "signed links",
+        "at": "backend/app/reports/links.py:39"
+      },
+      {
+        "part": "sending a run",
+        "at": "backend/app/reports/send.py:129"
+      },
+      {
+        "part": "every-minute job",
+        "at": "backend/app/reports/job.py:45"
+      },
+      {
+        "part": "worker thread",
+        "at": "backend/app/worker/runner.py:371"
+      },
+      {
+        "part": "mailer entry",
+        "at": "backend/app/services/mailer.py:669"
+      },
+      {
+        "part": "rate limits",
+        "at": "backend/app/services/rate_limit.py:95"
+      },
+      {
+        "part": "test database guard",
+        "at": "backend/tests/dbkit.py:31"
+      },
+      {
+        "part": "API integration tests",
+        "at": "backend/tests/test_reports_api_integration.py:301"
+      },
+      {
+        "part": "job integration tests",
+        "at": "backend/tests/test_reports_job_integration.py:128"
+      },
+      {
+        "part": "builder integration tests",
+        "at": "backend/tests/test_reports_builder_integration.py:255"
+      },
+      {
+        "part": "output tests",
+        "at": "backend/tests/test_reports_outputs.py:28"
+      }
+    ],
+    "binaryFiles": [
+      "backend/app/reports/fonts/LiberationSans-Regular.ttf",
+      "backend/app/reports/fonts/LiberationSans-Bold.ttf",
+      "backend/app/reports/fonts/LICENSE_LIBERATION"
+    ],
+    "hashes": {
+      "backend/app/api/reports.py": "96fe6ebd2002713e6bff80a7a253378dad440499",
+      "backend/app/main.py": "54d57d6545c62ab909a64902918341c8e7fc3472",
+      "backend/app/migrations/020_scheduled_reports.sql": "f0934fe66268e429eddffb7bc8ecc54b9ab0486a",
+      "backend/app/migrations/down/020_scheduled_reports.sql": "ecc7741fd265318452811dae52059008c5faef56",
+      "backend/app/models.py": "9427ac149243157b62e324a453fd263e5a1a1ba6",
+      "backend/app/reports/__init__.py": "7c1ba8bb7511f5d7816d6d5648c8046753ffd960",
+      "backend/app/reports/catalogue.py": "34b35c2699d127df2bf7867b0df0030fd14863f0",
+      "backend/app/reports/job.py": "af7baa5e7ea2ca7db92f2a5d178ee22e4f2510c3",
+      "backend/app/reports/model.py": "caa68e4aeb90c5888cb2f53f2bbcc6ca0512a5e1",
+      "backend/app/services/email_kinds.py": "ca8730ad673164df91dc35bb401cfcfb831a1185",
+      "backend/app/services/mailer.py": "2b954d25c56e6fa8106b3aff84595978975112d4",
+      "backend/app/services/rate_limit.py": "c0a8ab781f75efb01a36a9bc6f1dc85bbdac09ed",
+      "backend/app/worker/runner.py": "08975d96d4925190c8ee4faa146270604b4066ca",
+      "backend/requirements.txt": "7fe07b0d46e0fb2212fea642cf3b9ac3431494a1",
+      "backend/tests/test_reports_mailer.py": "11e2ed32af58cda15d6a0615114a4634dc08fbd7",
+      "backend/tests/test_reports_model.py": "40faf78bf5d4553edc29ff7adad886a8c1eecea2",
+      "backend/app/reports/schedule.py": "396feb9e8eb9353be2851b4a1a38c804a7e74c0d",
+      "backend/app/reports/links.py": "0d7a7bfa9257d4f6e5615691c10b666a57d87d10",
+      "backend/app/reports/validate.py": "ef60eb9fd60641b465afd9fbba9311b62dfd394b",
+      "backend/app/reports/service.py": "b24379383f283a912e27064c7b956c9ddd86f779",
+      "backend/app/reports/send.py": "3d6a39a04f3792dacb50c3f5d0426c58e5cd294b",
+      "backend/tests/test_reports_schedule.py": "d6a1ac044eec42ce2c5ac84a575644d5d92ebfb9",
+      "backend/tests/test_reports_links.py": "0ce140c5336e4f4ea2cc84a6f0d7d7f192da1bd4",
+      "backend/tests/test_reports_validate.py": "1eca9e2d03bfebdd8f88e757e18608079a8e3451",
+      "backend/tests/test_reports_api_integration.py": "3518a48e8baef7fc3777ea5656974b15a76e0fb5",
+      "backend/tests/test_reports_job_integration.py": "1c2bf44a17b6d6ef942b2a499de55bf7c6f725f9",
+      "backend/app/reports/palette.py": "007be7637a1762ac589a6f35e3f713e9fab22730",
+      "backend/app/reports/words.py": "28a696d8426f1b15846dcb9acb964cab9cc55a61",
+      "backend/app/reports/subject.py": "91fd26bf5f40d95951b82ac32b9f3bdea5373917",
+      "backend/app/reports/email.py": "25466998e600635f7463ec8a3870494c71a3ecb5",
+      "backend/app/reports/pdf.py": "11844bd3505b261305a220bdb5c0df7dc790e636",
+      "backend/app/reports/xlsx.py": "81517e4337e9d7d724760ceb4f559a312135a306",
+      "backend/app/reports/charts.py": "4d9873b5b9dd97096ca4f470e0137ac76ee02db3",
+      "backend/app/reports/page.py": "89b534387691c1bd42024c245e21d03c7de404bd",
+      "backend/app/reports/fonts/LiberationSans-Regular.ttf": "366d1489cdde3523e488ed1ee85583618fb0c120",
+      "backend/app/reports/fonts/LiberationSans-Bold.ttf": "ee2371540417ffbc652745b059effa260430179f",
+      "backend/tests/reports_samples.py": "2effa8664bd54bf183684cdd57089ba404a78951",
+      "backend/tests/test_reports_outputs.py": "0c57b01cd8807c98d90661d9466c69d3de3d8669",
+      "backend/tests/test_reports_xlsx.py": "c4d3881c47e0e9427cad5bb1d330265df844e4c7",
+      "backend/tests/test_reports_email.py": "9a7953e1bd725a92c974e1a4adc7efc62871c5bc",
+      "backend/tests/test_reports_page.py": "af88553e5f3f54bba1f76ee43e8e196d0ce2eecb",
+      "backend/app/reports/builder.py": "847bafc46bb7c08666721c2128958af8df5a724e",
+      "backend/app/reports/data.py": "0ddaf11daa6ebb58743f0e2e8d466c34a01e848f",
+      "backend/app/reports/login_history.py": "5c40b6efbfb01077065d1479e382286828041726",
+      "backend/app/reports/board.py": "bf0916cda02e7117009c05b53dcf5c62ebcf2be7",
+      "backend/app/reports/people.py": "6f716e3d1e5ca1f8f1aa78b8d581120393408154",
+      "backend/app/reports/explain.py": "b73f6bc3b29f405152b87345518831aa5718ae47",
+      "backend/tests/test_reports_builder.py": "13a90abf9d1eae009dd213eef584379c15ef99c3",
+      "backend/tests/test_reports_board.py": "a3e179467f716177749fbbaf269fbc0f697639d4",
+      "backend/tests/test_reports_builder_integration.py": "e2f8f7a90b9af594d194893e5520be0fc9c0cf02",
+      "backend/app/reports/fonts/LICENSE_LIBERATION": "213c182658826562cdcc02472a4e0869e225f64d",
+      "README.md": "40d7cd27a63a4af0fc32b33a82741d2b75ae9cfb",
+      "docs/scheduled-reports-findings.md": "c35b1f46586d09d3e5426a359c86ffa6caea3016",
+      "backend/tests/dbkit.py": "e301e4e76f6d619b52fabdb43adba22fb71030a3",
+      "backend/tests/test_roles_integration.py": "bf2f413aadd2d8334fbad53f8122d927d5c05fef"
+    }
+  }
+}

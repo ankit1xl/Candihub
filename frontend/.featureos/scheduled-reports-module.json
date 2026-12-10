@@ -1,0 +1,125 @@
+{
+  "feature": "scheduled-reports-module",
+  "version": "1.0.10",
+  "marker": "featureos:scheduled-reports-module@1.0.10",
+  "files": [
+    "frontend/src/lib/reports.ts",
+    "frontend/src/lib/roles.test.ts",
+    "frontend/src/lib/routes.ts",
+    "frontend/src/main.tsx",
+    "frontend/src/pages/reports/ReportsPage.tsx",
+    "frontend/vite.config.ts",
+    "frontend/src/lib/reportsForm.ts",
+    "frontend/src/lib/reportsForm.test.ts",
+    "frontend/src/lib/reportsSchedule.ts",
+    "frontend/src/lib/reportsSchedule.test.ts",
+    "frontend/src/components/reports/reports.css",
+    "frontend/src/components/reports/common.tsx",
+    "frontend/src/components/reports/ErrorBoundary.tsx",
+    "frontend/src/components/reports/RowMenu.tsx",
+    "frontend/src/components/reports/ReportsList.tsx",
+    "frontend/src/components/reports/NewReportDialog.tsx",
+    "frontend/src/components/reports/SentHistory.tsx",
+    "frontend/src/components/reports/builder/Builder.tsx",
+    "frontend/src/components/reports/builder/CompanyChoice.tsx",
+    "frontend/src/components/reports/builder/LoginFilter.tsx",
+    "frontend/src/components/reports/builder/Preview.tsx",
+    "frontend/src/components/reports/builder/SaveBar.tsx",
+    "frontend/src/components/reports/builder/StepFormat.tsx",
+    "frontend/src/components/reports/builder/StepWhat.tsx",
+    "frontend/src/components/reports/builder/StepWhen.tsx",
+    "frontend/src/components/reports/builder/StepWho.tsx",
+    "frontend/src/components/reports/builder/TestDialog.tsx",
+    "frontend/src/components/reports/builder/builder.test.tsx"
+  ],
+  "implementedAt": "2026-12-09",
+  "notes": {
+    "project": "React 19 + Vite + React Router 7 data router, TanStack Query 5, Tailwind 4 with tokens in src/index.css, theme by the .dark class, components in src/components/ui.tsx",
+    "mode": "New: no reports page existed",
+    "topAdmin": "super_admin",
+    "hashedWith": "git hash-object",
+    "decisions": [
+      "Nav item Scheduled reports for super_admin and developer only (routes.ts)",
+      "Routes /reports, /reports/sent, /reports/sent/:runId, /reports/new?start=, /reports/:id",
+      "The builder reloads options on every open; the list follows a Send now run and refreshes when it ends",
+      "Vite dev server binds 127.0.0.1 so the /r/... links of report e-mails open on IPv4 (loopback only)"
+    ],
+    "places": [
+      {
+        "place": "/reports (list)",
+        "file": "frontend/src/components/reports/ReportsList.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/reports/sent (Sent history)",
+        "file": "frontend/src/components/reports/SentHistory.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/reports/new and /reports/:id (builder)",
+        "file": "frontend/src/components/reports/builder/Builder.tsx",
+        "status": "FULL"
+      }
+    ],
+    "parts": [
+      {
+        "part": "API client and types",
+        "at": "frontend/src/lib/reports.ts:531"
+      },
+      {
+        "part": "form rules",
+        "at": "frontend/src/lib/reportsForm.ts:36"
+      },
+      {
+        "part": "schedule words",
+        "at": "frontend/src/lib/reportsSchedule.ts:29"
+      },
+      {
+        "part": "nav item",
+        "at": "frontend/src/lib/routes.ts:1"
+      },
+      {
+        "part": "route",
+        "at": "frontend/src/main.tsx:1"
+      },
+      {
+        "part": "row menu",
+        "at": "frontend/src/components/reports/RowMenu.tsx:17"
+      },
+      {
+        "part": "builder tests",
+        "at": "frontend/src/components/reports/builder/builder.test.tsx:17"
+      }
+    ],
+    "hashes": {
+      "frontend/src/lib/reports.ts": "7d42e0063386a558996e014d61d1eb0d64048043",
+      "frontend/src/lib/roles.test.ts": "913c1357a0e546ed1dcaf0a095264f2dd5151dab",
+      "frontend/src/lib/routes.ts": "0781e7718cfd9248c846bb0e58f8e6236ff9292c",
+      "frontend/src/main.tsx": "b8dfc30bb5c0d3087dd2fa5fead8494ebc117136",
+      "frontend/src/pages/reports/ReportsPage.tsx": "58ab9c93f5a1f7fc7ef5ed738bc79a9f57e13835",
+      "frontend/vite.config.ts": "18069794bbc08f8426fb1b5943b5e351323e1df7",
+      "frontend/src/lib/reportsForm.ts": "2caf3944acd635cae772b6f28e657b68bc31c13e",
+      "frontend/src/lib/reportsForm.test.ts": "3585a49ec57b59a9ad3102cb77d2619ace2a5838",
+      "frontend/src/lib/reportsSchedule.ts": "b0ca0aab7ecf6fbcee8116777819d404e144f064",
+      "frontend/src/lib/reportsSchedule.test.ts": "c75c15a829779b27a0d5d7dac77e98c74bfc4e40",
+      "frontend/src/components/reports/reports.css": "8aaa21c8a64d047b6d8d578d23421e3fb880461b",
+      "frontend/src/components/reports/common.tsx": "e4e08da130ad5a509b9548960d0770bc61ba1b35",
+      "frontend/src/components/reports/ErrorBoundary.tsx": "6000f0125ef7784a7b359903855b9ea24cf14fda",
+      "frontend/src/components/reports/RowMenu.tsx": "0ef56805e03bf2ddceda3822f0d44bd22b8a4e43",
+      "frontend/src/components/reports/ReportsList.tsx": "9c2d95807321ac43c4291a63902908612b360947",
+      "frontend/src/components/reports/NewReportDialog.tsx": "5b8e44868f5c562de9576d2fc967071ce3be3c6e",
+      "frontend/src/components/reports/SentHistory.tsx": "01f7840f767eb0a70ad8a9a68c3a78997bc25e13",
+      "frontend/src/components/reports/builder/Builder.tsx": "4fe4bfac7eb187a41c75ac0e3291c1e48f0439c5",
+      "frontend/src/components/reports/builder/CompanyChoice.tsx": "b73c507a0baf5aff86eaee6c95bbd7f0a303f52f",
+      "frontend/src/components/reports/builder/LoginFilter.tsx": "408e4f639362a410dfc0804b6bffa5eeed678051",
+      "frontend/src/components/reports/builder/Preview.tsx": "739f1b5772e25dba44c46c0eacdd058c5d358222",
+      "frontend/src/components/reports/builder/SaveBar.tsx": "3d5a6579df35faca4b665022f3fb7f826b7fcef9",
+      "frontend/src/components/reports/builder/StepFormat.tsx": "373cfc7f2059f1433ba29fe4fdbeaf21ae8fcff7",
+      "frontend/src/components/reports/builder/StepWhat.tsx": "67e5897970586df4e0e3ca1283137f20fd259d99",
+      "frontend/src/components/reports/builder/StepWhen.tsx": "2183b862f0250c91f0daff7fd3ec3c431383be72",
+      "frontend/src/components/reports/builder/StepWho.tsx": "31382857cf4d5053f2aa2771f938f782d36e6cfb",
+      "frontend/src/components/reports/builder/TestDialog.tsx": "b7515bfd3f965b9c350ada589a74c40a131f33f5",
+      "frontend/src/components/reports/builder/builder.test.tsx": "453848f612b33c7fd8fda30a67341d8ac99e0670"
+    }
+  }
+}

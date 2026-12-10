@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0 featureos:scheduled-reports-module@1.0.10
 """Rate limiting for sign-in and for requests that start AI work.
 
 * Sliding windows: a policy allows ``limit`` units in any ``window`` seconds. Each counted request is one row in
@@ -89,6 +89,16 @@ POLICIES: dict[str, Policy] = {p.name: p for p in (
     # Email settings (featureos:mail-summary@1.0.0): "Send me a test" of a summary, per person. The API answers
     # with its own message, "You can send 5 tests an hour." (app/api/email_settings.py)
     _p("email_summary_test", 5, 60 * MINUTES, "test summaries"),
+    # Scheduled reports (featureos:scheduled-reports-module@1.0.10): signed-in actions per person, and the public
+    # page, its files and its stop link per network address (app/api/reports.py)
+    _p("report_test", 10, 60 * MINUTES, "test reports"),
+    _p("report_send_now", 10, 60 * MINUTES, "reports sent now"),
+    _p("report_preview", 120, 10 * MINUTES, "report previews"),
+    _p("report_size_check", 120, 10 * MINUTES, "size checks"),
+    _p("report_write", 120, 10 * MINUTES, "report changes"),
+    _p("report_public_page", 120, 10 * MINUTES, "report page views"),
+    _p("report_public_file", 60, 10 * MINUTES, "report downloads"),
+    _p("report_stop", 20, 10 * MINUTES, "stop requests"),
 )}
 
 

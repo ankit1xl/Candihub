@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0 featureos:scheduled-reports-module@1.0.10
 """Outgoing email (SMTP) through a pool of servers, set up by the super admin in Settings → Outgoing email.
 
 * The servers live in ``smtp_servers`` (migration 018). Passwords are encrypted (Fernet, like the AI key and the
@@ -34,7 +34,7 @@ import ssl
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -277,7 +277,23 @@ def _connect_and_send(cfg: SmtpConfig, msg: EmailMessage | None) -> None:
                           step, signals) from None
 
 
-def build_message(cfg: SmtpConfig, to: str, subject: str, text: str, html: str) -> EmailMessage:
+@dataclass(frozen=True)
+class Attachment:
+    """A file sent with an email (scheduled reports: the PDF and the workbook). ``mime_type`` is "type/subtype"."""
+
+    filename: str
+    content: bytes
+    mime_type: str
+
+    def __post_init__(self) -> None:
+        if not self.filename or any(c in self.filename for c in "\r\n\"/\\"):
+            raise ValueError("An attachment needs a plain file name")
+        if self.mime_type.count("/") != 1:
+            raise ValueError("An attachment's type is written as type/subtype")
+
+
+def build_message(cfg: SmtpConfig, to: str, subject: str, text: str, html: str,
+                  attachments: Sequence[Attachment] | None = None) -> EmailMessage:
     msg = EmailMessage()
     msg["From"] = formataddr((cfg.from_name, cfg.from_email))
     msg["To"] = to
@@ -286,6 +302,9 @@ def build_message(cfg: SmtpConfig, to: str, subject: str, text: str, html: str) 
     msg["Auto-Submitted"] = "auto-generated"  # transactional: no out-of-office replies
     msg.set_content(text)
     msg.add_alternative(html, subtype="html")
+    for a in attachments or ():
+        maintype, subtype = a.mime_type.split("/", 1)
+        msg.add_attachment(a.content, maintype=maintype, subtype=subtype, filename=a.filename)
     return msg
 
 
@@ -520,7 +539,8 @@ def _full_stop(reason: object) -> str:
     return text if not text or text.endswith((".", "!", "?", "…")) else text + "."
 
 
-def deliver(to: str, subject: str, text_body: str, html: str) -> SmtpConfig:
+def deliver(to: str, subject: str, text_body: str, html: str,
+            attachments: Sequence[Attachment] | None = None) -> SmtpConfig:
     """Send one email through the pool and return the server that delivered it. Raises NoMailServer, or SendFailure
     with the reason (a single server's own reason, as before there was a pool)."""
     pool = servers()
@@ -530,7 +550,7 @@ def deliver(to: str, subject: str, text_body: str, html: str) -> SmtpConfig:
 
     def outcome(cfg: SmtpConfig) -> failover.FailureClass | None:
         try:
-            _connect_and_send(cfg, build_message(cfg, to, subject, text_body, html))
+            _connect_and_send(cfg, build_message(cfg, to, subject, text_body, html, attachments))
         except SendFailure as exc:
             failures.append(exc)
             return exc.classification
@@ -644,6 +664,17 @@ def send_detached(to: str, subject: str, text: str, html: str, on_failure: Calla
             failed(exc)
 
     _pool.submit(run)
+
+
+def send_report(to: str, subject: str, text: str, html: str,
+                attachments: Sequence[Attachment] | None = None) -> SmtpConfig:
+    """A scheduled report to one recipient (featureos:scheduled-reports-module@1.0.10), at once, from the calling
+    background thread. Returns the server that delivered it; raises NoMailServer or SendFailure.
+
+    Left out of Email settings (email_kinds.LEFT_OUT "report.recipient"): the recipients are typed into the report,
+    many are not accounts, and every report email carries its own stop link. The report job records each result in
+    scheduled_report_deliveries."""
+    return deliver(to, subject, text, html, attachments)
 
 
 # ---------------------------------------------------------------- the forgot / reset password subject (spec §20)

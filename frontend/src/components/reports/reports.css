@@ -1,0 +1,818 @@
+/* featureos:scheduled-reports-module@1.0.10 — Scheduled reports (list, Sent history, the builder) */
+/* Every colour is a Candihub token from index.css, so light and .dark both follow. No max-width and no background of
+   its own: the page is the shell's container (parts 33-36). */
+
+/* ---------------------------------------------------------------- sub-tabs with New report after the last one */
+.rp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 20px;
+}
+.rp-tabs > :first-child {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* ---------------------------------------------------------------- tables: sideways only, the wheel reaches the page */
+.rp-tablebox {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.rp-table td,
+.rp-table th {
+  overflow-wrap: break-word;
+}
+.rp-table tbody tr.rp-click {
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+.rp-table tbody tr.rp-click:hover {
+  background: var(--hover);
+}
+.rp-table tbody tr[data-busy="true"] {
+  opacity: 0.7;
+}
+@media (max-width: 720px) {
+  .rp-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rp-table,
+  .rp-table tbody,
+  .rp-table tr {
+    display: block;
+    width: 100%;
+  }
+  .rp-table tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .rp-table tr:last-child {
+    border-bottom: 0;
+  }
+  .rp-table td {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 12px;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 4px 0 !important;
+    border: 0 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  .rp-table td::before {
+    content: attr(data-label);
+    color: var(--faint);
+    font-size: 0.78125rem;
+    line-height: 1.25rem;
+  }
+  .rp-table td[data-label=""] {
+    display: block;
+  }
+  .rp-table td[data-label=""]::before {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- row menu */
+.rp-menu {
+  position: absolute;
+  z-index: 40;
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 12.5rem;
+  max-width: calc(100vw - 40px);
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--sh-pop);
+  animation: fade 140ms ease-out both;
+}
+.rp-menu[data-up="true"] {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.rp-menu button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  text-align: left;
+  color: var(--foreground);
+}
+.rp-menu button:hover,
+.rp-menu button:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+.rp-menu button[data-danger="true"] {
+  color: var(--destructive);
+}
+.rp-menu svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--faint);
+}
+.rp-menu button[data-danger="true"] svg {
+  color: var(--destructive);
+}
+
+/* ---------------------------------------------------------------- the builder: settings left, preview right */
+.rp-builder {
+  container: rp-builder / inline-size;
+}
+.rp-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@container rp-builder (min-width: 66rem) {
+  .rp-editor {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+.rp-form {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* The steps bar stays under the global header while the form scrolls */
+.rp-progress {
+  position: sticky;
+  top: calc(var(--spacing) * 14 + 9px);
+  z-index: 16;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--sh-raise);
+}
+.rp-progress button {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: left;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.rp-progress button:hover {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.rp-progress button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.rp-progress .rp-dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--input);
+  border-radius: 50%;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.rp-progress [data-state="done"] .rp-dot {
+  border-color: var(--success);
+  background: var(--success);
+  color: var(--panel);
+}
+.rp-progress [data-state="bad"] {
+  color: var(--destructive);
+}
+.rp-progress [data-state="bad"] .rp-dot {
+  border-color: var(--destructive);
+  background: var(--destructive);
+  color: var(--panel);
+}
+.rp-progress .rp-lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .rp-progress .rp-lbl {
+    display: none;
+  }
+  .rp-progress button {
+    justify-content: center;
+  }
+}
+
+.rp-step {
+  scroll-margin-top: calc(var(--spacing) * 14 + 72px);
+}
+.rp-step-h {
+  display: flex;
+  gap: 12px;
+  padding: 18px 20px 4px;
+}
+.rp-step-n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.rp-step-b {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 14px 20px 20px;
+}
+@media (max-width: 560px) {
+  .rp-step-h {
+    padding: 16px 14px 4px;
+  }
+  .rp-step-b {
+    padding: 12px 14px 16px;
+  }
+}
+.rp-q {
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+[id^="rp-"] {
+  scroll-margin-top: calc(var(--spacing) * 14 + 80px);
+}
+
+/* Large choice cards: A. who it is about, the formats */
+.rp-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 10px;
+}
+.rp-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--input);
+  border-radius: 10px;
+  background: var(--panel);
+  cursor: pointer;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+.rp-card:hover {
+  border-color: color-mix(in oklab, var(--primary) 55%, var(--input));
+}
+.rp-card[data-on="true"] {
+  border-color: var(--primary);
+  background: var(--acc-soft);
+}
+.rp-card[data-disabled="true"] {
+  cursor: default;
+  border-style: dashed;
+  background: var(--sunken);
+}
+.rp-card input {
+  margin-top: 2px;
+  flex: none;
+}
+.rp-card:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Parts (question B): a hairline between rows, the ⓘ at the end */
+.rp-group + .rp-group {
+  margin-top: 14px;
+}
+.rp-group-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 6px 0;
+  color: var(--muted-foreground);
+  font-size: 0.78125rem;
+}
+.rp-group-h b {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.rp-part {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: start;
+  padding: 9px 2px;
+  border-top: 1px solid var(--border);
+}
+.rp-part input {
+  margin-top: 3px;
+}
+.rp-part label {
+  cursor: pointer;
+}
+.rp-part[data-locked="true"] label {
+  cursor: default;
+}
+.rp-linkbtn {
+  border-radius: 4px;
+  color: var(--primary);
+  font-weight: 500;
+}
+.rp-linkbtn:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.rp-linkbtn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.rp-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 1.25rem;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  vertical-align: 1px;
+}
+
+/* ⓘ and other small panels: over the content, inside a 390px screen (parts 150, 151) */
+.rp-tip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.rp-tip-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--faint);
+}
+.rp-tip-btn:hover,
+.rp-tip-btn[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.rp-tip-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.rp-tip {
+  position: absolute;
+  z-index: 35;
+  top: calc(100% + 6px);
+  right: -4px;
+  width: 20rem;
+  max-width: calc(100vw - 40px);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--sh-pop);
+  color: var(--foreground);
+  font-size: 0.78125rem;
+  line-height: 1.125rem;
+  text-align: left;
+  animation: fade 140ms ease-out both;
+}
+.rp-tip dt {
+  color: var(--faint);
+}
+.rp-tip dd {
+  margin: 0 0 6px;
+}
+
+/* Login history filter, under its sheet */
+.rp-sub {
+  margin: 4px 0 0 30px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+@media (max-width: 560px) {
+  .rp-sub {
+    margin-left: 0;
+    padding: 12px;
+  }
+}
+
+/* Segmented radios: cadence, which logins */
+.rp-seg {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.rp-seg button {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.rp-seg button:hover:not([aria-checked="true"]) {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.rp-seg button[aria-checked="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.rp-seg button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Days of the week */
+.rp-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 30rem;
+}
+.rp-days button {
+  min-height: 34px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.rp-days button[aria-checked="true"],
+.rp-days button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.rp-days button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* The time box */
+.rp-time {
+  position: relative;
+}
+.rp-time-btn {
+  display: flex;
+  width: 100%;
+  max-width: 16rem;
+  align-items: center;
+  gap: 9px;
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 0.875rem;
+  text-align: left;
+}
+.rp-time-btn:hover,
+.rp-time-btn[aria-expanded="true"] {
+  border-color: var(--primary);
+}
+.rp-time-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.rp-time-pop {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 20rem;
+  max-width: calc(100vw - 40px);
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--sh-pop);
+  animation: fade 140ms ease-out both;
+}
+.rp-hours {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.rp-quarters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.rp-cell {
+  min-height: 32px;
+  border-radius: 7px;
+  background: var(--sunken);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.rp-cell:hover {
+  background: var(--accent);
+}
+.rp-cell[aria-checked="true"],
+.rp-cell[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.rp-cell:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+/* Next 3 emails */
+.rp-next {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--sunken);
+}
+.rp-next ol {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rp-next li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 5px 0;
+  font-size: 0.8125rem;
+}
+.rp-next li + li {
+  border-top: 1px solid var(--border);
+}
+
+/* Recipients: a labelled box of removable chips */
+.rp-chipbox {
+  display: flex;
+  min-height: 42px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: var(--panel);
+  cursor: text;
+}
+.rp-chipbox:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.rp-chipbox[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+.rp-chip {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 3px 0 10px;
+  border-radius: 999px;
+  background: var(--acc-soft);
+  color: var(--foreground);
+  font-size: 0.8125rem;
+}
+.rp-chip[data-outside="true"] {
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.rp-chip[data-bad="true"] {
+  background: var(--destructive-soft);
+  color: var(--destructive);
+}
+.rp-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-chip button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--muted-foreground);
+}
+.rp-chip button:hover {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.rp-chip button:focus-visible {
+  outline: 2px solid var(--primary);
+}
+.rp-chipbox input {
+  flex: 1 1 11rem;
+  min-width: 8rem;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 0.875rem;
+}
+.rp-chipbox input::placeholder {
+  color: var(--faint);
+}
+
+/* Error and note lines beside a field: body size, readable (part 51) */
+.rp-err {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--destructive);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+.rp-note {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--sunken);
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+.rp-note[data-tone="warning"] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.rp-note svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  flex: none;
+}
+
+/* People will see: the added date and time set apart */
+.rp-pws {
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--muted-foreground);
+}
+.rp-pws mark {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--foreground);
+}
+
+/* ---------------------------------------------------------------- the preview */
+.rp-preview {
+  min-width: 0;
+}
+.rp-frame {
+  display: block;
+  width: 100%;
+  min-height: 12rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--sunken);
+  color-scheme: light;
+}
+.rp-pdf-page {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  box-shadow: var(--sh-raise);
+}
+.rp-mailhead {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 4px 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--sunken);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+.rp-mailhead dt {
+  color: var(--faint);
+}
+.rp-mailhead dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- the save bar: sticky, in the flow, so it reserves its height */
+.rp-savebar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 20;
+  margin-top: 20px;
+}
+.rp-savebar-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--sh-pop);
+}
+.rp-savebar-status {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+.rp-savebar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 560px) {
+  /* On a phone the three buttons matter more than the sentence; the primary takes the remaining width */
+  .rp-savebar-status[data-quiet="true"] {
+    display: none;
+  }
+  .rp-savebar-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .rp-savebar-actions > :last-child {
+    flex: 1;
+  }
+}
+
+/* Touch screens: every target at least 44px, declared after the base rules so it wins */
+@media (pointer: coarse) {
+  .rp-target,
+  .rp-seg button,
+  .rp-days button,
+  .rp-cell,
+  .rp-progress button,
+  .rp-menu button,
+  .rp-time-btn {
+    min-height: 44px;
+  }
+  .rp-tip-btn,
+  .rp-chip button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-menu,
+  .rp-tip,
+  .rp-time-pop {
+    animation: none;
+  }
+}

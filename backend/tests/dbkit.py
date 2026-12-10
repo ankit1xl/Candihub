@@ -24,6 +24,11 @@ DEFAULT_COMPANY = "1XL Infra"
 
 
 def reset_schema() -> None:
+    """Drop and recreate the test database's schema. Refuses any database whose name does not end in "_test": a
+    helper imported from outside tests/ (where conftest.py does not switch DATABASE_URL) once wiped the dev database."""
+    name = engine.url.database or ""
+    if not name.endswith("_test"):
+        raise RuntimeError(f"reset_schema refused: {name!r} is not a test database (its name must end in _test)")
     with engine.begin() as conn:
         conn.exec_driver_sql("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
 

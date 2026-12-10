@@ -1,7 +1,7 @@
-/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:mail-summary@1.0.0 */
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:mail-summary@1.0.0 featureos:scheduled-reports-module@1.0.10 */
 import type { ComponentType } from "react";
 import { matchPath } from "react-router-dom";
-import { Activity, Bell, Briefcase, Building2, Gauge, LayoutDashboard, Mail, Settings, Upload, UserRound, Users } from "lucide-react";
+import { Activity, Bell, Briefcase, Building2, CalendarClock, Gauge, LayoutDashboard, Mail, Settings, Upload, UserRound, Users } from "lucide-react";
 import { roleAllows } from "./auth";
 import type { Role } from "./types";
 
@@ -14,6 +14,8 @@ export interface NavItem {
    *  super admin's. None: everyone. */
   audience?: "company" | "platform";
   role?: Role;
+  /** Only these roles (exactly), whatever the audience: Scheduled reports is the super admin's and the developers'. */
+  roles?: Role[];
   /** One line of context in the search palette. */
   hint: string;
 }
@@ -28,6 +30,7 @@ export const NAV: NavItem[] = [
   { to: "/candidates", label: "Candidates", icon: Users, audience: "company", hint: "Every candidate on file" },
   { to: "/jobs", label: "Jobs & matching", icon: Briefcase, audience: "company", hint: "Open jobs and their best candidates" },
   { to: "/processing", label: "Processing center", icon: Activity, audience: "company", hint: "CVs and jobs being read" },
+  { to: "/reports", label: "Scheduled reports", icon: CalendarClock, roles: ["super_admin", "developer"], hint: "Reports of counts e-mailed on a schedule, as PDF or Excel" },
   { to: "/settings", label: "Settings", icon: Settings, hint: "Settings and accounts" },
 ];
 
@@ -42,17 +45,18 @@ export const EXTRA_PAGES: NavItem[] = [
 ];
 
 /** Pages the super admin's read-only company view leaves out: its own settings, notifications, exports and email settings. */
-export const hiddenInView = (to: string) => /^\/(settings|notifications|exports|email-settings)(?=[/?#]|$)/.test(to);
+export const hiddenInView = (to: string) => /^\/(settings|notifications|exports|email-settings|reports)(?=[/?#]|$)/.test(to);
 
 /** What the page frame keys its page on: one page with tabs at its own addresses (Email settings) stays mounted, and
  *  keeps its scroll, while it moves between them. */
-export const pageKeyOf = (pathname: string) => (/^\/email-settings(\/|$)/.test(pathname) ? "/email-settings" : pathname);
+export const pageKeyOf = (pathname: string) =>
+  /^\/email-settings(\/|$)/.test(pathname) ? "/email-settings" : /^\/reports(\/|$)/.test(pathname) ? "/reports" : pathname;
 
 /** The pages an account may open; `viewing`: during the super admin's read-only company view. */
 export function visibleNav(role: Role | null | undefined, viewing = false): NavItem[] {
   const platform = role === "super_admin";
   return NAV.filter((n) => (n.audience === "platform" ? platform : n.audience === "company" ? !!role && !platform : true)
-    && (!n.role || roleAllows(role, n.role)) && !(viewing && hiddenInView(n.to)));
+    && (!n.role || roleAllows(role, n.role)) && (!n.roles || (!!role && n.roles.includes(role))) && !(viewing && hiddenInView(n.to)));
 }
 
 export function isActive(pathname: string, to: string, end?: boolean) {
@@ -122,6 +126,7 @@ const ROUTES: { path: string; crumb: (p: Record<string, string | undefined>, sea
   { path: "/notifications", crumb: () => ({ section: "Account", page: "Notifications" }) },
   { path: "/exports/:id", crumb: () => ({ section: "Account", page: "Export" }) },
   { path: "/email-settings/*", crumb: () => ({ section: "Account", page: "Email settings" }) },
+  { path: "/reports/*", crumb: (_p, _s, role) => ({ section: role === "super_admin" ? "Platform" : "Workspace", page: "Scheduled reports" }) },
   {
     path: "/settings",
     crumb: (_p, search, role) => {

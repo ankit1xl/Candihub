@@ -47,7 +47,10 @@ OPEN = {"/api/auth/login", "/api/auth/logout", "/api/auth/change-password", "/ap
         # Email settings: everyone's own choices and sent emails (Default for everyone: SUPER_EXACT below)
         "/api/email-settings", "/api/email-settings/recommended", "/api/email-settings/kinds/{key}/test",
         "/api/email-settings/kinds/{key}/preview", "/api/email-settings/sent", "/api/email-settings/sent/{delivery_id}",
-        "/api/email-settings/sent/{delivery_id}/retry"}
+        "/api/email-settings/sent/{delivery_id}/retry",
+        # Scheduled reports: a report e-mail's file link, opened by any recipient with or without an account; the
+        # signed token decides (a made-up token is 404, never 403).
+        "/api/r/f/{token}"}
 OPEN_EXACT = {("GET", "/api/pipeline/gmail")}  # the inbox list: a platform view for the super admin
 # The platform: the super admin alone.
 SUPER_PREFIXES = ("/api/settings", "/api/platform", "/api/companies", "/api/page-performance")
@@ -56,7 +59,9 @@ MEMBER_EXACT = {("POST", "/api/page-performance/track")}
 SUPER_EXACT = {("PUT", "/api/pipeline/gmail/credentials"),
                ("GET", "/api/email-settings/default"), ("PUT", "/api/email-settings/default")}
 # Accounts, the audit log and the inboxes: a company's developer, or the super admin for any company.
-MANAGER_PREFIXES = ("/api/users", "/api/audit-logs")
+# Scheduled reports: the super admin (every company) and a company's developer (its own company, filtered on the
+# server). Recruiters and employees are refused.
+MANAGER_PREFIXES = ("/api/users", "/api/audit-logs", "/api/reports")
 MANAGER_EXACT = {("POST", "/api/pipeline/gmail/connect"), ("PUT", "/api/pipeline/gmail/mailboxes/{mailbox_id}"),
                  ("PUT", "/api/pipeline/gmail/mailboxes/{mailbox_id}/google-app"),
                  ("DELETE", "/api/pipeline/gmail/mailboxes/{mailbox_id}")}

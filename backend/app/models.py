@@ -1,4 +1,4 @@
-# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0
+# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0 featureos:scheduled-reports-module@1.0.10
 """ORM mappings. The SQL migrations in app/migrations are the schema source of truth."""
 
 from __future__ import annotations
@@ -893,4 +893,88 @@ class EmailPrefQueue(Base):
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
     kind_key: Mapped[str] = mapped_column(Text)
     delivery_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("email_pref_deliveries.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ---------------------------------------------------------------- scheduled reports (migration 020)
+class ScheduledReport(Base):
+    """A report of counts e-mailed on a schedule. ``company_id`` None: the super admin's platform report.
+    ``definition`` is the builder's form (app/reports/model.py ReportDefinition, as JSON)."""
+
+    __tablename__ = "scheduled_reports"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"),
+                                                   server_default=COMPANY_DEFAULT)
+    owner_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    owner_name: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    cadence: Mapped[str] = mapped_column(Text)  # daily weekly monthly
+    time_zone: Mapped[str] = mapped_column(Text)
+    definition: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    definition_version: Mapped[int] = mapped_column(SmallInteger, default=1)
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_run_id: Mapped[int | None] = mapped_column(BigInteger)
+    last_status: Mapped[str | None] = mapped_column(Text)  # sent partly_sent failed skipped
+    consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
+    stopped_reason: Mapped[str | None] = mapped_column(Text)
+    stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ScheduledReportRun(Base):
+    """One send of a report (scheduled, Send now or a test), with the report model and the files as sent.
+    The file bytes and the snapshot are deferred: lists never load them."""
+
+    __tablename__ = "scheduled_report_runs"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"),
+                                                   server_default=COMPANY_DEFAULT)
+    report_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("scheduled_reports.id", ondelete="SET NULL"))
+    report_name: Mapped[str] = mapped_column(Text)
+    owner_name: Mapped[str | None] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)  # scheduled send_now test
+    status: Mapped[str] = mapped_column(Text, default="building")  # building sending sent partly_sent failed skipped
+    reason: Mapped[str | None] = mapped_column(Text)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    period_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    time_zone: Mapped[str | None] = mapped_column(Text)
+    subject: Mapped[str | None] = mapped_column(Text)
+    covers: Mapped[str | None] = mapped_column(Text)
+    snapshot: Mapped[dict[str, Any] | None] = deferred(mapped_column(JSONB))
+    attached: Mapped[bool] = mapped_column(Boolean, default=True)
+    pdf_name: Mapped[str | None] = mapped_column(Text)
+    pdf_size: Mapped[int | None] = mapped_column(Integer)
+    pdf_data: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
+    xlsx_name: Mapped[str | None] = mapped_column(Text)
+    xlsx_size: Mapped[int | None] = mapped_column(Integer)
+    xlsx_data: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
+    files_purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ScheduledReportDelivery(Base):
+    """One e-mail of a run: one recipient, its result, and when its stop link was used."""
+
+    __tablename__ = "scheduled_report_deliveries"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"),
+                                                   server_default=COMPANY_DEFAULT)
+    run_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("scheduled_report_runs.id", ondelete="CASCADE"))
+    address: Mapped[str] = mapped_column(Text)
+    recipient_key: Mapped[str] = mapped_column(Text)
+    user_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(Text, default="pending")  # pending sent failed skipped
+    error: Mapped[str | None] = mapped_column(Text)
+    server_name: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
