@@ -80,7 +80,9 @@ def list_candidates(
             skills[cid].append(name)
     docs = {d.id: d for d in db.execute(select(CandidateDocument).where(
         CandidateDocument.id.in_([c.active_document_id for c in cands if c.active_document_id]))).scalars()}
-    return {"items": [candidate_row(c, skills[c.id][:12], docs.get(c.active_document_id)) for c in cands], "total": total}
+    # The list carries the first 12 skills; skill_count is how many the candidate has, so "+N" is never short.
+    return {"items": [{**candidate_row(c, skills[c.id][:12], docs.get(c.active_document_id)), "skill_count": len(skills[c.id])}
+                      for c in cands], "total": total}
 
 
 @router.get("/candidates/{cid}")

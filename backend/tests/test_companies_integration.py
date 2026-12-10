@@ -273,6 +273,7 @@ def test_the_same_cv_in_two_companies_is_two_candidates(ctx):
     for tag in ("a", "b"):
         items = ctx[f"recruiter.{tag}"].get("/api/candidates", params={"q": "Alex Morgan"}).json()["items"]
         assert len(items) == 1, tag
+        assert items[0]["skill_count"] >= len(items[0]["skills"]) and len(items[0]["skills"]) <= 12, tag
         out[tag] = items[0]["id"]
     assert out["a"] != out["b"]
     with engine.connect() as conn:
