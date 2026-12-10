@@ -1,4 +1,4 @@
-# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1
+# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0
 """Background worker: polls the job queue and runs the CV / JD pipelines.
 
 Run standalone with ``python -m app.worker.runner`` or embedded in the API process
@@ -312,10 +312,23 @@ class Worker:
                 log.exception("rejection e-mail error")
             self._stop.wait(0.5 if busy else 5)
 
+    def _perf_monitor(self) -> None:
+        """Page performance: the minute check of every company x page, once a minute across all processes."""
+        from app.perf import monitor
+
+        while not self._stop.is_set():
+            try:
+                monitor.run_due()
+            except Exception:  # noqa: BLE001 - a failed minute is skipped, the next one runs
+                log.exception("page performance monitor error")
+            # wake a couple of seconds into the next minute
+            self._stop.wait(max(1.0, 62 - time.time() % 60))
+
     def start(self) -> None:
         search.install_index_hooks()  # documents processed here appear in global search at once
         n = self.scale()
-        services = [(self._maintenance, "ats-maintenance"), (self._mailbox, "ats-mailbox")]
+        services = [(self._maintenance, "ats-maintenance"), (self._mailbox, "ats-mailbox"),
+                    (self._perf_monitor, "ats-perf-monitor")]
         if not self.fixed_threads:
             services.append((self._supervise, "ats-worker-scaler"))
         for target, name in services:

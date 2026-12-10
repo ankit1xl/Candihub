@@ -1,0 +1,27 @@
+/* featureos:page-performance@1.2.0 */
+/* Page performance: the one colour the app's palette lacks, "Slow", between Warning and Critical, in both themes. */
+.perf {
+  --slow: color-mix(in oklab, var(--warning) 45%, var(--destructive));
+  --slow-soft: color-mix(in oklab, var(--slow) 12%, var(--card));
+}
+.perf .text-slow { color: var(--slow); }
+.perf .bg-slow { background: var(--slow); }
+.perf .bg-slow-soft { background: var(--slow-soft); }
+
+/* The fix prompt and other plain text the person copies */
+.perf pre.perf-md {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+
+/* A table row that opens something */
+.perf tr[data-open] { cursor: pointer; }
+.perf tr[data-open]:hover > td { background: var(--hover); }
+.perf tr[data-open]:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .perf * { transition: none !important; animation: none !important; }
+}

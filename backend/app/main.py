@@ -1,9 +1,10 @@
-# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1
+# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0
 """FastAPI application entry point: ``uvicorn app.main:app``."""
 
 from __future__ import annotations
 
 import logging
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlparse
@@ -16,13 +17,15 @@ from psycopg.errors import ReadOnlySqlTransaction
 from sqlalchemy import func, select
 from sqlalchemy.exc import DBAPIError
 
-from app.api import admin, auth, candidates, companies, documents, exports, jobs, matching, notifications, pipeline, rejections
+from app.api import admin, auth, candidates, companies, documents, exports, jobs, matching, notifications, performance, pipeline, rejections
 from app.api import search as search_api
 from app.config import get_settings
 from app import tenancy
-from app.db import session_scope, verify_row_level_security
+from app.db import engine, session_scope, verify_row_level_security
 from app.migrate import run_migrations
 from app.models import User
+from app.perf import monitor as perf_monitor
+from app.perf import timing as perf_timing
 from app.services import ai_credentials, search, settings_service
 from app.services.super_admin import sync_super_admin
 
@@ -67,6 +70,7 @@ def bootstrap() -> None:
         if db.execute(select(func.count(User.id))).scalar_one() == 0:
             log.warning("No users exist. Set SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD in backend/.env "
                         "or run: python -m app.cli create-super-admin")
+    perf_monitor.record_restart()  # page performance draws restarts on its charts
 
 
 @asynccontextmanager
@@ -89,6 +93,7 @@ app = FastAPI(title="Candihub: ATS & candidate matching", version="1.0.0", lifes
 app.add_middleware(
     CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "X-Requested-With"],
+    expose_headers=["Server-Timing", "X-Perf-DB"],
 )
 
 
@@ -98,7 +103,19 @@ async def security_middleware(request: Request, call_next):
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path.startswith("/api/"):
         if request.headers.get("x-requested-with") != "XMLHttpRequest":
             return JSONResponse({"detail": "Missing X-Requested-With header"}, status_code=403)
-    response = await call_next(request)
+    timed = request.url.path.startswith("/api/")
+    if timed:
+        # Page performance: the request's time in the API and in PostgreSQL, for the browser to report with the page
+        timing, token = perf_timing.start()
+        t0 = time.perf_counter()
+    try:
+        response = await call_next(request)
+    finally:
+        if timed:
+            perf_timing.stop(token)
+    if timed:
+        for k, v in perf_timing.headers(timing, (time.perf_counter() - t0) * 1000).items():
+            response.headers[k] = v
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "same-origin")
@@ -118,9 +135,11 @@ async def read_only_view_refused(request: Request, exc: DBAPIError):
 
 # Keep the global search index in step with every write made through the ORM in this process.
 search.install_index_hooks()
+perf_timing.install(engine)
+
 
 for r in (auth.router, companies.router, documents.router, candidates.router, jobs.router, matching.router, admin.router, pipeline.router,
-          search_api.router, notifications.router, exports.router, rejections.router):
+          search_api.router, notifications.router, exports.router, rejections.router, performance.router):
     app.include_router(r, prefix="/api")
 
 

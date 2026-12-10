@@ -1,0 +1,141 @@
+{
+  "feature": "page-performance",
+  "version": "1.2.0",
+  "marker": "featureos:page-performance@1.2.0",
+  "files": [
+    "frontend/src/components/Layout.tsx",
+    "frontend/src/lib/api.ts",
+    "frontend/src/lib/legalContent.tsx",
+    "frontend/src/lib/perf.test.ts",
+    "frontend/src/lib/perf.ts",
+    "frontend/src/lib/perfTracker.test.ts",
+    "frontend/src/lib/perfTracker.ts",
+    "frontend/src/lib/roles.test.ts",
+    "frontend/src/lib/routes.ts",
+    "frontend/src/main.tsx",
+    "frontend/src/pages/performance/AlertsTab.tsx",
+    "frontend/src/pages/performance/IncidentsTab.tsx",
+    "frontend/src/pages/performance/OrganizationsTab.tsx",
+    "frontend/src/pages/performance/OverviewTab.tsx",
+    "frontend/src/pages/performance/PageDetailTab.tsx",
+    "frontend/src/pages/performance/PagesTab.tsx",
+    "frontend/src/pages/performance/PerformancePage.tsx",
+    "frontend/src/pages/performance/RecipientsTab.tsx",
+    "frontend/src/pages/performance/ThresholdsTab.tsx",
+    "frontend/src/pages/performance/data.ts",
+    "frontend/src/pages/performance/parts.tsx",
+    "frontend/src/pages/performance/perf.css",
+    "frontend/src/pages/performance/windows.tsx"
+  ],
+  "implementedAt": "2026-12-09",
+  "notes": {
+    "project": "React 19 + Vite, React Router 7, TanStack Query 5, Tailwind 4 design tokens, lucide icons, sonner toasts",
+    "hashedWith": "git hash-object",
+    "places": [
+      {
+        "place": "/performance (super admin only)",
+        "file": "frontend/src/pages/performance/PerformancePage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "tab: Overview",
+        "file": "frontend/src/pages/performance/OverviewTab.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "tab: Organizations",
+        "file": "frontend/src/pages/performance/OrganizationsTab.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "tab: Pages",
+        "file": "frontend/src/pages/performance/PagesTab.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "tab: Page detail",
+        "file": "frontend/src/pages/performance/PageDetailTab.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "tab: Incidents",
+        "file": "frontend/src/pages/performance/IncidentsTab.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "tab: Alerts",
+        "file": "frontend/src/pages/performance/AlertsTab.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "tab: Thresholds & Rules",
+        "file": "frontend/src/pages/performance/ThresholdsTab.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "tab: Settings & Recipients",
+        "file": "frontend/src/pages/performance/RecipientsTab.tsx",
+        "status": "FULL"
+      }
+    ],
+    "parts": [
+      {
+        "part": "page-load tracker",
+        "at": "frontend/src/lib/perfTracker.ts:158"
+      },
+      {
+        "part": "API call timing",
+        "at": "frontend/src/lib/api.ts:50"
+      },
+      {
+        "part": "tracker switched on for company members only",
+        "at": "frontend/src/components/Layout.tsx:60"
+      },
+      {
+        "part": "shared figures, validation and scope",
+        "at": "frontend/src/lib/perf.ts:208"
+      },
+      {
+        "part": "guide, problem summary, Fix prompt and edit windows",
+        "at": "frontend/src/pages/performance/windows.tsx:44"
+      },
+      {
+        "part": "route and navigation",
+        "at": "frontend/src/lib/routes.ts:24"
+      },
+      {
+        "part": "privacy policy",
+        "at": "frontend/src/lib/legalContent.tsx:218"
+      },
+      {
+        "part": "frontend tests",
+        "at": "frontend/src/lib/perfTracker.test.ts:8"
+      }
+    ],
+    "hashes": {
+      "frontend/src/components/Layout.tsx": "ac7ed6864aca13377ff02f2e779bbc105d3376c8",
+      "frontend/src/lib/api.ts": "941e08f451a6120acc976b75ece022ddc8b8bf62",
+      "frontend/src/lib/legalContent.tsx": "86b22a0a3c5741608b17efefddf4c853365b5829",
+      "frontend/src/lib/perf.test.ts": "8fa7397d98aad984a333aa8012430376253743d4",
+      "frontend/src/lib/perf.ts": "5549d736b639afbda8aa408882198fba1a7cc64f",
+      "frontend/src/lib/perfTracker.test.ts": "deab06737f45c3b589bc3384c4f97d8405289927",
+      "frontend/src/lib/perfTracker.ts": "7921f0cb31572c7e75dea23c7a50218c0225408f",
+      "frontend/src/lib/roles.test.ts": "1e0ab3e55a156e7b3d879fee9b3edfc55fcf1ebe",
+      "frontend/src/lib/routes.ts": "4dcdcfe0690a1ac6248012c5b6ceec23ba2de90b",
+      "frontend/src/main.tsx": "b3327f6044659229f6cb29e638b0d4df33d381b6",
+      "frontend/src/pages/performance/AlertsTab.tsx": "cc908bdafc4ebc7b05491239b4952cdc93a9ac7f",
+      "frontend/src/pages/performance/IncidentsTab.tsx": "69ccc531b393ea473a4a672b4dc743ccfc042729",
+      "frontend/src/pages/performance/OrganizationsTab.tsx": "5a8876279d696b087f51fd82b17f7db81c1536e9",
+      "frontend/src/pages/performance/OverviewTab.tsx": "27a83e5760d9b7cd6ddf6fc923d0002525b0b319",
+      "frontend/src/pages/performance/PageDetailTab.tsx": "a913cc405a24c60b834ec37f8fa0f2ebaa1c1a10",
+      "frontend/src/pages/performance/PagesTab.tsx": "6a49df5d6a2aac17928baae78ca950c59b086736",
+      "frontend/src/pages/performance/PerformancePage.tsx": "f44b90363d5cd0cf3f603354125131f48a5858eb",
+      "frontend/src/pages/performance/RecipientsTab.tsx": "631b756539ca727913750360ca49d0677c0705fe",
+      "frontend/src/pages/performance/ThresholdsTab.tsx": "12af90c6ce27d110a2915ffe73e150ef9b842870",
+      "frontend/src/pages/performance/data.ts": "d6ea62bec0e998fa241c170d5a44f94e85e6f747",
+      "frontend/src/pages/performance/parts.tsx": "87c18548009a785cdcdcd2aa26b3abd619b52b71",
+      "frontend/src/pages/performance/perf.css": "fb46c41b3b7c5ccbee1d9e0c51268dbe93428e35",
+      "frontend/src/pages/performance/windows.tsx": "25ad03d6dc9acc6f0f891f3fe72cfba26dcd2fd5"
+    }
+  }
+}

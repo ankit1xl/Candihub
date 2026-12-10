@@ -1,8 +1,9 @@
-/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { ChevronRight } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import type { PipelineSummary } from "@/lib/types";
@@ -11,20 +12,24 @@ import { agoText, clock, inboxSummary, TONE_TEXT } from "@/lib/inbox";
 import { useActiveIndicator, useNow } from "@/lib/motion";
 import { clampSidebarWidth, loadSidebarCollapsed, loadSidebarWidth, saveSidebarCollapsed, saveSidebarWidth, SIDEBAR } from "@/lib/display";
 import { ESC_RANK, useEscape } from "@/lib/escape";
-import { EXTRA_PAGES, isActive, visibleNav } from "@/lib/routes";
+import { EXTRA_PAGES, hiddenInView, homeFor, isActive, settingsLinks, settingsTab, visibleNav } from "@/lib/routes";
+import { SidebarRailContext } from "@/lib/sidebarContext";
+import { takeNotice } from "@/lib/notice";
+import { observeVitals, tracker } from "@/lib/perfTracker";
 import { typingInField } from "@/lib/searchUtil";
 import { APP_NAME, BrandLogo, BrandMark } from "./Brand";
 import { GlobalHeader } from "./GlobalHeader";
 import { SearchPalette } from "./SearchPalette";
 import { SignOutDialog } from "./SignOutDialog";
 import { ExportProvider } from "./export/ExportDialog";
+import { CompanyViewBanner } from "./CompanyView";
 
 const rootPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 /** The widest the sidebar may be, in rem: the page keeps at least 60% of the window. */
 const maxWidth = () => Math.max(SIDEBAR.min, Math.min(SIDEBAR.max, (window.innerWidth * 0.4) / rootPx()));
 
 export function Layout() {
-  const { can } = useAuth();
+  const { user, isSuperAdmin, viewing } = useAuth();
   const [collapsed, setCollapsed] = useState(loadSidebarCollapsed);
   const [width, setWidth] = useState(() => Math.min(loadSidebarWidth(), clampSidebarWidth(maxWidth()))); // rem, while open
   const [dragging, setDragging] = useState(false);
@@ -37,9 +42,34 @@ export function Layout() {
   const navRef = useRef<HTMLElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const paletteFrom = useRef<HTMLElement | null>(null);
-  const items = visibleNav(can);
-  const pages = useMemo(() => [...visibleNav(can), ...EXTRA_PAGES], [can]);
-  const indicator = useActiveIndicator(navRef, `${location.pathname}|${collapsed}|${drawerOpen}|${width}`);
+  // In the super admin's read-only company view: that company's pages, without settings, notifications or exports.
+  const inView = !!viewing;
+  const items = visibleNav(user?.role, inView);
+  const pages = useMemo(() => [...visibleNav(user?.role, inView), ...EXTRA_PAGES.filter((p) => !(inView && hiddenInView(p.to)))],
+    [user?.role, inView]);
+  // Settings opens into its sections under it in the sidebar: open while on Settings, and by its chevron anywhere.
+  const sections = settingsLinks(user?.role);
+  const onSettings = location.pathname === "/settings";
+  const currentSection = onSettings ? settingsTab(user?.role, new URLSearchParams(location.search).get("tab")) : null;
+  const [settingsOpen, setSettingsOpen] = useState(onSettings);
+  // Entering Settings opens its sections, leaving it folds them again (the chevron can still open them anywhere).
+  useEffect(() => setSettingsOpen(onSettings), [onSettings]);
+  // Page performance: every company member's page opens are timed (never the super admin's, never in a company view).
+  // Layout effects run before any page's data effects, so the new page is open before its first API call starts.
+  const measured = !!user && !isSuperAdmin && !inView && user.company_id != null;
+  useLayoutEffect(() => tracker.enable(measured), [measured]);
+  useLayoutEffect(() => {
+    if (!measured) return;
+    tracker.navigate(location.pathname, location.key === "default");
+    observeVitals();
+    // location.key is read for the first page only; a change of key alone (same path) is not a new page
+  }, [measured, location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A notice left by the page before a full reload (starting or leaving a company view).
+  useEffect(() => {
+    const n = takeNotice();
+    if (n) toast.success(n.title, n.description ? { description: n.description } : undefined);
+  }, []);
+  const indicator = useActiveIndicator(navRef, `${location.pathname}|${currentSection}|${settingsOpen}|${collapsed}|${drawerOpen}|${width}`);
 
   const toggleCollapse = useCallback(() => {
     // Below 1024px the sidebar is a drawer: the same action opens it.
@@ -165,8 +195,8 @@ export function Layout() {
   const sidebar = (mobile: boolean) => {
     const wide = mobile || !collapsed;
     return (
-      <div className={cn("flex h-full flex-col gap-1 py-3", wide ? "px-3" : "px-2")}>
-        <Link to="/dashboard" aria-label={`${APP_NAME} home`} title={wide ? undefined : APP_NAME}
+      <div className={cn("flex min-h-full flex-col gap-1 py-3", wide ? "px-3" : "px-2")}>
+        <Link to={homeFor(user?.role)} aria-label={`${APP_NAME} home`} title={wide ? undefined : APP_NAME}
           className={cn("mb-2.5 flex h-11 shrink-0 items-center gap-2.5 rounded-[10px] transition-colors hover:bg-hover", wide ? "px-2" : "justify-center")}>
           <BrandMark />
           {wide && <BrandLogo className="h-4.75" />}
@@ -185,37 +215,80 @@ export function Layout() {
           )}
           {items.map((n) => {
             const active = isActive(location.pathname, n.to, n.end);
+            // Settings with its sections showing: the section is the selected row, Settings only reads as current.
+            const group = wide && n.to === "/settings" && sections.length > 0;
+            const groupOpen = group && settingsOpen;
+            const selected = active && !groupOpen;
+            const groupId = `settings-sections-${mobile ? "drawer" : "side"}`;
             return (
-              <NavLink
-                key={n.to}
-                to={n.to}
-                end={n.end}
-                data-active={active}
-                title={wide ? undefined : n.label}
-                aria-label={wide ? undefined : n.label}
-                className={cn(
-                  "group relative z-[1] flex h-8.5 items-center gap-2.5 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  wide ? "px-2.5" : "justify-center",
-                  active ? "text-foreground" : "text-muted-foreground hover:bg-hover hover:text-foreground",
-                  mobile && active && "bg-panel shadow-raise dark:bg-muted",
+              <div key={n.to} className="flex flex-col gap-0.5">
+                <div className="flex items-center">
+                  <NavLink
+                    to={n.to}
+                    end={n.end}
+                    data-active={selected}
+                    aria-current={active ? "page" : undefined}
+                    title={wide ? undefined : n.label}
+                    aria-label={wide ? undefined : n.label}
+                    className={cn(
+                      "group relative z-[1] flex h-8.5 min-w-0 flex-1 items-center gap-2.5 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      wide ? "px-2.5" : "justify-center",
+                      group && "pr-9",
+                      active ? "text-foreground" : "text-muted-foreground hover:bg-hover hover:text-foreground",
+                      mobile && selected && "bg-panel shadow-raise dark:bg-muted",
+                    )}
+                  >
+                    <n.icon className={cn("h-4 w-4 shrink-0", active ? "text-foreground" : "text-faint group-hover:text-muted-foreground")} aria-hidden />
+                    {wide && <span className="truncate">{n.label}</span>}
+                    {wide && n.to === "/pipeline" && <PipelineBadge />}
+                  </NavLink>
+                  {group && (
+                    <button type="button" onClick={() => setSettingsOpen((o) => !o)} aria-expanded={groupOpen} aria-controls={groupId}
+                      aria-label={groupOpen ? "Hide settings sections" : "Show settings sections"}
+                      className="relative z-[2] -ml-7.5 mr-1 grid h-6.5 w-6.5 shrink-0 place-items-center rounded-md text-faint transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      <ChevronRight aria-hidden className={cn("h-3.5 w-3.5 transition-transform duration-200 ease-drawer", groupOpen && "rotate-90")} />
+                    </button>
+                  )}
+                </div>
+                {groupOpen && (
+                  <ul id={groupId} aria-label="Settings sections" className="anim-fade ml-4.25 flex flex-col gap-0.5 border-l border-border pb-1">
+                    {sections.map((s) => {
+                      const on = currentSection === s.tab;
+                      return (
+                        <li key={s.tab} className="flex">
+                          <Link
+                            to={s.to}
+                            data-active={on}
+                            aria-current={on ? "page" : undefined}
+                            onClick={() => { setDrawerOpen(false); mainRef.current?.scrollTo({ top: 0 }); }}
+                            className={cn(
+                              "relative z-[1] ml-1.5 flex h-8 min-w-0 flex-1 items-center rounded-lg pl-3 pr-2 text-[0.8125rem] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              on ? "text-foreground" : "text-muted-foreground hover:bg-hover hover:text-foreground",
+                              mobile && on && "bg-panel shadow-raise dark:bg-muted",
+                            )}
+                          >
+                            <span className="truncate">{s.label}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
-              >
-                <n.icon className={cn("h-4 w-4 shrink-0", active ? "text-foreground" : "text-faint group-hover:text-muted-foreground")} aria-hidden />
-                {wide && <span className="truncate">{n.label}</span>}
-                {wide && n.to === "/pipeline" && <PipelineBadge />}
-              </NavLink>
+              </div>
             );
           })}
         </nav>
 
         <div className="mt-auto" />
-        <InboxCard compact={!wide} isAdmin={can("super_admin")} />
+        {/* The company's inboxes; the super admin follows every company's on the Companies page */}
+        {!isSuperAdmin && <InboxCard compact={!wide} isAdmin={user?.role === "developer"} />}
       </div>
     );
   };
 
   return (
     <ExportProvider>
+    <SidebarRailContext.Provider value={collapsed}>
     <div className="flex h-full bg-background">
       {/* Below 1024px the sidebar is a drawer over the page */}
       {drawerOpen && (
@@ -235,7 +308,7 @@ export function Layout() {
         className="gh-aside hidden shrink-0 lg:block"
         style={{ width: `${collapsed ? SIDEBAR.rail : width}rem` }}
       >
-        <div className="h-full overflow-hidden">{sidebar(false)}</div>
+        <div className="gh-aside-scroll h-full overflow-y-auto overflow-x-hidden">{sidebar(false)}</div>
         <div
           role="separator"
           aria-orientation="vertical"
@@ -256,6 +329,7 @@ export function Layout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col lg:py-2 lg:pr-2">
+        <CompanyViewBanner />
         <main
           ref={mainRef}
           onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 4)}
@@ -279,6 +353,7 @@ export function Layout() {
       <SearchPalette open={paletteOpen} onClose={closePalette} pages={pages} onToggleSidebar={toggleCollapse} onSignOut={askSignOutFromPalette} />
       <SignOutDialog open={signOut.open} onClose={() => setSignOut((s) => ({ ...s, open: false }))} returnFocus={signOut.from} />
     </div>
+    </SidebarRailContext.Provider>
     </ExportProvider>
   );
 }
@@ -348,7 +423,7 @@ function InboxCard({ compact, isAdmin }: { compact: boolean; isAdmin: boolean })
 
   const progress = box.checking ? 1 : box.nextIn === null ? 0 : (interval - box.nextIn) / interval;
   const sub = box.total === 0
-    ? (isAdmin ? "Connect it in Settings → Gmail" : "Ask your super admin to connect it")
+    ? (isAdmin ? "Connect it in Settings → Gmail" : "Ask your company's developer to connect it")
     : box.total === 1 ? (single!.m.email ?? "") : box.attention.length
       ? box.attention.map((x) => x.m.email).join(", ")
       : q.data.mailboxes.map((m) => m.label || m.email).filter(Boolean).join(", ");

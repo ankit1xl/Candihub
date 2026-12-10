@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1
+# featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0
 """Rate limiting for sign-in and for requests that start AI work.
 
 * Sliding windows: a policy allows ``limit`` units in any ``window`` seconds. Each counted request is one row in
@@ -79,6 +79,11 @@ POLICIES: dict[str, Policy] = {p.name: p for p in (
     # Export anywhere: rows for a file (preview or export) and large exports kept for 24 hours, per user
     _p("export", 60, 10 * MINUTES, "exports"),
     _p("export_artefact", 20, 60 * MINUTES, "large exports"),
+    # Page performance (featureos:page-performance@1.2.0): the browser's batched reports of page opens, per user,
+    # and the super admin's test e-mails and fix prompts
+    _p("perf_track", 120, MINUTES, "page performance reports"),
+    _p("perf_test_email", 10, 60 * MINUTES, "test e-mails"),
+    _p("perf_prompt", 60, 10 * MINUTES, "fix prompts"),
 )}
 
 

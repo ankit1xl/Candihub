@@ -1,0 +1,200 @@
+{
+  "feature": "page-performance",
+  "version": "1.2.0",
+  "marker": "featureos:page-performance@1.2.0",
+  "files": [
+    "backend/app/api/performance.py",
+    "backend/app/db.py",
+    "backend/app/main.py",
+    "backend/app/migrations/017_page_performance.sql",
+    "backend/app/models.py",
+    "backend/app/perf/__init__.py",
+    "backend/app/perf/catalog.py",
+    "backend/app/perf/config.py",
+    "backend/app/perf/monitor.py",
+    "backend/app/perf/prompt.py",
+    "backend/app/perf/stats.py",
+    "backend/app/perf/timing.py",
+    "backend/app/services/exports.py",
+    "backend/app/services/mailer.py",
+    "backend/app/services/rate_limit.py",
+    "backend/app/worker/runner.py",
+    "backend/tests/test_company_view_integration.py",
+    "backend/tests/test_perf.py",
+    "backend/tests/test_perf_integration.py",
+    "backend/tests/test_roles_integration.py",
+    "README.md"
+  ],
+  "implementedAt": "2026-12-09",
+  "notes": {
+    "project": "FastAPI + SQLAlchemy 2 on PostgreSQL with row-level security per company, numbered SQL migrations run on start-up, cookie session with roles super_admin/developer/manager/recruiter/employee, PostgreSQL rate limiter, audit log, SMTP mailer, background worker",
+    "hashedWith": "git hash-object",
+    "decisions": [
+      "Only company members are measured; the super admin's pages and the read-only company view are not",
+      "PDF reports are not available: pdfAvailable is false and the email carries the figures",
+      "The Fix prompt is written by the server from the figures; no AI service is called",
+      "Raw loads kept 90 days, incidents and alerts 400 days",
+      "No IP address, name, e-mail, query string or record value is stored; users are counted with a daily HMAC code"
+    ],
+    "places": [
+      {
+        "place": "POST /api/page-performance/track",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/page-performance/overview",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/page-performance/organizations",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/page-performance/pages",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/page-performance/pages/detail",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/page-performance/pages/detail/api-calls",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/page-performance/pages/detail/commands",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/page-performance/pages/ai-prompt",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "PUT /api/page-performance/pages/settings",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/page-performance/incidents",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "PATCH /api/page-performance/incidents/{incident_id}",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/page-performance/alerts",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/page-performance/settings",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "PUT /api/page-performance/settings",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/page-performance/settings/test-email",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/page-performance/organizations/settings",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      },
+      {
+        "place": "PUT /api/page-performance/organizations/{company_id}/settings",
+        "file": "backend/app/api/performance.py",
+        "status": "FULL"
+      }
+    ],
+    "parts": [
+      {
+        "part": "perf tables with forced row-level security",
+        "at": "backend/app/migrations/017_page_performance.sql:17"
+      },
+      {
+        "part": "Server-Timing and X-Perf-DB headers",
+        "at": "backend/app/main.py:28"
+      },
+      {
+        "part": "page catalog",
+        "at": "backend/app/perf/catalog.py:27"
+      },
+      {
+        "part": "defaults and validation of thresholds and rules",
+        "at": "backend/app/perf/config.py:41"
+      },
+      {
+        "part": "minute check: open, worsen, escalate, resolve, cooldown",
+        "at": "backend/app/perf/monitor.py:99"
+      },
+      {
+        "part": "retention",
+        "at": "backend/app/perf/monitor.py:73"
+      },
+      {
+        "part": "Fix prompt",
+        "at": "backend/app/perf/prompt.py:88"
+      },
+      {
+        "part": "collector with id folding and daily user code",
+        "at": "backend/app/api/performance.py:110"
+      },
+      {
+        "part": "worker thread, once a minute",
+        "at": "backend/app/worker/runner.py:315"
+      },
+      {
+        "part": "export sources",
+        "at": "backend/app/services/exports.py:560"
+      },
+      {
+        "part": "rate limits",
+        "at": "backend/app/services/rate_limit.py:84"
+      },
+      {
+        "part": "backend tests",
+        "at": "backend/tests/test_perf_integration.py:150"
+      }
+    ],
+    "hashes": {
+      "backend/app/api/performance.py": "decd6faa3c19eab18c65d112d80c0e3a6bd24570",
+      "backend/app/db.py": "7c5fcb2a37eff20d6a95a35b1f061f9922d0f280",
+      "backend/app/main.py": "2bc2a5ccbc2899846f00297f1bbf1a5409c8be99",
+      "backend/app/migrations/017_page_performance.sql": "8fdf0cddf61a9b8450934d7398c037e232989a0b",
+      "backend/app/models.py": "5d26837297812503db96e05f5f09e7ea8860469e",
+      "backend/app/perf/__init__.py": "c06f8493d5ef0217e0687f08b6e069abe316cc4f",
+      "backend/app/perf/catalog.py": "6f33fa1fa0cf212a2513782e0ea7c939e4b2bb3d",
+      "backend/app/perf/config.py": "e80781644737cd57c19331ae1206f62c8826aaf9",
+      "backend/app/perf/monitor.py": "fc7670ef833c376c6105434e4f8eccc6eb2e7dd6",
+      "backend/app/perf/prompt.py": "b46aa517efcf39bb8d139e5871a655cc2aa2b9ed",
+      "backend/app/perf/stats.py": "9db83fd893cf5f2184caf8c0e72189f179f7d3a5",
+      "backend/app/perf/timing.py": "a54d8c28ffdcfe2bbd2360059279f1fd4d630ae6",
+      "backend/app/services/exports.py": "c5c971ad0d7b886cfe870009b81f48818891b718",
+      "backend/app/services/mailer.py": "24c2068046b9c31c1782e0cafd8119b11c38bf6e",
+      "backend/app/services/rate_limit.py": "5fbef774e7cc7a729564e757ed369d8d40d69b69",
+      "backend/app/worker/runner.py": "6961af201bd03b6133221079fbb30d2fdfc5dcc6",
+      "backend/tests/test_company_view_integration.py": "36640f4d6f5fd0f2359c003bb47f262311fba21c",
+      "backend/tests/test_perf.py": "ed20910a641396953852207a2e3ab2248e58a95a",
+      "backend/tests/test_perf_integration.py": "8cc260b31c83e95c62a183936d39942ccef061ca",
+      "backend/tests/test_roles_integration.py": "ac38fa62fe5986be5f6bd01df7bcfe86938150a2",
+      "README.md": "81be2078b80d9131e9d6228564db4fe1fe0e4861"
+    }
+  }
+}

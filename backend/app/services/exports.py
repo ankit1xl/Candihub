@@ -1,4 +1,4 @@
-# featureos:export-anywhere@1.0.1
+# featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0
 """Export anywhere: the rows behind every Export button.
 
 Files are built in the browser (ExcelJS, pdf-lib, fflate, hyparquet-writer and small helpers). The server's part is
@@ -505,6 +505,222 @@ def _audit() -> Source:
     )
 
 
+# ---------------------------------------------------------------- page performance (featureos:page-performance@1.2.0)
+# The super admin's console tables. Figures only: no page, API call or command ever carries a record's values.
+def _perf_scope(p: dict[str, str]) -> dict[str, Any]:
+    from app.perf import stats
+
+    org = _str(p, "organization", 20) or "all"
+    if org != "all" and not org.isdigit():
+        raise ExportError(422, "Filter organization is not valid")
+    return {"organization": org, "period": _choice(p, "period", stats.PERIODS, "today"),
+            "compare": _choice(p, "compare", stats.COMPARES, "previous"), "tz": _str(p, "tz", 64)}
+
+
+def _perf_sort(p: dict[str, str], allowed: tuple[str, ...], default: str) -> dict[str, Any]:
+    return {"sort": _choice(p, "sort", allowed, default), "dir": _choice(p, "dir", ("asc", "desc"), "desc")}
+
+
+def _perf_when(v: str | None) -> datetime | None:
+    return datetime.fromisoformat(v) if v else None
+
+
+def _perf_title(name: str):
+    def title(db, kw):
+        from app.models import Company
+
+        org = kw.get("organization") or "all"
+        company = db.get(Company, int(org)) if org.isdigit() else None
+        return f"{name} — {company.name}" if company else name
+    return title
+
+
+def _perf_pages() -> Source:
+    from app.api.performance import PAGE_SORTS, pages_list
+
+    def parse(p):
+        measured = _bool(p, "measured")
+        return {**_perf_scope(p), "q": _str(p, "q"), "status": _str(p, "status", 12), "kind": _str(p, "kind", 12),
+                "measured": True if measured is None else measured, **_perf_sort(p, PAGE_SORTS, "p95")}
+
+    def fetch(db, user, kw, limit, offset):
+        r = pages_list(user, db, organization=kw["organization"], period=kw["period"], compare=kw["compare"], tz=kw["tz"],
+                       q=kw["q"], status=kw["status"], measured=kw["measured"], kind=kw["kind"], sort=kw["sort"],
+                       dir=kw["dir"], limit=limit, offset=offset)
+        return r["items"], r["total"]
+
+    def row(db, items):
+        return [{"page": i["name"], "route": i["route"], "kind": i["kind"], "loads": i["loads"], "users": i["users"],
+                 "avg": i["avg"], "p50": i["p50"], "p95": i["p95"], "p99": i["p99"], "total": i["total"], "ttfb": i["ttfb"],
+                 "lcp": i["lcp"], "errors": i["errors"], "status": _human(i["status"]),
+                 "resolve": (i.get("resolve") or {}).get("text") or "Not worked out on this server",
+                 "last_at": _perf_when(i["lastAt"])} for i in items]
+
+    return Source(
+        key="perf-pages", name="Page performance — pages", item_label="Columns", min_role="super_admin", platform=True,
+        parse=parse, unfiltered=lambda kw: {**kw, "q": None, "status": None, "kind": None, "measured": False},
+        fetch=fetch, row=row, sort_label=lambda kw: f"By {kw['sort']} ({kw['dir']})", title=_perf_title("Page performance — pages"),
+        id_key="route",
+        columns=(Col("page", "Page"), Col("route", "Route", "id"), Col("kind", "Type"), Col("loads", "Page loads", "int"),
+                 Col("users", "Users", "int"), Col("avg", "Average open (ms)", "number"), Col("p50", "Typical open, P50 (ms)", "number"),
+                 Col("p95", "Slowest 5 of 100, P95 (ms)", "number"), Col("p99", "Slowest 1 of 100, P99 (ms)", "number"),
+                 Col("total", "Waited in total (ms)", "number"), Col("ttfb", "TTFB P95 (ms)", "number"),
+                 Col("lcp", "LCP P75 (ms)", "number"), Col("errors", "Loads with a failed request (%)", "number"),
+                 Col("resolve", "How to resolve"), Col("last_at", "Last accessed", "datetime"), Col("status", "Status")),
+    )
+
+
+def _perf_organizations() -> Source:
+    from app.api.performance import ORG_SORTS, organizations
+
+    def parse(p):
+        return {**_perf_scope(p), "q": _str(p, "q"), "status": _str(p, "status", 12), **_perf_sort(p, ORG_SORTS, "p95")}
+
+    def fetch(db, user, kw, limit, offset):
+        r = organizations(user, db, organization="all", period=kw["period"], compare=kw["compare"], tz=kw["tz"], q=kw["q"],
+                          status=kw["status"], sort=kw["sort"], dir=kw["dir"], limit=limit, offset=offset)
+        return r["items"], r["total"]
+
+    def row(db, items):
+        return [{"id": i["id"], "name": i["name"], "loads": i["loads"], "users": i["users"], "avg": i["avg"], "p95": i["p95"],
+                 "p99": i["p99"], "errors": i["errors"], "slowest": (i.get("slowest") or {}).get("name"),
+                 "candidates": i["candidates"], "jobs": i["jobs"], "incidents": i["incidents"], "status": _human(i["status"])}
+                for i in items]
+
+    return Source(
+        key="perf-organizations", name="Page performance — organizations", item_label="Columns", min_role="super_admin",
+        platform=True, parse=parse, unfiltered=lambda kw: {**kw, "q": None, "status": None}, fetch=fetch, row=row,
+        sort_label=lambda kw: f"By {kw['sort']} ({kw['dir']})",
+        columns=(Col("id", "Company ID", "int"), Col("name", "Organization"), Col("loads", "Page loads", "int"),
+                 Col("users", "Users", "int"), Col("avg", "Average open (ms)", "number"), Col("p95", "P95 (ms)", "number"),
+                 Col("p99", "P99 (ms)", "number"), Col("errors", "Loads with a failed request (%)", "number"),
+                 Col("slowest", "Slowest page"), Col("candidates", "Active candidates", "int"), Col("jobs", "Open jobs", "int"),
+                 Col("incidents", "Open incidents", "int"), Col("status", "Status")),
+    )
+
+
+def _perf_incidents() -> Source:
+    from app.api.performance import INCIDENT_SORTS, incidents
+
+    def parse(p):
+        return {"organization": _perf_scope(p)["organization"], "q": _str(p, "q"), "status": _str(p, "status", 16),
+                "severity": _str(p, "severity", 10), **_perf_sort(p, INCIDENT_SORTS, "started")}
+
+    def fetch(db, user, kw, limit, offset):
+        r = incidents(user, db, organization=kw["organization"], q=kw["q"], status=kw["status"], severity=kw["severity"],
+                      sort=kw["sort"], dir=kw["dir"], limit=limit, offset=offset)
+        return r["items"], r["total"]
+
+    def row(db, items):
+        return [{"id": i["id"], "title": i["title"], "page": i["page"], "route": i["route"], "company": i["company"],
+                 "severity": _human(i["severity"]), "status": _human(i["status"]), "started": _perf_when(i["startedAt"]),
+                 "resolved": _perf_when(i["resolvedAt"]), "minutes": round(i["duration"] / 60), "peak": i["peak"],
+                 "threshold": i["threshold"], "affected": i["affected"], "cause": i["cause"], "assignees": i["assignees"]}
+                for i in items]
+
+    return Source(
+        key="perf-incidents", name="Page performance — incidents", item_label="Columns", min_role="super_admin", platform=True,
+        parse=parse, unfiltered=lambda kw: {**kw, "q": None, "status": None, "severity": None}, fetch=fetch, row=row,
+        sort_label=lambda kw: f"By {kw['sort']} ({kw['dir']})",
+        columns=(Col("id", "Incident", "int"), Col("title", "Title"), Col("page", "Page"), Col("route", "Route", "id"),
+                 Col("company", "Organization"), Col("severity", "Severity"), Col("status", "Status"),
+                 Col("started", "Started", "datetime"), Col("resolved", "Resolved", "datetime"), Col("minutes", "Duration (min)", "int"),
+                 Col("peak", "Peak P95 (ms)", "number"), Col("threshold", "Threshold (ms)", "number"),
+                 Col("affected", "Affected loads", "int"), Col("cause", "Suspected cause"), Col("assignees", "Assigned to", "list")),
+    )
+
+
+def _perf_alerts() -> Source:
+    from app.api.performance import alerts
+
+    def parse(p):
+        return {"organization": _perf_scope(p)["organization"], "q": _str(p, "q"), "type": _str(p, "type", 12),
+                "delivery": _str(p, "delivery", 12), "dir": _choice(p, "dir", ("asc", "desc"), "desc")}
+
+    def fetch(db, user, kw, limit, offset):
+        r = alerts(user, db, organization=kw["organization"], q=kw["q"], type=kw["type"], delivery=kw["delivery"],
+                   incident=None, dir=kw["dir"], limit=limit, offset=offset)
+        return r["items"], r["total"]
+
+    def row(db, items):
+        return [{"id": a["id"], "at": _perf_when(a["at"]), "kind": _human(a["kind"]), "page": a["page"], "route": a["route"],
+                 "company": a["company"], "incident": a["incidentId"], "recipients": a["recipients"],
+                 "delivery": _human(a["delivery"]), "error": a["error"]} for a in items]
+
+    return Source(
+        key="perf-alerts", name="Page performance — alerts", item_label="Columns", min_role="super_admin", platform=True,
+        parse=parse, unfiltered=lambda kw: {**kw, "q": None, "type": None, "delivery": None}, fetch=fetch, row=row,
+        sort_label=lambda kw: "Newest first" if kw["dir"] == "desc" else "Oldest first",
+        columns=(Col("id", "Alert", "int"), Col("at", "When", "datetime"), Col("kind", "Type"), Col("page", "Page"),
+                 Col("route", "Route", "id"), Col("company", "Organization"), Col("incident", "Incident", "int"),
+                 Col("recipients", "Recipients", "list"), Col("delivery", "Delivery"), Col("error", "Error")),
+    )
+
+
+def _perf_api_calls() -> Source:
+    from app.api.performance import API_SORTS, page_api_calls
+
+    def parse(p):
+        route = _str(p, "page", 120)
+        if not route:
+            raise ExportError(422, "Filter page is not valid")
+        return {**_perf_scope(p), "route": route, "q": _str(p, "q"), "filter": _choice(p, "filter", ("", "slow", "errors"), ""),
+                **_perf_sort(p, API_SORTS, "avg")}
+
+    def fetch(db, user, kw, limit, offset):
+        r = page_api_calls(user, db, route=kw["route"], organization=kw["organization"], period=kw["period"],
+                           compare=kw["compare"], tz=kw["tz"], q=kw["q"], filter=kw["filter"], sort=kw["sort"], dir=kw["dir"],
+                           limit=limit, offset=offset)
+        return r["items"], r["total"]
+
+    def row(db, items):
+        return [{"endpoint": i["endpoint"], "per_load": i["perLoad"], "calls": i["calls"], "avg": i["avg"], "p95": i["p95"],
+                 "fb": i["fb"], "server": i["server"], "db": i["db"], "kb": i["kb"], "errors": i["errors"],
+                 "status": _human(i["status"])} for i in items]
+
+    return Source(
+        key="perf-api-calls", name="Page performance — API calls", item_label="Columns", min_role="super_admin", platform=True,
+        parse=parse, unfiltered=lambda kw: {**kw, "q": None, "filter": ""}, fetch=fetch, row=row,
+        sort_label=lambda kw: f"By {kw['sort']} ({kw['dir']})", title=lambda db, kw: f"API calls of {kw['route']}",
+        id_key="endpoint",
+        columns=(Col("endpoint", "Endpoint", "id"), Col("per_load", "Per load", "number"), Col("calls", "Calls", "int"),
+                 Col("avg", "Average (ms)", "number"), Col("p95", "P95 (ms)", "number"), Col("fb", "First byte (ms)", "number"),
+                 Col("server", "API time (ms)", "number"), Col("db", "Database (ms)", "number"), Col("kb", "Size (KB)", "number"),
+                 Col("errors", "Errors", "int"), Col("status", "Status")),
+    )
+
+
+def _perf_commands() -> Source:
+    from app.api.performance import CMD_SORTS, page_commands
+
+    def parse(p):
+        route = _str(p, "page", 120)
+        if not route:
+            raise ExportError(422, "Filter page is not valid")
+        return {**_perf_scope(p), "route": route, "q": _str(p, "q"), "filter": _choice(p, "filter", ("", "over"), ""),
+                **_perf_sort(p, CMD_SORTS, "avg")}
+
+    def fetch(db, user, kw, limit, offset):
+        r = page_commands(user, db, route=kw["route"], organization=kw["organization"], period=kw["period"],
+                          compare=kw["compare"], tz=kw["tz"], q=kw["q"], filter=kw["filter"], sort=kw["sort"], dir=kw["dir"],
+                          limit=limit, offset=offset)
+        return r["items"], r["total"]
+
+    def row(db, items):
+        return [{"label": i["label"], "endpoint": i["endpoint"], "avg": i["avg"], "max": i["max"], "runs": i["runs"],
+                 "share": i["share"] * 100, "status": _human(i["status"])} for i in items]
+
+    return Source(
+        key="perf-commands", name="Page performance — database commands", item_label="Columns", min_role="super_admin",
+        platform=True, parse=parse, unfiltered=lambda kw: {**kw, "q": None, "filter": ""}, fetch=fetch, row=row,
+        sort_label=lambda kw: f"By {kw['sort']} ({kw['dir']})", title=lambda db, kw: f"Database commands of {kw['route']}",
+        id_key="label",
+        columns=(Col("label", "Command", "id"), Col("endpoint", "Behind"), Col("avg", "Average (ms)", "number"),
+                 Col("max", "Max (ms)", "number"), Col("runs", "Seen", "int"), Col("share", "Share of database time (%)", "number"),
+                 Col("status", "Status")),
+    )
+
+
 _REGISTRY: dict[str, Source] | None = None
 
 
@@ -512,7 +728,8 @@ def sources() -> dict[str, Source]:
     global _REGISTRY
     if _REGISTRY is None:
         _REGISTRY = {s.key: s for s in (_candidates(), _job_scores(), _jobs(), _pipeline(), _documents(), _processing(),
-                                        _users(), _audit())}
+                                        _users(), _audit(), _perf_pages(), _perf_organizations(), _perf_incidents(),
+                                        _perf_alerts(), _perf_api_calls(), _perf_commands())}
     return _REGISTRY
 
 

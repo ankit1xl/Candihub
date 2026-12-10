@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:page-performance@1.2.0
 """Outgoing email (SMTP), set up by the super admin in Settings → Outgoing email.
 
 * Stored in ``app_settings`` under ``smtp_settings``; the password is encrypted (Fernet, like the AI key and the
@@ -278,6 +278,15 @@ def is_configured() -> bool:
 
 
 _pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="mail")
+
+
+def send_now(to: str, subject: str, text: str, html: str) -> None:
+    """Send at once from the calling (background) thread; raises MailError with a plain reason. Used where the
+    outcome is recorded, such as page performance alerts (featureos:page-performance@1.2.0)."""
+    cfg = current()
+    if cfg is None:
+        raise MailError("No outgoing mail server is set up (Settings → Outgoing email)")
+    _connect_and_send(cfg, build_message(cfg, to, subject, text, html))
 
 
 def send_detached(to: str, subject: str, text: str, html: str, on_failure: Callable[[Exception], None] | None = None) -> None:

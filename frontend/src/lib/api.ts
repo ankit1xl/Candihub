@@ -1,4 +1,6 @@
-/* featureos:sign-in-code@1.0.0 */
+/* featureos:sign-in-code@1.0.0 featureos:page-performance@1.2.0 */
+import { tracker } from "@/lib/perfTracker";
+
 export class ApiError extends Error {
   status: number;
   /** A machine-readable reason when the server gives one (for example INVALID_LOGIN_CODE). */
@@ -44,9 +46,25 @@ async function request<T>(method: string, url: string, body?: unknown, isForm = 
       payload = JSON.stringify(body);
     }
   }
-  const res = await fetch(`/api${url}`, { method, headers, body: payload, credentials: "same-origin" });
+  // Page performance: the call is timed as part of the page that started it (nothing is sent from here)
+  const done = tracker.begin(method, `/api${url}`);
+  let res: Response;
+  try {
+    res = await fetch(`/api${url}`, { method, headers, body: payload, credentials: "same-origin" });
+  } catch (e) {
+    done?.(0, 0, null, 0);
+    throw e;
+  }
+  const firstByte = done ? performance.now() : 0;
   if (res.status === 401 && !url.startsWith("/auth/login") && !url.startsWith("/auth/me")) onUnauthorized?.();
-  const text = await res.text();
+  let text: string;
+  try {
+    text = await res.text();
+  } catch (e) {
+    done?.(0, firstByte, null, 0);
+    throw e;
+  }
+  done?.(res.status, firstByte, res.headers, text.length);
   let data: unknown = null;
   if (text) {
     try {
@@ -64,7 +82,7 @@ export const api = {
   post: <T>(url: string, body?: unknown) => request<T>("POST", url, body ?? {}),
   put: <T>(url: string, body?: unknown) => request<T>("PUT", url, body ?? {}),
   patch: <T>(url: string, body?: unknown) => request<T>("PATCH", url, body ?? {}),
-  del: <T>(url: string) => request<T>("DELETE", url),
+  del: <T>(url: string, body?: unknown) => request<T>("DELETE", url, body),
   form: <T>(url: string, form: FormData) => request<T>("POST", url, form, true),
 };
 

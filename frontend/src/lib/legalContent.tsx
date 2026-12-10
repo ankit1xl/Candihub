@@ -1,3 +1,4 @@
+/* featureos:page-performance@1.2.0 */
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { APP_NAME } from "@/components/Brand";
@@ -6,7 +7,7 @@ import { CONTACT_PHONES } from "@/lib/contact";
 /*
  * The wording of the privacy policy, the terms and conditions and the cookie policy (shown by pages/LegalPage.tsx).
  *
- * Every factual statement here describes what the code does today: the two cookies (backend/app/security.py,
+ * Every factual statement here describes what the code does today (page speed: backend/app/api/performance.py): the two cookies (backend/app/security.py,
  * backend/app/api/pipeline.py), the browser storage keys (lib/display.ts), what is sent to the AI service
  * (backend/app/ai, backend/app/processing), what the Gmail connection reads (backend/app/mail), what is logged
  * (audit_logs, rate_limit_hits) and how long things are kept (retention, exports, sign-in codes). When that
@@ -26,7 +27,7 @@ export const LEGAL_OPERATOR: { name: string | null; address: string | null; emai
   law: null, // the law that governs the terms, for example "England and Wales"
 };
 
-export const LEGAL_UPDATED = "7 December 2026";
+export const LEGAL_UPDATED = "8 December 2026";
 
 export type LegalDoc = "privacy" | "terms" | "cookies";
 export const LEGAL_ORDER: LegalDoc[] = ["privacy", "terms", "cookies"];
@@ -83,8 +84,8 @@ const contact: ReactNode = (
       </p>
     ) : (
       <p>
-        If you have an account, ask the person who gave it to you: the super admin of this site. If you sent a CV,
-        contact the organisation you applied to.
+        If you have an account, ask the person who gave it to you: your company's developer, or the super admin of
+        this site. If you sent a CV, contact the organisation you applied to.
       </p>
     )}
     {CONTACT_PHONES.length > 0 && (
@@ -120,7 +121,10 @@ const privacy: LegalPageContent = {
       The text of each CV is sent once to an AI service to be turned into structured data. <mark>Scoring and ranking do not use AI</mark>,
       and the software never rejects anyone on its own.
     </>,
-    <>There is no advertising, no analytics and no selling of data.</>,
+    <>
+      There is no advertising, no marketing analytics and no selling of data. {APP_NAME} measures how fast its own pages
+      open, without names, e-mail addresses or IP addresses, to find and fix slow pages.
+    </>,
     <>Who opens, downloads or exports candidate data is recorded in an audit log.</>,
   ],
   sections: [
@@ -211,6 +215,15 @@ const privacy: LegalPageContent = {
               IP address.
             </li>
           </ul>
+          <h3>Page speed measurements</h3>
+          <p>
+            When a company member opens a page, the browser reports how long it took: the page's address with every
+            record number removed (for example <code>/candidates/:id</code>), load and server times, how many requests
+            the page made and whether any failed, the browser family and the device type. Each person is counted with a
+            code that changes every day and cannot be turned back into who they are. No name, e-mail address, IP
+            address, search text or candidate data is stored with a measurement. Only the super admin sees them, to
+            find slow pages and fix them.
+          </p>
           <p>
             Your display choices and recent searches are kept in your own browser, not on the server. See the{" "}
             <Link to="/cookies">cookie policy</Link>.
@@ -227,6 +240,7 @@ const privacy: LegalPageContent = {
             <li>To read each CV and compare it with the jobs that are open.</li>
             <li>To show recruiters a ranked list with the evidence for each score, and to let them search.</li>
             <li>To keep accounts secure and to keep a record of who accessed candidate data.</li>
+            <li>To find pages that open slowly and alert the people who fix them.</li>
             <li>To send the e-mails the service needs: sign-in codes, sign-in notices and "export ready" messages.</li>
             <li>When a recruiter has switched them on: to tell candidates who were not selected for a role.</li>
           </ul>
@@ -257,7 +271,7 @@ const privacy: LegalPageContent = {
                 </>,
                 "To turn a CV or a job description into structured data, once per document",
               ],
-              ["Google (Gmail)", "Messages are read from the connected HR inbox. When rejection e-mails are on: the candidate's name, address and the role, in the rejection e-mail sent from that inbox.", "To import CVs that arrive by e-mail, and to send rejection e-mails"],
+              ["Google (Gmail)", "Messages are read from the company's connected HR inboxes. When rejection e-mails are on: the candidate's name, address and the role, in the rejection e-mail sent from that inbox.", "To import CVs that arrive by e-mail, and to send rejection e-mails"],
               ["E-mail delivery", "The account holder's e-mail address and the message", "To send sign-in codes and notices"],
               ["Hosting", "Everything stored by the site", "To run the database and keep the files"],
             ]}
@@ -265,7 +279,8 @@ const privacy: LegalPageContent = {
           <p>
             The AI service is OpenAI unless the super admin has pointed {APP_NAME} at another compatible provider in
             Settings. The e-mail delivery service is the mail server the super admin has set up. These providers may
-            process data in other countries.
+            process data in other countries. Each company that uses {APP_NAME} decides why its candidates' data is
+            processed; the platform only stores and processes it for that company.
           </p>
         </>
       ),
@@ -289,7 +304,10 @@ const privacy: LegalPageContent = {
               ["Exports prepared in the background", "24 hours, then deleted"],
               ["Sign-in codes", "10 minutes at most"],
               ["Sign-in attempts used for rate limiting", "24 hours"],
-              ["Accounts", "Until the super admin removes or deactivates them"],
+              ["Accounts", "Until the company's developer or the super admin deactivates them, or the company is deleted"],
+              ["A company's data", "Until the company deletes it, or the super admin deletes the company; then all of it is erased"],
+              ["Page speed measurements", "90 days, then deleted"],
+              ["Slow-page incidents and the alerts about them", "400 days, then deleted"],
               ["Audit log", "Not deleted automatically"],
             ]}
           />
@@ -307,8 +325,13 @@ const privacy: LegalPageContent = {
       body: (
         <>
           <ul>
-            <li>Access needs an account, and accounts are created only by the super admin.</li>
-            <li>Three roles limit what each person can see and change. Read-only users cannot download CV files.</li>
+            <li>Access needs an account, created by the company's developer or by the super admin.</li>
+            <li>
+              Each company's data is kept apart from every other company's, by the database itself, not only by the
+              application. People see only their own company's candidates, CVs and jobs. The super admin, who runs
+              the platform, sees totals for each company but never its candidates or CVs.
+            </li>
+            <li>Roles limit what each person can see and change inside their company. Employees cannot change data or download CV files.</li>
             <li>Passwords are hashed, and repeated failed sign-ins are slowed down.</li>
             <li>
               The credentials the site stores (the AI key, the mail password and the Gmail tokens) are encrypted.
@@ -351,7 +374,7 @@ const terms: LegalPageContent = {
   title: "Terms and conditions",
   lede: `The rules for using ${APP_NAME}: who may use it, what you are responsible for and what the scores do and do not mean.`,
   short: [
-    <>Accounts are given by the super admin and are personal. Keep your sign-in details to yourself.</>,
+    <>Accounts are given by your company's developer or the super admin and are personal. Keep your sign-in details to yourself.</>,
     <>
       Candidate data is confidential. Use it <mark>only for recruitment</mark>, and only as your role allows.
     </>,
@@ -379,11 +402,11 @@ const terms: LegalPageContent = {
       title: "Your account",
       body: (
         <ul>
-          <li>You cannot sign up yourself. The super admin of this site creates accounts and sets each person's role.</li>
+          <li>You cannot sign up yourself. Your company's developer, or the super admin of this site, creates accounts and sets each person's role. An account belongs to one company.</li>
           <li>Your account is for you alone. Do not share your password or sign-in codes.</li>
           <li>Choose a password of at least 10 characters that you do not use anywhere else.</li>
-          <li>Tell the super admin at once if you think someone else has used your account.</li>
-          <li>The super admin can change your role, reset your password or deactivate your account at any time.</li>
+          <li>Tell your company's developer at once if you think someone else has used your account.</li>
+          <li>Your company's developer and the super admin can change your role, reset your password or deactivate your account at any time.</li>
         </ul>
       ),
     },
@@ -394,9 +417,10 @@ const terms: LegalPageContent = {
         <Table
           head={["Role", "May"]}
           rows={[
-            ["User", "Read candidates, jobs and scores. Cannot change data or download CV files."],
-            ["Recruiter", "Upload CVs, create and edit jobs, shortlist, edit, merge and delete candidates, download CV files and export lists."],
-            ["Super admin", "Everything a recruiter may do, and manage accounts, settings, connected services, retention and the audit log. There is one per site."],
+            ["Employee", "Read their company's candidates, jobs and scores. Cannot change data or download CV files."],
+            ["Recruiter", "Upload CVs, create and edit jobs, shortlist, edit, merge and delete candidates, download CV files and export lists, in their company."],
+            ["Developer", "Everything a recruiter may do, and manage their company's accounts, Gmail inboxes, rejection e-mails and audit log."],
+            ["Super admin", "Create and manage companies and their accounts, and the platform's settings. Sees each company's totals, never its candidates or CVs. There is one per site."],
           ]}
         />
       ),
@@ -506,7 +530,7 @@ const terms: LegalPageContent = {
       title: "Ending your access",
       body: (
         <p>
-          You can stop using the site at any time and ask the super admin to remove your account. We may suspend or
+          You can stop using the site at any time and ask your company's developer to remove your account. We may suspend or
           remove an account that breaks these terms or puts candidate data at risk.
         </p>
       ),
@@ -541,7 +565,7 @@ const cookies: LegalPageContent = {
   short: [
     <>
       {APP_NAME} sets <mark>two cookies, both needed for the site to work</mark>: one keeps you signed in, one protects a setup
-      step used only by the super admin.
+      step used only when an inbox is connected.
     </>,
     <>There are no analytics, advertising or third-party cookies, so there is nothing optional to accept or refuse.</>,
     <>Your display choices and recent searches are saved in your browser and never sent to the server.</>,
@@ -574,7 +598,7 @@ const cookies: LegalPageContent = {
               [
                 <code>ats_gmail_oauth</code>,
                 "Makes sure the answer from Google belongs to the request that started it, while an HR Gmail inbox is being connected.",
-                "Only for the super admin, when connecting an inbox",
+                "Only for a developer or the super admin, when connecting an inbox",
                 "10 minutes, or until the connection finishes",
               ],
             ]}
@@ -605,6 +629,8 @@ const cookies: LegalPageContent = {
               [<code>candihub.recentSearches</code>, "Your last 5 searches"],
               [<code>candihub.sidebarCollapsed</code>, "Whether the sidebar is folded"],
               [<code>candihub.sidebarWidth</code>, "The width you gave the sidebar"],
+              [<code>candihub:perf-guide</code>, "Super admin only: whether the Page performance guide is open, folded or closed"],
+              [<code>candihub:perf-page-columns</code>, "Super admin only: the columns chosen for the Page performance table"],
             ]}
           />
           <p>
@@ -619,7 +645,10 @@ const cookies: LegalPageContent = {
       title: "What we do not use",
       body: (
         <ul>
-          <li>No analytics or visitor statistics.</li>
+          <li>
+            No marketing analytics or visitor statistics. Page speed is measured by {APP_NAME} itself, without cookies, as
+            described in the <Link to="/privacy">privacy policy</Link>.
+          </li>
           <li>No advertising or tracking cookies.</li>
           <li>No cookies from other companies, and no scripts or fonts loaded from other sites.</li>
         </ul>

@@ -1,4 +1,4 @@
-# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1
+# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0
 """ORM mappings. The SQL migrations in app/migrations are the schema source of truth."""
 
 from __future__ import annotations
@@ -657,3 +657,104 @@ class ExportArtefact(Base):
     storage_path: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+# ---------------------------------------------------------------- page performance (featureos:page-performance@1.2.0)
+class PerfLoad(Base):
+    """One page open, measured in the browser of a company member (migration 017; row-level security)."""
+
+    __tablename__ = "perf_loads"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    route: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    ttfb_ms: Mapped[int | None] = mapped_column(Integer)
+    fcp_ms: Mapped[int | None] = mapped_column(Integer)
+    lcp_ms: Mapped[int | None] = mapped_column(Integer)
+    cls: Mapped[float | None] = mapped_column(Float)
+    inp_ms: Mapped[int | None] = mapped_column(Integer)
+    api_calls: Mapped[int] = mapped_column(Integer, default=0)
+    api_failed: Mapped[int] = mapped_column(Integer, default=0)
+    api_wall_ms: Mapped[int] = mapped_column(Integer, default=0)
+    db_ms: Mapped[int] = mapped_column(Integer, default=0)
+    server_ms: Mapped[int] = mapped_column(Integer, default=0)
+    calls_ms: Mapped[int] = mapped_column(Integer, default=0)
+    user_hash: Mapped[str] = mapped_column(Text)
+    device: Mapped[str] = mapped_column(Text)
+    browser: Mapped[str] = mapped_column(Text)
+    calls: Mapped[list] = mapped_column(JSONB, default=list)
+
+
+class PerfPage(Base):
+    __tablename__ = "perf_pages"
+    route: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str | None] = mapped_column(Text)
+    kind: Mapped[str | None] = mapped_column(Text)
+    monitored: Mapped[bool] = mapped_column(Boolean, default=True)
+    overrides: Mapped[dict] = mapped_column(JSONB, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class PerfCompanySetting(Base):
+    __tablename__ = "perf_company_settings"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True)
+    monitored: Mapped[bool] = mapped_column(Boolean, default=True)
+    owner_emailed: Mapped[bool] = mapped_column(Boolean, default=False)
+    overrides: Mapped[dict] = mapped_column(JSONB, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class PerfIncident(Base):
+    __tablename__ = "perf_incidents"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"))
+    route: Mapped[str] = mapped_column(Text)
+    severity: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="open")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    p95_ms: Mapped[int] = mapped_column(Integer)
+    peak_p95_ms: Mapped[int] = mapped_column(Integer)
+    threshold_ms: Mapped[int] = mapped_column(Integer)
+    affected_loads: Mapped[int] = mapped_column(Integer, default=0)
+    baseline_ms: Mapped[int | None] = mapped_column(Integer)
+    cause: Mapped[str | None] = mapped_column(Text)
+    assignees: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    notes: Mapped[str | None] = mapped_column(Text)
+    levels_emailed: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_email_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class PerfAlert(Base):
+    __tablename__ = "perf_alerts"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    incident_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("perf_incidents.id", ondelete="CASCADE"))
+    company_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"))
+    route: Mapped[str | None] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    delivery: Mapped[str] = mapped_column(Text)
+    recipients: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    subject: Mapped[str] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PerfMonitorState(Base):
+    __tablename__ = "perf_monitor_state"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True)
+    route: Mapped[str] = mapped_column(Text, primary_key=True)
+    minute: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    over_critical: Mapped[int] = mapped_column(Integer, default=0)
+    over_slow: Mapped[int] = mapped_column(Integer, default=0)
+    over_warning: Mapped[int] = mapped_column(Integer, default=0)
+    under: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PerfRestart(Base):
+    __tablename__ = "perf_restarts"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

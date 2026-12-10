@@ -1,3 +1,4 @@
+# featureos:page-performance@1.2.0
 """Database engines and sessions.
 
 * ``engine``: the application's connections. If the configured database user ignores row-level security (a superuser
@@ -105,7 +106,8 @@ def verify_row_level_security() -> None:
         unforced = [r[0] for r in conn.exec_driver_sql(
             "SELECT c.relname FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' "
             "AND c.relname IN ('candidates', 'candidate_documents', 'job_descriptions', 'mail_connections', "
-            "'mail_messages', 'processing_jobs', 'candidate_job_scores', 'search_documents', 'company_settings') "
+            "'mail_messages', 'processing_jobs', 'candidate_job_scores', 'search_documents', 'company_settings', "
+            "'perf_loads') "
             "AND NOT (c.relrowsecurity AND c.relforcerowsecurity)")]
         if unforced:
             raise RuntimeError(f"Row-level security is not in force on: {', '.join(unforced)}")
