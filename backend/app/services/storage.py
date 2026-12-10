@@ -25,11 +25,18 @@ def _root() -> Path:
     return root
 
 
-def save_bytes(data: bytes, digest: str, extension: str, namespace: str = "cv") -> str:
-    """Store bytes; returns a storage path relative to the storage root."""
+def save_bytes(data: bytes, digest: str, extension: str, namespace: str, *, company_id: int) -> str:
+    """Store a company's file; returns a storage path relative to the storage root.
+
+    Files are kept per company (``cv/c12/ab/ab12….pdf``): the same CV sent to two companies is two files, so deleting
+    it in one company never touches the other's."""
     if not all(c in "0123456789abcdef" for c in digest) or len(digest) != 64:
         raise ValueError("invalid digest")
-    rel = Path(namespace) / digest[:2] / f"{digest}{extension}"
+    if not isinstance(company_id, int) or isinstance(company_id, bool) or company_id <= 0:
+        raise ValueError("a company's file needs its company")
+    if extension and (not extension.startswith(".") or not extension[1:].isalnum() or len(extension) > 10):
+        raise ValueError("invalid extension")
+    rel = Path(namespace) / f"c{company_id}" / digest[:2] / f"{digest}{extension}"
     path = _root() / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists():

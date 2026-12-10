@@ -26,6 +26,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import tenancy
 from app.db import session_scope
 from app.mail import gmail
 from app.mail.poller import (
@@ -37,7 +38,7 @@ from app.mail.poller import (
     mailbox_lock,
     process_message,
 )
-from app.models import MailAttachment, MailConnection, MailFetch, MailMessage, User
+from app.models import Company, MailAttachment, MailConnection, MailFetch, MailMessage, User
 from app.services import crypto, notifications
 
 log = logging.getLogger("ats.mail.fetch")
@@ -95,21 +96,25 @@ def checked_before(db: Session, mailbox: str, before: datetime) -> tuple[int, da
 # ---------------------------------------------------------------- the worker's side
 def run_due() -> bool:
     """One batch of every fetch that is waiting or running and whose inbox is free. True when any work was done."""
-    with session_scope() as db:
-        ids = list(db.execute(select(MailFetch.id).where(MailFetch.status.in_(ACTIVE)).order_by(MailFetch.id)).scalars())
+    with tenancy.use(tenancy.SYSTEM), session_scope() as db:  # which fetches are waiting, in every company
+        rows = db.execute(select(MailFetch.id, MailFetch.company_id).join(Company, Company.id == MailFetch.company_id)
+                          .where(MailFetch.status.in_(ACTIVE), Company.is_active.is_(True))
+                          .order_by(MailFetch.id)).all()
+    ids = [fid for fid, _ in rows]
     for gone in [i for i in _paused if i not in ids]:
         _paused.pop(gone, None)
     did = False
-    for fid in ids:
+    for fid, company_id in rows:
         paused = _paused.get(fid)
         if paused and paused[0] > time.monotonic():
             continue
-        try:
-            did = run_step(fid) or did
-        except Exception as exc:  # noqa: BLE001 - one fetch must not stop the others or the regular checks
-            log.exception("fetch %s: batch failed", fid)
-            if _pause(fid) >= MAX_TRANSIENT_FAILURES:
-                _give_up(fid, f"Stopped after repeated errors ({exc.__class__.__name__})")
+        with tenancy.use(tenancy.company(company_id)):  # the batch works inside the fetch's company only
+            try:
+                did = run_step(fid) or did
+            except Exception as exc:  # noqa: BLE001 - one fetch must not stop the others or the regular checks
+                log.exception("fetch %s: batch failed", fid)
+                if _pause(fid) >= MAX_TRANSIENT_FAILURES:
+                    _give_up(fid, f"Stopped after repeated errors ({exc.__class__.__name__})")
     return did
 
 

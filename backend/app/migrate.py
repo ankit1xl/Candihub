@@ -10,7 +10,7 @@ from pathlib import Path
 from sqlalchemy import text
 
 from app.config import get_settings
-from app.db import engine
+from app.db import APP_ROLE, owner_engine
 
 log = logging.getLogger(__name__)
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
@@ -19,7 +19,7 @@ MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 def run_migrations() -> list[str]:
     settings = get_settings()
     applied_now: list[str] = []
-    with engine.begin() as conn:
+    with owner_engine.begin() as conn:
         # Serialise concurrent start-ups (API + separate worker process).
         conn.execute(text("SELECT pg_advisory_xact_lock(724001)"))
         conn.execute(
@@ -35,9 +35,11 @@ def run_migrations() -> list[str]:
                 continue
             sql = path.read_text(encoding="utf-8").replace("{{EMBEDDING_DIM}}", str(int(settings.embedding_dimensions)))
             log.info("Applying migration %s", version)
-            conn.exec_driver_sql(sql)
+            run_script(conn, sql)
             conn.execute(text("INSERT INTO schema_migrations (version) VALUES (:v)"), {"v": version})
             applied_now.append(version)
+
+        grant_app_role(conn)
 
         # Record / verify the embedding configuration the vector columns were created with.
         row = conn.execute(text("SELECT value FROM app_meta WHERE key = 'embedding_dimensions'")).first()
@@ -52,6 +54,36 @@ def run_migrations() -> list[str]:
                 f"vector columns were created with {row[0]} dimensions. Migrate the vector columns before upgrading."
             )
     return applied_now
+
+
+def run_script(conn, sql: str) -> None:
+    """Run a SQL script as written: without parameters, so '%' (LIKE patterns, format('%I')) needs no escaping."""
+    cur = conn.connection.cursor()
+    try:
+        cur.execute(sql)
+    finally:
+        cur.close()
+
+
+def grant_app_role(conn) -> None:
+    """The application role (migration 015) may read and write every table, including tables added later, but not
+    change the schema. A database user that is not a superuser also needs to be allowed to switch to it."""
+    run_script(conn, f"""
+        DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{APP_ROLE}') THEN
+                GRANT USAGE ON SCHEMA public TO {APP_ROLE};
+                GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {APP_ROLE};
+                GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {APP_ROLE};
+                GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO {APP_ROLE};
+                IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)
+                   AND (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user)
+                   AND NOT pg_has_role(current_user, '{APP_ROLE}', 'SET') THEN
+                    EXECUTE format('GRANT {APP_ROLE} TO %I WITH INHERIT FALSE, SET TRUE', current_user);
+                END IF;
+            END IF;
+        END $$;
+    """)
 
 
 if __name__ == "__main__":

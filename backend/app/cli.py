@@ -5,7 +5,8 @@
     python -m app.cli create-super-admin               # only when there is no super admin yet
     python -m app.cli transfer-super-admin <email>     # hand the super admin role to another active account
 
-There is exactly one super admin. Transferring makes the current super admin a recruiter.
+There is exactly one super admin, in no company. Transferring switches the current super admin's account off; the
+new super admin leaves its company.
 When SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD are set in the environment (.env), the super admin is managed
 there instead (applied on every start of the API) and these two commands refuse to run.
 """
@@ -22,7 +23,8 @@ from app.db import session_scope
 from app.migrate import run_migrations
 from app.models import User
 from app.security import hash_password
-from app.services.audit import audit
+from app.services.audit import PLATFORM, audit
+from app.services.super_admin import promote, retire
 
 
 ENV_NOTE = ("The super admin is set by SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD in backend/.env (or the server's "
@@ -61,18 +63,22 @@ def transfer_super_admin(email: str) -> None:
         target = db.execute(select(User).where(func.lower(User.email) == email)).scalar_one_or_none()
         if target is None:
             sys.exit(f"No account with the email {email}. Create it in Settings → Users or with create-super-admin.")
-        if not target.is_active:
+        # A former super admin (switched off, in no company) can take the role back; any other switched-off account
+        # is switched on by its company's developer first.
+        if not target.is_active and not (target.role != "super_admin" and target.company_id is None):
             sys.exit(f"{email} is deactivated. Activate it first.")
         current = db.execute(select(User).where(User.role == "super_admin")).scalar_one_or_none()
         if current is not None and current.id == target.id:
             sys.exit(f"{email} is already the super admin.")
         if current is not None:
-            current.role = "recruiter"
+            retire(current)
             db.flush()  # free the one-super-admin slot before promoting
-        target.role = "super_admin"
+        left = target.company_id
+        promote(target)
         audit(db, None, "user.super_admin_transferred", "user", target.id,
-              {"from": current.email if current else None, "to": target.email})
-    print(f"{email} is now the super admin." + (f" {current.email} is now a recruiter." if current else ""))
+              {"from": current.email if current else None, "to": target.email, "left_company": left},
+              company_id=PLATFORM)
+    print(f"{email} is now the super admin." + (f" {current.email}'s account is switched off." if current else ""))
 
 
 def main() -> None:

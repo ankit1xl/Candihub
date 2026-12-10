@@ -12,6 +12,7 @@ from app.config import get_settings
 from app.matching import config as MC
 from app.models import (
     AuditLog,
+    Company,
     Candidate,
     CandidateDocument,
     IdentityMatch,
@@ -20,8 +21,9 @@ from app.models import (
     ProcessingJob,
     User,
 )
-from app.security import DB, CurrentUser, Recruiter, SuperAdmin
-from app.services import ai_credentials, mailer, rate_limit, settings_service
+from app import tenancy
+from app.security import DB, SUPER_ADMIN, Developer, Manager, Member, Recruiter, SuperAdmin
+from app.services import ai_credentials, companies, mailer, rate_limit, settings_service
 from app.services.audit import audit
 from app.worker import queue
 
@@ -29,7 +31,7 @@ router = APIRouter(tags=["admin"])
 
 
 @router.get("/dashboard")
-def dashboard(_: CurrentUser, db: DB):
+def dashboard(_: Member, db: DB):
     doc_counts = dict(db.execute(select(CandidateDocument.status, func.count()).group_by(CandidateDocument.status)).all())
     pending = sum(doc_counts.get(s, 0) for s in ("uploaded", "queued", "extracting_text", "processing_ai", "generating_embeddings"))
     recent_uploads = db.execute(
@@ -136,7 +138,7 @@ def _period_counts(db, start: datetime, end: datetime) -> dict:
 
 
 @router.get("/dashboard/overview")
-def dashboard_overview(_: CurrentUser, db: DB, days: int = Query(14, ge=1, le=90),
+def dashboard_overview(_: Member, db: DB, days: int = Query(14, ge=1, le=90),
                        tz: str = Query("UTC", max_length=64)):
     """Figures for the dashboard's period view: this period vs the previous one, the inbox-to-shortlist
     funnel, CVs received per day (both periods, bucketed in the viewer's time zone) and the best new matches."""
@@ -200,59 +202,48 @@ def dashboard_overview(_: CurrentUser, db: DB, days: int = Query(14, ge=1, le=90
 
 @router.get("/platform")
 def platform_overview(_: SuperAdmin, db: DB):
-    """Super admin: platform-wide totals (all time), accounts per role and the state of integrations."""
+    """Super admin: how much every company holds (numbers only, never records), the platform totals, accounts per role
+    and the state of the platform's integrations."""
     s = get_settings()
-    docs = db.execute(text("SELECT status, source, COUNT(*) FROM candidate_documents GROUP BY 1, 2")).all()
-    evaluated = {"upload": 0, "email": 0}
-    by_status: dict[str, int] = {}
-    for status_, source, n in docs:
-        by_status[status_] = by_status.get(status_, 0) + n
-        if status_ == "completed":
-            evaluated[source if source in evaluated else "upload"] += n
-    strong_min = next(t for t, k, _ in MC.BANDS if k == "strong")
-    scores = db.execute(text("""
-        SELECT COUNT(*), COUNT(*) FILTER (WHERE s.final_score >= :strong)
-        FROM candidate_job_scores s
-        JOIN job_descriptions j ON j.id = s.job_id AND j.status = 'ready' AND j.score_spec_hash = s.spec_hash
-        JOIN candidates c ON c.id = s.candidate_id AND c.status = 'active'
-    """), {"strong": strong_min}).one()
-    since = datetime.now(timezone.utc) - timedelta(days=30)
-    last_30 = db.execute(text(
-        "SELECT COUNT(*) FROM candidate_documents WHERE status = 'completed' AND created_at >= :since"), {"since": since}).scalar_one()
-    candidates = dict(db.execute(text("SELECT status, COUNT(*) FROM candidates GROUP BY 1")).all())
-    jobs = dict(db.execute(text("SELECT status, COUNT(*) FROM job_descriptions GROUP BY 1")).all())
-    users = db.execute(text("SELECT role, is_active, COUNT(*) FROM users GROUP BY 1, 2")).all()
-    accounts = {r: {"active": 0, "inactive": 0} for r in ("super_admin", "recruiter", "viewer")}
-    for role, active, n in users:
-        if role in accounts:
-            accounts[role]["active" if active else "inactive"] += n
-    mail = db.execute(text("SELECT email, status, enabled, last_success_at, refresh_token_enc IS NOT NULL AS has_token "
-                            "FROM mail_connections ORDER BY created_at, id")).all()
-    live = [m for m in mail if m.has_token and m.status != "reauth_required"]
+    rows = db.execute(select(Company).order_by(Company.name, Company.id)).scalars().all()
+    per_company = companies.counts(db, [c.id for c in rows])
+    total = companies._empty()  # noqa: SLF001 - the same shape, summed
+
+    def add(into: dict, part: dict) -> None:
+        for k, v in part.items():
+            if isinstance(v, dict):
+                add(into[k], v)
+            elif k == "last_success_at":
+                into[k] = max((x for x in (into[k], v) if x is not None), default=None)
+            else:
+                into[k] += v
+
+    for c in rows:
+        add(total, per_company[c.id])
+    docs = total["documents"]
+    users = dict(((r, a), n) for r, a, n in db.execute(
+        select(User.role, User.is_active, func.count())
+        # A former super admin (no company, role handed over) is kept for the audit trail, not counted as staff.
+        .where(or_(User.company_id.isnot(None), User.role == SUPER_ADMIN))
+        .group_by(User.role, User.is_active)).all())
+    accounts = {r: {"active": users.get((r, True), 0), "inactive": users.get((r, False), 0)}
+                for r in (SUPER_ADMIN, "developer", "recruiter", "employee")}
     return {
-        "cvs_evaluated": evaluated["upload"] + evaluated["email"],
-        "cvs_evaluated_by_source": evaluated,
-        "cvs_evaluated_last_30_days": last_30,
-        "documents": {
-            "received": sum(n for k, n in by_status.items() if k != "not_cv"),
-            "duplicates": by_status.get("duplicate", 0),
-            "failed": by_status.get("failed", 0),
-            "pending": sum(by_status.get(k, 0) for k in _PENDING_DOC),
-            "not_cv": by_status.get("not_cv", 0),
-        },
-        "candidates": {"active": candidates.get("active", 0), "archived": candidates.get("archived", 0)},
-        "jobs": {"open": jobs.get("ready", 0), "total": sum(n for k, n in jobs.items() if k != "archived"),
-                 "archived": jobs.get("archived", 0)},
-        "scores": {"computed": scores[0], "strong": scores[1]},
+        "companies": {"total": len(rows), "active": sum(1 for c in rows if c.is_active)},
+        "per_company": [companies.company_out(c, per_company[c.id]) for c in rows],
+        "cvs_evaluated": docs["evaluated"],
+        "cvs_evaluated_by_source": {"upload": docs["evaluated_upload"], "email": docs["evaluated_email"]},
+        "cvs_evaluated_last_30_days": docs["evaluated_last_30_days"],
+        "documents": {k: docs[k] for k in ("received", "duplicates", "failed", "pending", "not_cv")},
+        "candidates": total["candidates"],
+        "jobs": total["jobs"],
+        "scores": total["scores"],
         "accounts": accounts,
         "gmail": {
-            "connected": bool(live),
-            "mailboxes": len(mail),
-            "connected_mailboxes": len(live),
-            "emails": [m.email for m in mail if m.email],
-            "email": live[0].email if len(live) == 1 else None,
-            "enabled": any(m.enabled for m in live),
-            "last_success_at": max((m.last_success_at for m in mail if m.last_success_at), default=None),
+            "connected": total["mailboxes"]["connected"] > 0,
+            "mailboxes": total["mailboxes"]["total"],
+            "connected_mailboxes": total["mailboxes"]["connected"],
+            "last_success_at": total["mailboxes"]["last_success_at"],
         },
         "ai_configured": ai_credentials.is_configured(db),
         "embedding_model": s.embedding_model,
@@ -264,7 +255,7 @@ PROCESSING_TYPES = ("cv_process", "cv_reembed", "jd_extract", "jd_embed", "cv_sc
 
 
 @router.get("/processing")
-def processing_jobs(_: CurrentUser, db: DB, status: str | None = Query(None, max_length=200),
+def processing_jobs(_: Member, db: DB, status: str | None = Query(None, max_length=200),
                     job_type: str | None = Query(None, max_length=200), q: str | None = Query(None, max_length=200),
                     limit: int = Query(25, ge=1, le=500), offset: int = Query(0, ge=0)):
     stmt = (select(ProcessingJob, CandidateDocument.original_filename, CandidateDocument.status, JobDescription.title)
@@ -463,15 +454,60 @@ def put_settings(section: str, body: dict, admin: SuperAdmin, db: DB):
 def reembed_all(admin: SuperAdmin, db: DB):
     """Queue re-embedding of every active candidate (after changing the embedding model)."""
     rate_limit.enforce("reembed", admin.id)
+    total = 0
+    for (company_id,) in db.execute(select(Company.id).order_by(Company.id)).all():
+        with tenancy.scoped(db, tenancy.company(company_id)):  # each company's own CVs and jobs, queued in it
+            total += _queue_reembed(db)
+    db.execute(text("UPDATE app_meta SET value = :m WHERE key = 'embedding_model'"), {"m": get_settings().embedding_model})
+    audit(db, admin.id, "settings.reembed_all", "settings", "embeddings", {"documents": total})
+    db.commit()
+    return {"queued": total}
+
+
+def _queue_reembed(db) -> int:
     ids = [d for (d,) in db.execute(select(Candidate.active_document_id).where(Candidate.active_document_id.isnot(None)))]
     for doc_id in ids:
         queue.enqueue(db, "cv_reembed", document_id=doc_id)
     for (jid,) in db.execute(select(JobDescription.id).where(JobDescription.status == "ready")):
         queue.enqueue(db, "jd_embed", job_description_id=jid)
-    db.execute(text("UPDATE app_meta SET value = :m WHERE key = 'embedding_model'"), {"m": get_settings().embedding_model})
-    audit(db, admin.id, "settings.reembed_all", "settings", "embeddings", {"documents": len(ids)})
+    db.flush()
+    return len(ids)
+
+
+# ---------------------------------------------------------------- AI & processing for a company's developer
+@router.get("/ai/status")
+def ai_status(_: Developer, db: DB):
+    """What the company's developer sees of AI & processing: whether AI is set up (the key itself is the platform's
+    and never shown), the models and limits in use, and this company's own processing."""
+    s = get_settings()
+    ai = settings_service.get_section(db, "ai")
+    processing = settings_service.get_section(db, "processing")
+    since = datetime.now(timezone.utc) - timedelta(days=30)
+    queue_counts = dict(db.execute(select(ProcessingJob.status, func.count()).group_by(ProcessingJob.status)).all())
+    docs = dict(db.execute(select(CandidateDocument.status, func.count()).group_by(CandidateDocument.status)).all())
+    last_30 = db.execute(select(func.count()).select_from(CandidateDocument).where(
+        CandidateDocument.status == "completed", CandidateDocument.created_at >= since)).scalar_one()
+    return {
+        "ai_configured": ai_credentials.is_configured(db),
+        "extraction_model": ai.get("extraction_model"),
+        "ocr_mode": ai.get("ocr_mode"),
+        "embedding_model": s.embedding_model,
+        "worker_threads": processing.get("worker_threads"),
+        "ai_max_concurrency": processing.get("ai_max_concurrency"),
+        "queue": {k: queue_counts.get(k, 0) for k in PROCESSING_STATUSES},
+        "documents": {"evaluated": docs.get("completed", 0), "failed": docs.get("failed", 0),
+                      "pending": sum(docs.get(k, 0) for k in _PENDING_DOC), "evaluated_last_30_days": last_30},
+    }
+
+
+@router.post("/ai/reembed")
+def ai_reembed(user: Developer, db: DB):
+    """Re-process the search data of this company's CVs and jobs (for example after a platform model change)."""
+    rate_limit.enforce("reembed", user.id)
+    n = _queue_reembed(db)
+    audit(db, user.id, "settings.reembed_company", "settings", "embeddings", {"documents": n})
     db.commit()
-    return {"queued": len(ids)}
+    return {"queued": n}
 
 
 class RetentionPreviewOut(BaseModel):
@@ -483,17 +519,28 @@ class RetentionPreviewOut(BaseModel):
 @router.get("/settings/retention/preview")
 def retention_preview(_: SuperAdmin, db: DB) -> RetentionPreviewOut:
     cfg = settings_service.get_section(db, "retention")
-    n = db.execute(text("SELECT COUNT(*) FROM candidates WHERE last_activity_at < now() - make_interval(days => :d)"),
-                   {"d": cfg["candidate_retention_days"]}).scalar_one()
+    with tenancy.scoped(db, tenancy.SYSTEM):  # a number across every company, never the records
+        n = db.execute(text("SELECT COUNT(*) FROM candidates WHERE last_activity_at < now() - make_interval(days => :d)"),
+                       {"d": cfg["candidate_retention_days"]}).scalar_one()
     return RetentionPreviewOut(enabled=cfg["enabled"], days=cfg["candidate_retention_days"], candidates_affected=n)
 
 
+def audit_scope(user: User):
+    """Whose log: a developer reads their company's; the super admin reads the platform's (companies, settings,
+    accounts, sign-ins outside any company) and its own actions, never a company's work."""
+    if user.role == SUPER_ADMIN:
+        return or_(AuditLog.company_id.is_(None), AuditLog.user_id == user.id)
+    if user.company_id is None:
+        return AuditLog.id.is_(None)
+    return AuditLog.company_id == user.company_id
+
+
 @router.get("/audit-logs")
-def audit_logs(_: SuperAdmin, db: DB, limit: int = Query(25, ge=1, le=500), offset: int = Query(0, ge=0),
+def audit_logs(user: Manager, db: DB, limit: int = Query(25, ge=1, le=500), offset: int = Query(0, ge=0),
                action: str | None = Query(None, max_length=100), user_id: int | None = Query(None, ge=0),
                period: str | None = Query(None, max_length=10), q: str | None = Query(None, max_length=200)):
     """``action``: a category ("auth") or a full action ("auth.login"). ``user_id=0`` = actions by the system."""
-    stmt = select(AuditLog, User.full_name).outerjoin(User, User.id == AuditLog.user_id)
+    stmt = select(AuditLog, User.full_name).outerjoin(User, User.id == AuditLog.user_id).where(audit_scope(user))
     if act := search_text(action):
         stmt = stmt.where(AuditLog.action.startswith(act) if "." in act
                           else (AuditLog.action == act) | AuditLog.action.startswith(act + "."))
@@ -517,12 +564,13 @@ def audit_logs(_: SuperAdmin, db: DB, limit: int = Query(25, ge=1, le=500), offs
 
 
 @router.get("/audit-logs/facets")
-def audit_log_facets(_: SuperAdmin, db: DB):
+def audit_log_facets(user: Manager, db: DB):
     """Values for the audit log filters: action categories in use and the people who appear in the log."""
+    scope = audit_scope(user)
     category = func.split_part(AuditLog.action, ".", 1)
-    categories = [c for (c,) in db.execute(select(category).group_by(category).order_by(category))]
+    categories = [c for (c,) in db.execute(select(category).where(scope).group_by(category).order_by(category))]
     users = [{"id": uid, "name": name} for uid, name in db.execute(
-        select(User.id, User.full_name).where(select(AuditLog.id).where(AuditLog.user_id == User.id).exists())
+        select(User.id, User.full_name).where(select(AuditLog.id).where(AuditLog.user_id == User.id, scope).exists())
         .order_by(func.lower(User.full_name)))]
-    has_system = db.execute(select(AuditLog.id).where(AuditLog.user_id.is_(None)).limit(1)).first() is not None
+    has_system = db.execute(select(AuditLog.id).where(AuditLog.user_id.is_(None), scope).limit(1)).first() is not None
     return {"categories": categories, "users": users, "has_system": has_system}

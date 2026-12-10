@@ -9,7 +9,7 @@ from app.models import JobDescription, JobRequirement, MatchRun, ProcessingJob, 
 from app.processing.file_validation import FileRejected, safe_filename, validate_upload
 from app.processing.jd_pipeline import REQUIREMENT_KINDS, replace_requirements
 from app.processing.text_extraction import ExtractionError, extract_text
-from app.security import DB, CurrentUser, Recruiter
+from app.security import DB, Member, Recruiter
 from app.services import rate_limit, settings_service, storage
 from app.services.audit import audit
 from app.worker import queue
@@ -53,7 +53,7 @@ JOB_SORTS = {
 
 @router.get("/jobs")
 def list_jobs(
-    _: CurrentUser, db: DB, status: str | None = Query(None, max_length=200), include_archived: bool = False,
+    _: Member, db: DB, status: str | None = Query(None, max_length=200), include_archived: bool = False,
     q: str | None = Query(None, max_length=200), sort: str = Query("recent", pattern="^(recent|updated|title)$"),
     limit: int = Query(25, ge=1, le=200), offset: int = Query(0, ge=0),
 ):
@@ -133,7 +133,7 @@ def upload_job(user: Recruiter, db: DB, file: UploadFile = File(...), title: str
     except (FileRejected, ExtractionError) as exc:
         raise HTTPException(400, str(exc)) from exc
     digest = storage.sha256_hex(data)
-    path = storage.save_bytes(data, digest, vf.extension, "jd")
+    path = storage.save_bytes(data, digest, vf.extension, "jd", company_id=user.company_id)
     j = JobDescription(title=(title or "Untitled job").strip()[:200], department=department, location=location,
                        status="processing", source_type="file", source_filename=name, storage_path=path,
                        raw_text=extracted.text, created_by=user.id)
@@ -146,7 +146,7 @@ def upload_job(user: Recruiter, db: DB, file: UploadFile = File(...), title: str
 
 
 @router.get("/jobs/{job_id}")
-def get_job(job_id: int, _: CurrentUser, db: DB):
+def get_job(job_id: int, _: Member, db: DB):
     j = _get(db, job_id)
     reqs = db.execute(select(JobRequirement).where(JobRequirement.job_id == job_id)
                       .order_by(JobRequirement.kind, JobRequirement.position)).scalars().all()

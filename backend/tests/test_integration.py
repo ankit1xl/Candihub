@@ -20,7 +20,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from app.ai.provider import set_provider_override  # noqa: E402
-from app.db import engine, session_scope  # noqa: E402
+from tests.dbkit import company_session as session_scope  # noqa: E402
+from tests.dbkit import engine, member  # noqa: E402
 from app.models import User  # noqa: E402
 from app.security import hash_password  # noqa: E402
 from tests.fakes import SyntheticProvider, cv_fixture, cv_text  # noqa: E402
@@ -112,7 +113,7 @@ def client():
 
     with TestClient(app) as c:
         with session_scope() as db:
-            db.add(User(email="admin@example.com", full_name="Test Admin", role="super_admin",
+            db.add(member(email="admin@example.com", full_name="Test Admin", role="developer",
                         password_hash=hash_password("correct-horse-42")))
         r = c.post("/api/auth/login", json={"email": "admin@example.com", "password": "correct-horse-42"}, headers=H)
         assert r.status_code == 200, r.text
@@ -219,7 +220,7 @@ def test_jd_flow_and_matching(client):
     # Scoring is fixed in the backend: no endpoint can change it.
     model = client.get("/api/scoring-model").json()
     assert sum(model["weights"].values()) == pytest.approx(100)
-    assert client.put("/api/settings/scoring", json={"weights": {}}, headers=H).status_code in (400, 404, 405)
+    assert client.put("/api/settings/scoring", json={"weights": {}}, headers=H).status_code in (400, 403, 404, 405)  # platform settings: super admin only
     assert client.post(f"/api/match-runs/{run_id}/rescore", json={"weights": {}}, headers=H).status_code in (404, 405)
     assert client.put(f"/api/jobs/{job_id}/scoring", json={"weights": {}}, headers=H).status_code in (404, 405)
 

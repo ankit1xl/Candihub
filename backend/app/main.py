@@ -12,12 +12,15 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from psycopg.errors import ReadOnlySqlTransaction
 from sqlalchemy import func, select
+from sqlalchemy.exc import DBAPIError
 
-from app.api import admin, auth, candidates, documents, exports, jobs, matching, notifications, pipeline, rejections
+from app.api import admin, auth, candidates, companies, documents, exports, jobs, matching, notifications, pipeline, rejections
 from app.api import search as search_api
 from app.config import get_settings
-from app.db import session_scope
+from app import tenancy
+from app.db import session_scope, verify_row_level_security
 from app.migrate import run_migrations
 from app.models import User
 from app.services import ai_credentials, search, settings_service
@@ -44,6 +47,7 @@ def bootstrap() -> None:
     s = get_settings()
     check_production_settings(s)
     run_migrations()
+    verify_row_level_security()  # fail closed: never serve requests unless companies are kept apart
     with session_scope() as db:
         # The super admin follows SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD from the environment (.env).
         for change in sync_super_admin(db, s):
@@ -56,7 +60,8 @@ def bootstrap() -> None:
             log.info("Adopted %s from the environment into Settings → AI & processing; "
                      "remove WORKER_THREADS / AI_MAX_CONCURRENCY from .env", adopted)
         # Global search: fill the index for modules that are empty or whose provider changed (search-backfill).
-        filled = search.backfill_if_needed(db)
+        with tenancy.scoped(db, tenancy.SYSTEM):
+            filled = search.backfill_if_needed(db)
         if filled:
             log.info("Search index filled: %s", ", ".join(f"{m} {n}" for m, n in filled.items()))
         if db.execute(select(func.count(User.id))).scalar_one() == 0:
@@ -102,10 +107,19 @@ async def security_middleware(request: Request, call_next):
     return response
 
 
+@app.exception_handler(DBAPIError)
+async def read_only_view_refused(request: Request, exc: DBAPIError):
+    """A write that reached the database during the super admin's read-only company view (the request checks refuse
+    those first; this is the backstop): say so instead of failing with a server error."""
+    if isinstance(exc.orig, ReadOnlySqlTransaction):
+        return JSONResponse({"detail": "This is a read-only company view: nothing can be changed"}, status_code=403)
+    raise exc
+
+
 # Keep the global search index in step with every write made through the ORM in this process.
 search.install_index_hooks()
 
-for r in (auth.router, documents.router, candidates.router, jobs.router, matching.router, admin.router, pipeline.router,
+for r in (auth.router, companies.router, documents.router, candidates.router, jobs.router, matching.router, admin.router, pipeline.router,
           search_api.router, notifications.router, exports.router, rejections.router):
     app.include_router(r, prefix="/api")
 

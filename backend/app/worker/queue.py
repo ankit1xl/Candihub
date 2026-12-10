@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
+from app import tenancy
 from app.models import ProcessingJob
 
 STALE_LOCK_MINUTES = 15
@@ -49,19 +50,22 @@ CLAIM_SQL = text(
     UPDATE processing_jobs SET status = 'running', locked_at = now(), locked_by = :worker,
            attempts = attempts + 1, updated_at = now()
     WHERE id = (
-        SELECT id FROM processing_jobs
-        WHERE status = 'queued' AND run_after <= now()
-        ORDER BY priority, run_after, id
-        FOR UPDATE SKIP LOCKED
+        SELECT p.id FROM processing_jobs p
+        JOIN companies c ON c.id = p.company_id AND c.is_active  -- a switched-off company's work waits
+        WHERE p.status = 'queued' AND p.run_after <= now()
+        ORDER BY p.priority, p.run_after, p.id
+        FOR UPDATE OF p SKIP LOCKED
         LIMIT 1
     )
-    RETURNING id, job_type, document_id, job_description_id, attempts, max_attempts
+    RETURNING id, job_type, document_id, job_description_id, attempts, max_attempts, company_id
     """
 )
 
 
 def claim_next(db: Session, worker_id: str):
-    return db.execute(CLAIM_SQL, {"worker": worker_id}).mappings().first()
+    """The next job of any company (the queue is shared). The caller runs it inside the job's company."""
+    with tenancy.scoped(db, tenancy.SYSTEM):
+        return db.execute(CLAIM_SQL, {"worker": worker_id}).mappings().first()
 
 
 def mark_completed(db: Session, job_id: int) -> None:
@@ -94,6 +98,11 @@ def mark_failed(db: Session, job_id: int, error: str, retry: bool, attempts: int
 
 
 def recover_stale(db: Session) -> int:
+    with tenancy.scoped(db, tenancy.SYSTEM):  # jobs of every company whose worker died
+        return _recover_stale(db)
+
+
+def _recover_stale(db: Session) -> int:
     res = db.execute(
         text(
             "UPDATE processing_jobs SET status = 'queued', locked_at = NULL, locked_by = NULL, "

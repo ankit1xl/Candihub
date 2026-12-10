@@ -1,20 +1,23 @@
 /* featureos:global-header@1.0.0 */
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, ChevronDown, ChevronRight, LogOut, Menu, PanelLeftClose, Search, ShieldCheck, SlidersVertical, Upload, UserRound } from "lucide-react";
+import { Bell, ChevronDown, ChevronRight, Eye, LogOut, Menu, PanelLeftClose, Search, ShieldCheck, SlidersVertical, Upload, UserRound } from "lucide-react";
 import { api } from "@/lib/api";
-import { roleLabel, useAuth } from "@/lib/auth";
+import { accountRoleLabel, useAuth } from "@/lib/auth";
+import { useExitView } from "./CompanyView";
 import { badgeText } from "@/lib/display";
 import { useUnreadCount } from "@/lib/notifications";
 import { crumbFor } from "@/lib/routes";
 import { displayName, initials, isMac } from "@/lib/searchUtil";
-import type { CandidateProfile, JobDetail } from "@/lib/types";
+import { companyKey, companyParam } from "@/lib/companies";
+import type { CandidateProfile, Company, JobDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DisplayPanel } from "./DisplayPanel";
 import { HeaderPopover, ripple, RippleHost } from "./HeaderPopover";
 import { NotificationsPanel } from "./NotificationsPanel";
 import { Kbd } from "./ui";
+import { CompanyLogo } from "./CompanyForm";
 
 type Panel = "notifications" | "display" | "profile" | null;
 
@@ -23,7 +26,7 @@ function Avatar({ name, email, large }: { name?: string | null; email?: string |
 }
 
 /* ---------------------------------------------------------------- breadcrumb */
-function RecordName({ kind, id }: { kind: "candidate" | "job"; id: string }) {
+function RecordName({ kind, id }: { kind: "candidate" | "job" | "company"; id: string }) {
   // The same queries the record pages make, so the name costs no extra request.
   const candidate = useQuery({
     queryKey: ["candidate", id],
@@ -31,17 +34,32 @@ function RecordName({ kind, id }: { kind: "candidate" | "job"; id: string }) {
     enabled: kind === "candidate",
   });
   const job = useQuery({ queryKey: ["job", id], queryFn: () => api.get<JobDetail>(`/jobs/${id}`), enabled: kind === "job" });
-  const name = kind === "candidate" ? candidate.data?.full_name || (candidate.data ? `Candidate #${id}` : null) : job.data?.title ?? null;
-  return <>{name ?? (kind === "candidate" ? "Candidate" : "Job")}</>;
+  const companyId = kind === "company" ? companyParam(id) : null;
+  const company = useQuery({
+    queryKey: companyKey(companyId ?? 0),
+    queryFn: () => api.get<Company>(`/companies/${companyId}`),
+    enabled: companyId !== null,
+  });
+  const name = kind === "candidate" ? candidate.data?.full_name || (candidate.data ? `Candidate #${id}` : null)
+    : kind === "company" ? company.data?.name ?? null
+    : job.data?.title ?? null;
+  return <>{name ?? (kind === "candidate" ? "Candidate" : kind === "company" ? "Company" : "Job")}</>;
 }
 
 function Breadcrumb() {
   const { pathname, search } = useLocation();
-  const { can } = useAuth();
-  const c = crumbFor(pathname, search, can);
+  const { user, viewing } = useAuth();
+  const c = crumbFor(pathname, search, user?.role);
+  // A company's pages are headed by the company's name
+  const section = c.section === "Workspace" && user?.company ? user.company.name : c.section;
   return (
     <nav aria-label="You are here" className="gh-crumbs">
-      <span className="lvl">{c.section}</span>
+      {/* When the header is tight, the company's name gives way before the page's name does */}
+      <span className="lvl inline-flex min-w-0 items-center gap-1.5" title={section !== c.section ? (viewing ? `Viewing ${section}, read-only` : `Your company: ${section}`) : undefined}
+        style={section !== c.section ? { flexShrink: 20 } : undefined}>
+        {section !== c.section && user?.company?.logo_url && <CompanyLogo url={user.company.logo_url} name={user.company.name} className="h-4.5 w-4.5 rounded-[5px]" />}
+        <span className="truncate">{section}</span>
+      </span>
       <ChevronRight className="sep" aria-hidden />
       {c.record ? (
         <>
@@ -58,8 +76,9 @@ function Breadcrumb() {
 
 /* ---------------------------------------------------------------- profile menu */
 function ProfileMenu({ onClose, onSignOut }: { onClose: () => void; onSignOut: () => void }) {
-  const { user } = useAuth();
-  const first = useRef<HTMLAnchorElement>(null);
+  const { user, viewing } = useAuth();
+  const { exit, pending } = useExitView();
+  const first = useRef<HTMLElement>(null);
   useEffect(() => {
     first.current?.focus({ preventScroll: true });
   }, []);
@@ -71,7 +90,8 @@ function ProfileMenu({ onClose, onSignOut }: { onClose: () => void; onSignOut: (
     e.preventDefault();
     items[next]?.focus();
   };
-  const role = roleLabel(user?.role);
+  const role = accountRoleLabel(user);
+  const item = "flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-foreground outline-none transition-colors hover:bg-hover focus-visible:bg-hover";
   return (
     <div onKeyDown={onKey}>
       <div className="flex items-center gap-3 bg-[radial-gradient(120%_100%_at_100%_0%,var(--acc-soft),transparent_70%)] px-4 pb-4 pt-4">
@@ -79,6 +99,12 @@ function ProfileMenu({ onClose, onSignOut }: { onClose: () => void; onSignOut: (
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{displayName(user?.full_name) ?? "Signed in"}</p>
           {user?.email && <p className="truncate text-xs text-muted-foreground">{user.email}</p>}
+          {user?.company && (
+            <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground" title={viewing ? "The company you are viewing, read-only" : undefined}>
+              {user.company.logo_url && <CompanyLogo url={user.company.logo_url} name={user.company.name} className="h-4 w-4 rounded" />}
+              <span className="truncate">{user.company.name}</span>
+            </p>
+          )}
           {role && (
             <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-panel px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
               <ShieldCheck className="h-3 w-3" aria-hidden />
@@ -88,16 +114,30 @@ function ProfileMenu({ onClose, onSignOut }: { onClose: () => void; onSignOut: (
         </div>
       </div>
       <div className="gh-stagger border-t border-border p-1.5">
-        <Link
-          ref={first}
-          role="menuitem"
-          to="/settings?tab=account"
-          onClick={onClose}
-          style={{ ["--i" as string]: 0 }}
-          className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-foreground outline-none transition-colors hover:bg-hover focus-visible:bg-hover"
-        >
-          <UserRound className="h-4 w-4 text-faint" aria-hidden /> My account
-        </Link>
+        {viewing ? (
+          <button
+            ref={first as RefObject<HTMLButtonElement>}
+            type="button"
+            role="menuitem"
+            disabled={pending}
+            onClick={() => void exit()}
+            style={{ ["--i" as string]: 0 }}
+            className={item}
+          >
+            <Eye className="h-4 w-4 text-faint" aria-hidden /> Exit company view
+          </button>
+        ) : (
+          <Link
+            ref={first as RefObject<HTMLAnchorElement>}
+            role="menuitem"
+            to="/settings?tab=account"
+            onClick={onClose}
+            style={{ ["--i" as string]: 0 }}
+            className={item}
+          >
+            <UserRound className="h-4 w-4 text-faint" aria-hidden /> My account
+          </Link>
+        )}
         <hr className="my-1.5 border-border" />
         <button
           type="button"
@@ -126,7 +166,7 @@ export function GlobalHeader({
   onSignOut: (from: HTMLElement | null) => void;
   scrolled: boolean;
 }) {
-  const { user, can } = useAuth();
+  const { user, can, viewing } = useAuth();
   const { pathname } = useLocation();
   const [panel, setPanel] = useState<Panel>(null);
   const bell = useRef<HTMLButtonElement>(null);
@@ -134,7 +174,8 @@ export function GlobalHeader({
   const me = useRef<HTMLButtonElement>(null);
   const out = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLDivElement>(null);
-  const unreadQ = useUnreadCount(!!user);
+  // The bell is the account's own: it is put away during the super admin's read-only company view.
+  const unreadQ = useUnreadCount(!!user && !viewing);
   const unread = unreadQ.data?.count ?? 0; // on a failed refresh the badge keeps its last number
   const badge = badgeText(unread);
   const [bump, setBump] = useState(false);
@@ -171,7 +212,7 @@ export function GlobalHeader({
   };
 
   const name = displayName(user?.full_name) ?? "Signed in";
-  const role = roleLabel(user?.role);
+  const role = accountRoleLabel(user);
 
   return (
     <header className="gh" data-scrolled={scrolled}>
@@ -218,7 +259,7 @@ export function GlobalHeader({
 
       <div className="gh-end">
         <div className="gh-pill">
-          <button
+          {!viewing && <button
             ref={bell}
             type="button"
             className="gh-pb gh-bell"
@@ -235,7 +276,7 @@ export function GlobalHeader({
             <RippleHost />
             <Bell />
             {badge && <span className="gh-badge" data-bump={bump} aria-hidden>{badge}</span>}
-          </button>
+          </button>}
           <button
             ref={sliders}
             type="button"

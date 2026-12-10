@@ -38,7 +38,7 @@ MAX_SELECTED = 1_000
 PAGE = 500
 ARTEFACT_TTL = timedelta(hours=24)
 MAX_ARTEFACT_BYTES = 200 * 1024 * 1024
-ROLE_ORDER = ("viewer", "recruiter", "super_admin")
+ROLE_ORDER = ("employee", "recruiter", "developer", "super_admin")  # column visibility rank
 APP_VERSION = "1.0.0"
 COLUMN_TYPES = ("text", "id", "int", "number", "percent", "datetime", "bool", "list")
 
@@ -55,7 +55,7 @@ class Col:
     key: str
     label: str
     type: str = "text"
-    min_role: str = "viewer"
+    min_role: str = "employee"
 
 
 @dataclass
@@ -74,6 +74,7 @@ class Source:
     group_by: str | None = None
     selectable: bool = False  # offers "Selected rows"
     id_key: str = "id"
+    platform: bool = False  # the super admin may export it too (account and audit data only, never a company's records)
 
     def scopes(self) -> tuple[str, ...]:
         return SCOPES if self.selectable else ("filtered", "all")
@@ -81,6 +82,13 @@ class Source:
 
 def role_allows(role: str, minimum: str) -> bool:
     return role in ROLE_ORDER and ROLE_ORDER.index(role) >= ROLE_ORDER.index(minimum)
+
+
+def source_allowed(src: Source, user: User) -> bool:
+    """The super admin exports platform sources only (accounts, audit log); company members need the source's rank."""
+    if user.role == "super_admin":
+        return src.platform
+    return user.company_id is not None and role_allows(user.role, src.min_role)
 
 
 def slugify(text: str) -> str:
@@ -182,7 +190,7 @@ def _candidates() -> Source:
         } for c in items]
 
     return Source(
-        key="candidates", name="Candidates", item_label="Columns", min_role="viewer", parse=parse,
+        key="candidates", name="Candidates", item_label="Columns", min_role="employee", parse=parse,
         unfiltered=lambda kw: {**kw, "q": None, "skill": None, "min_experience_months": None, "status": "all"},
         fetch=fetch, row=row, sort_label=lambda kw: sorts[kw["sort"]], group_by="status",
         columns=(Col("id", "Candidate ID", "int"), Col("name", "Name"), Col("email", "Email"), Col("phone", "Phone", "id"),
@@ -245,7 +253,7 @@ def _job_scores() -> Source:
         return f"Candidate scores · {job.title}"
 
     return Source(
-        key="job-scores", name="Candidate scores", item_label="Columns", min_role="viewer", parse=parse,
+        key="job-scores", name="Candidate scores", item_label="Columns", min_role="employee", parse=parse,
         unfiltered=lambda kw: {"job_id": kw["job_id"], "mandatory": None, "band": None, "min_score": None, "q": None},
         fetch=fetch, row=row, sort_label=lambda kw: "Rank (best score first)", title=title, group_by="band",
         selectable=True, id_key="candidate_id",
@@ -290,7 +298,7 @@ def _jobs() -> Source:
         } for j in items]
 
     return Source(
-        key="jobs", name="Job descriptions", item_label="Columns", min_role="viewer", parse=parse,
+        key="jobs", name="Job descriptions", item_label="Columns", min_role="employee", parse=parse,
         unfiltered=lambda kw: {**kw, "status": None, "include_archived": True, "q": None},
         fetch=fetch, row=row, sort_label=lambda kw: sorts[kw["sort"]], group_by="status",
         columns=(Col("id", "Job ID", "int"), Col("title", "Title"), Col("department", "Department"), Col("location", "Location"),
@@ -328,7 +336,7 @@ def _pipeline() -> Source:
         } for a in items]
 
     return Source(
-        key="pipeline", name="Pipeline", item_label="Columns", min_role="viewer", parse=parse,
+        key="pipeline", name="Pipeline", item_label="Columns", min_role="employee", parse=parse,
         unfiltered=lambda kw: {**kw, "status": None, "q": None, "mailbox": None},
         fetch=fetch, row=row, sort_label=lambda kw: "Newest e-mail first", group_by="status",
         title=lambda db, kw: "Pipeline · CVs received" if kw["view"] == "received" else "Pipeline · Skipped attachments",
@@ -368,7 +376,7 @@ def _documents() -> Source:
         } for d in items]
 
     return Source(
-        key="documents", name="Uploaded documents", item_label="Columns", min_role="viewer", parse=parse,
+        key="documents", name="Uploaded documents", item_label="Columns", min_role="employee", parse=parse,
         unfiltered=lambda kw: {"status": None, "source": None, "q": None},
         fetch=fetch, row=row, sort_label=lambda kw: "Newest first", group_by="status",
         columns=(Col("id", "Document ID", "int"), Col("filename", "File"), Col("candidate_id", "Candidate ID", "int"),
@@ -400,7 +408,7 @@ def _processing() -> Source:
         } for j in items]
 
     return Source(
-        key="processing", name="Processing jobs", item_label="Columns", min_role="viewer", parse=parse,
+        key="processing", name="Processing jobs", item_label="Columns", min_role="employee", parse=parse,
         unfiltered=lambda kw: {"status": None, "job_type": None, "q": None},
         fetch=fetch, row=row, sort_label=lambda kw: "Newest first", group_by="status",
         columns=(Col("id", "Job ID", "int"), Col("job_type", "Type"), Col("item", "File or job"), Col("status", "Status"),
@@ -413,29 +421,36 @@ def _processing() -> Source:
 def _users() -> Source:
     from app.api.auth import list_users
 
-    roles = {"super_admin": "Super admin", "recruiter": "Recruiter", "viewer": "User"}
+    from fastapi import HTTPException
+
+    from app.security import ROLE_LABELS as roles
 
     def parse(p):
         role = _str(p, "role", 100)
         if role and any(x not in roles for x in role.split(",")):
             raise ExportError(422, "Filter role is not valid")
-        return {"q": _str(p, "q"), "role": role, "active": _bool(p, "active")}
+        return {"q": _str(p, "q"), "role": role, "active": _bool(p, "active"), "company_id": _int(p, "company_id", 1)}
 
     def fetch(db, user, kw, limit, offset):
-        r = list_users(user, db, q=kw["q"], role=kw["role"], active=kw["active"], limit=limit, offset=offset)
+        try:
+            r = list_users(user, db, q=kw["q"], role=kw["role"], active=kw["active"], company_id=kw["company_id"],
+                           limit=limit, offset=offset)
+        except HTTPException as exc:
+            raise ExportError(exc.status_code, str(exc.detail)) from None
         return r["items"], r["total"]
 
     def row(db, items):
         return [{"id": u["id"], "name": u["full_name"], "email": u["email"], "role": roles.get(u["role"], u["role"]),
+                 "company": (u.get("company") or {}).get("name"),
                  "active": bool(u["is_active"]), "created_at": u.get("created_at"), "last_login_at": u.get("last_login_at")}
                 for u in items]
 
     return Source(
-        key="users", name="User accounts", item_label="Columns", min_role="super_admin", parse=parse,
-        unfiltered=lambda kw: {"q": None, "role": None, "active": None},
+        key="users", name="User accounts", item_label="Columns", min_role="developer", platform=True, parse=parse,
+        unfiltered=lambda kw: {"q": None, "role": None, "active": None, "company_id": kw.get("company_id")},
         fetch=fetch, row=row, sort_label=lambda kw: "Super admin first, then oldest account first", group_by="role",
         columns=(Col("id", "User ID", "int"), Col("name", "Name"), Col("email", "Email"), Col("role", "Role"),
-                 Col("active", "Active", "bool"), Col("created_at", "Created", "datetime"),
+                 Col("company", "Company"), Col("active", "Active", "bool"), Col("created_at", "Created", "datetime"),
                  Col("last_login_at", "Last sign-in", "datetime")),
     )
 
@@ -481,7 +496,7 @@ def _audit() -> Source:
                  "details": _details(a.get("details")), "ip_address": a.get("ip_address")} for a in items]
 
     return Source(
-        key="audit-log", name="Audit log", item_label="Columns", min_role="super_admin", parse=parse,
+        key="audit-log", name="Audit log", item_label="Columns", min_role="developer", platform=True, parse=parse,
         unfiltered=lambda kw: {"action": None, "user_id": None, "period": None, "q": None},
         fetch=fetch, row=row, sort_label=lambda kw: "Newest first", group_by=None,
         columns=(Col("id", "Entry ID", "int"), Col("at", "When", "datetime"), Col("user", "User"), Col("action", "Action"),
@@ -503,7 +518,7 @@ def sources() -> dict[str, Source]:
 
 def get_source(key: str, user: User) -> Source:
     src = sources().get(key)
-    if src is None or not role_allows(user.role, src.min_role):
+    if src is None or not source_allowed(src, user):
         raise ExportError(404, "Nothing to export here")  # a source the role cannot open is "not found", not "forbidden"
     return src
 
@@ -637,7 +652,7 @@ def save_artefact(db: Session, user: User, source: str, filename: str, data: byt
     get_source(source, user)
     aid = uuid.uuid4()
     path = storage.save_unique(data, "exports", f"{aid}.bin")
-    art = ExportArtefact(id=aid, user_id=user.id, source=source, filename=filename, mime_type=MIME[filename.rsplit(".", 1)[1]],
+    art = ExportArtefact(id=aid, user_id=user.id, company_id=user.company_id, source=source, filename=filename, mime_type=MIME[filename.rsplit(".", 1)[1]],
                          size=len(data), rows=max(0, int(rows)), storage_path=path,
                          expires_at=datetime.now(timezone.utc) + ARTEFACT_TTL)
     db.add(art)
@@ -652,7 +667,7 @@ def get_artefact(db: Session, user: User, artefact_id: str) -> ExportArtefact:
     except ValueError:
         raise ExportError(404, "Export not found") from None
     art = db.get(ExportArtefact, aid)
-    if art is None or art.user_id != user.id:
+    if art is None or art.user_id != user.id or art.company_id != user.company_id:
         raise ExportError(404, "Export not found")  # someone else's export is "not found", never "forbidden"
     if art.expires_at <= datetime.now(timezone.utc):
         raise ExportError(410, "This export has expired. Exports are kept for 24 hours; export it again")

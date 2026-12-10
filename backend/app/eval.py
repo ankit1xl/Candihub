@@ -17,6 +17,9 @@ import math
 import sys
 from statistics import mean
 
+from sqlalchemy import text
+
+from app import tenancy
 from app.db import session_scope
 from app.matching.engine import MODES, run_match
 
@@ -39,7 +42,12 @@ def evaluate(labels: dict) -> dict[str, dict[str, float]]:
     per_mode: dict[str, list[dict[str, float]]] = {m: [] for m in MODES}
     for item in labels["jobs"]:
         relevant = set(item["relevant_candidate_ids"])
-        with session_scope() as db:
+        with tenancy.use(tenancy.SYSTEM), session_scope() as db:  # which company the job belongs to
+            company_id = db.execute(text("SELECT company_id FROM job_descriptions WHERE id = :j"),
+                                    {"j": item["job_id"]}).scalar()
+        if company_id is None:
+            sys.exit(f"Job {item['job_id']} does not exist")
+        with tenancy.use(tenancy.company(company_id)), session_scope() as db:  # ranks that company's candidates only
             for mode in MODES:
                 _, results = run_match(db, item["job_id"], None, mode=mode, persist=False)
                 ranked = [r["candidate_id"] for r in results]

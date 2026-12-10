@@ -20,7 +20,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import select, text  # noqa: E402
 
 from app.ai.provider import set_provider_override  # noqa: E402
-from app.db import engine, session_scope  # noqa: E402
+from tests.dbkit import company_session as session_scope  # noqa: E402
+from app import tenancy  # noqa: E402
+from tests.dbkit import company_id, engine, member  # noqa: E402
 from app.mail import fetch, gmail, poller  # noqa: E402
 from app.models import AuditLog, MailConnection, MailFetch, MailMessage, Notification, User  # noqa: E402
 from app.security import hash_password  # noqa: E402
@@ -75,13 +77,16 @@ def ctx():
 
     with TestClient(app) as admin:
         with session_scope() as db:
-            for address, role, name in (("admin@example.com", "super_admin", "Test Admin"),
+            # "admin" is the company's developer; the super admin only sets the shared Google app (a platform setting).
+            for address, role, name in (("root@example.com", "super_admin", "Root Admin"),
+                                        ("admin@example.com", "developer", "Test Admin"),
                                         ("rita@example.com", "recruiter", "Rita Recruiter"),
-                                        ("viewer@example.com", "viewer", "Victor Viewer")):
-                db.add(User(email=address, full_name=name, role=role, password_hash=hash_password(PW)))
+                                        ("viewer@example.com", "employee", "Victor Viewer")):
+                db.add(member(email=address, full_name=name, role=role, password_hash=hash_password(PW)))
         assert admin.post("/api/auth/login", json={"email": "admin@example.com", "password": PW}, headers=H).status_code == 200
-        assert admin.put("/api/pipeline/gmail/credentials", json={"client_id": CLIENT_ID, "client_secret": CLIENT_SECRET},
-                         headers=H).status_code == 200
+        assert login(app, "root@example.com").put("/api/pipeline/gmail/credentials",
+                                                  json={"client_id": CLIENT_ID, "client_secret": CLIENT_SECRET},
+                                                  headers=H).status_code == 200
         yield {"app": app, "admin": admin, "rita": login(app, "rita@example.com"),
                "viewer": login(app, "viewer@example.com"), "google": google}
     rate_limit.POLICIES["mailbox_fetch"] = original
@@ -403,7 +408,8 @@ def test_a_stopped_fetch_says_how_far_it_got(ctx):
     with session_scope() as db:
         r = db.get(MailFetch, f["id"])
         r.checked, r.oldest_at, r.newest_at = 3, ago(9), ago(2)
-    fetch._give_up(f["id"], "Something broke")
+    with tenancy.use(tenancy.company(company_id())):  # as the worker runs it: inside the fetch's company
+        fetch._give_up(f["id"], "Something broke")
     done = row(f["id"])
     assert done.status == "failed"
     assert notes("admin@example.com")[-1] == (
@@ -500,7 +506,7 @@ def test_starting_fetches_is_rate_limited(ctx, monkeypatch):
     mid = add_inbox(admin, j)
     monkeypatch.setitem(rate_limit.POLICIES, "mailbox_fetch", Policy("mailbox_fetch", 1, 3600, "requests to fetch older CVs"))
     with session_scope() as db:
-        db.add(User(email="quota@example.com", full_name="Quota Recruiter", role="recruiter", password_hash=hash_password(PW)))
+        db.add(member(email="quota@example.com", full_name="Quota Recruiter", role="recruiter", password_hash=hash_password(PW)))
     q = login(ctx["app"], "quota@example.com")
     assert start(q, mid, 1).status_code == 200
     run_all()

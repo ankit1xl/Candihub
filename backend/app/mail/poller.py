@@ -32,11 +32,12 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, aliased
 
+from app import tenancy
 from app.db import engine, session_scope
 from app.mail import gmail
 from app.mail.detect import detect_cv, precheck, sender_skip_reason
 from app.mail.parse import parse_raw
-from app.models import CandidateDocument, MailAttachment, MailConnection, MailMessage, MailOAuthClient
+from app.models import CandidateDocument, Company, MailAttachment, MailConnection, MailMessage, MailOAuthClient
 from app.processing.file_validation import FileRejected, safe_filename, validate_upload
 from app.processing.ingest import ingest_cv_bytes
 from app.processing.text_extraction import ExtractionError, extract_text
@@ -105,11 +106,19 @@ def is_due(conn: MailConnection | None, at: datetime | None = None) -> bool:
     return (at or now()) - conn.last_checked_at >= POLL_INTERVAL
 
 
-def due_mailbox_ids(db: Session, at: datetime | None = None) -> list[int]:
-    """Mailboxes to poll now: asked-for checks first, then the one checked longest ago."""
-    rows = [c for c in mailboxes(db) if is_due(c, at)]
+def due_mailboxes(db: Session, at: datetime | None = None) -> list[tuple[int, int]]:
+    """(mailbox, company) to poll now, across companies (the worker calls it in the SYSTEM scope; inside a company it
+    sees that company's only): asked-for checks first, then the one checked longest ago. Mailboxes of a switched-off
+    company wait."""
+    rows = [c for c in db.execute(
+        select(MailConnection).join(Company, Company.id == MailConnection.company_id)
+        .where(MailConnection.status != "pending", Company.is_active.is_(True))).scalars() if is_due(c, at)]
     rows.sort(key=lambda c: (not c.check_requested, c.last_checked_at or datetime.min.replace(tzinfo=timezone.utc), c.id))
-    return [c.id for c in rows]
+    return [(c.id, c.company_id) for c in rows]
+
+
+def due_mailbox_ids(db: Session, at: datetime | None = None) -> list[int]:
+    return [mid for mid, _ in due_mailboxes(db, at)]
 
 
 # ---------------------------------------------------------------- tokens
@@ -161,13 +170,14 @@ def poll_once(connection_id: int | None = None) -> PollResult | None:
     """Poll every due mailbox (or just ``connection_id``, if due), each under its own lock.
 
     Returns the combined result of the mailboxes polled successfully, or None when none was."""
-    with session_scope() as db:
-        ids = due_mailbox_ids(db)
+    with tenancy.use(tenancy.SYSTEM), session_scope() as db:
+        due = due_mailboxes(db)
     if connection_id is not None:
-        ids = [i for i in ids if i == connection_id]
+        due = [d for d in due if d[0] == connection_id]
     total: PollResult | None = None
-    for cid in ids:
-        res = poll_mailbox(cid)
+    for mid, company_id in due:
+        with tenancy.use(tenancy.company(company_id)):  # everything this mailbox brings in belongs to its company
+            res = poll_mailbox(mid)
         if res is not None:
             if total is None:
                 total = PollResult()
@@ -253,10 +263,11 @@ def _set_status(connection_id: int, status: str, message: str) -> None:
         if conn is not None:
             if status == "reauth_required" and conn.status != "reauth_required":
                 # Once per disconnection, not on every 2-minute check while it stays disconnected.
-                notifications.notify(db, notifications.admin_ids(db), "inbox_attention", [
+                notifications.notify(db, notifications.admin_ids(db, include_super_admin=True), "inbox_attention", [
                     notifications.part("The inbox "), notifications.part(conn.email or "for CVs", bold=True),
-                    notifications.part(" was disconnected. Sign in to it again in Settings"),
-                ], "/settings?tab=gmail")
+                    notifications.part(f" of {notifications.company_name(db) or 'your company'}"
+                                       " was disconnected. Sign in to it again in Settings"),
+                ], f"/settings?tab=gmail&company={conn.company_id}")
             conn.status = status
             conn.last_error = message[:1000]
             if status == "reauth_required":
@@ -409,7 +420,7 @@ def imported_counts(db: Session) -> dict[int, int]:
 def anonymize_old_messages(days: int = 90) -> int:
     """Remove sender/subject of e-mails that contained no CV, after ``days`` (kept: the mailbox and Gmail id,
     so the e-mail is never imported twice)."""
-    with session_scope() as db:
+    with tenancy.use(tenancy.SYSTEM), session_scope() as db:  # a clean-up across companies; nothing is read
         res = db.execute(text(
             "UPDATE mail_messages SET from_address = NULL, from_name = NULL, subject = NULL "
             "WHERE status <> 'processed' AND from_address IS NOT NULL AND created_at < now() - make_interval(days => :d)"

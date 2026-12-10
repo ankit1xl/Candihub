@@ -1,4 +1,4 @@
-<!-- featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 -->
+<!-- featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 -->
 # Candihub: AI-powered ATS & candidate matching
 
 HR uploads CVs (or they arrive automatically from the HR Gmail inbox) and job descriptions.
@@ -50,15 +50,56 @@ Prerequisites: Python 3.12+, Node 20+, PostgreSQL 18, Visual Studio Build Tools 
 Migrations run automatically on start-up (`python -m app.cli migrate` to run them manually;
 `python -m app.cli create-super-admin` creates the super admin interactively when there is none).
 
-## Accounts and roles
+## Companies, accounts and roles
 
-| | Super admin (exactly one) | Recruiter | User (read-only) |
-|---|---|---|---|
-| View dashboard, pipeline, candidates, jobs and scores | ✓ | ✓ | ✓ |
-| Upload CVs, create/edit jobs, shortlist, edit/archive/delete candidates, resolve duplicates, retry processing | ✓ | ✓ | |
-| Settings: platform overview, scoring model, Gmail, outgoing email, AI & processing, uploads, data retention, users, audit log | ✓ | | |
-| Create accounts (Recruiter or User), change roles, deactivate, reset passwords | ✓ | | |
-| Change own password (Settings → My account) | ✓ | ✓ | ✓ |
+Candihub hosts several **companies** on one installation (the data that existed before companies became
+**1XL Infra**). Each company's candidates, CVs, jobs, scores, inboxes, rejection e-mails, exports, search index and
+audit log are sealed off from every other company, and from the super admin (except its read-only company view,
+below), in two layers:
+
+- **The database** (PostgreSQL row-level security, migration `015_companies.sql`): every company table carries
+  `company_id`, its policy only shows rows of the company set for the current transaction (`app.company_id`), and with
+  no company set a table shows nothing. The API connects as the `candihub_app` role, which cannot bypass these
+  policies, even on a development database whose login user is a superuser. Cross-company references are impossible
+  (composite foreign keys), and stored files live under a per-company folder.
+- **The API**: every route checks the caller's role and company; a record of another company answers 404, as if it
+  did not exist. Background work (the worker, the Gmail poller, fetching older CVs, rejection e-mails) lists due work
+  across companies and then handles each item inside its own company.
+
+The super admin adds a company together with its first **developer** account (name, e-mail, password), so no company
+starts without someone to run it; if either is refused, neither is saved. A company also has a region and currency
+and an optional profile (migration `016_company_profile.sql`): logo, legal name, website, support e-mail and phone,
+office address, VAT / TRN, brand colour and tagline, all editable later from **Edit company**. The logo (PNG, JPG,
+WebP or SVG, 2 MB at most) is recognised by its bytes, SVGs with scripts or outside links are refused, and it is
+served only to the super admin and the company's own people, who see it next to the company's name in the header.
+
+| | Super admin (exactly one, no company) | Developer | Recruiter | Employee (read-only) |
+|---|---|---|---|---|
+| Companies: create, rename, switch off/on, delete (type the name) | ✓ | | | |
+| Each company's totals (CVs received/evaluated, candidates, jobs, scores, accounts, inboxes): **numbers only** | ✓ | | | |
+| See the company's dashboard, pipeline, candidates, jobs, scores, processing | only in a **read-only company view** | ✓ | ✓ | ✓ |
+| Upload CVs, create/edit jobs, shortlist, edit/archive/delete candidates, resolve duplicates, retry, fetch older CVs | | ✓ | ✓ | |
+| Accounts: add, change role, rename, reset password, deactivate | ✓ any company | ✓ own company | | |
+| Gmail inboxes: connect, switch off, own Google app, remove | ✓ any company | ✓ own company | | |
+| Rejection e-mails | | ✓ | ✓ | |
+| Audit log | platform events | own company's | | |
+| AI & processing | AI key, models, limits, re-embed all | status and usage, re-process own CVs | | |
+| Platform overview, scoring model, outgoing email, shared Google app, uploads, data retention | ✓ | scoring model (read-only) | | |
+| Change own password (Settings → My account) | ✓ | ✓ | ✓ | ✓ |
+
+- An account belongs to one company for good; e-mail addresses are unique across companies, so signing in needs no
+  company picker. Nobody can change their own role or switch off their own account.
+- **Switching a company off** signs its people out (their next request answers 401, sign-in answers 403) and stops
+  its inboxes; nothing is deleted. **Deleting** erases the company's records, files, inboxes, audit log and accounts.
+- A new company starts empty: the super admin adds its first developer in **Settings → Users** (or from the company
+  on the **Companies** page), and the developer takes it from there.
+- **Read-only company view**: on a company's page the super admin can **View company** and see it as its employees
+  do (dashboard, pipeline, candidates, jobs, scores, CV pages), under a strip with **Exit company view**. Nothing can
+  change: the session carries the company (`POST /api/companies/{id}/view`, left with `POST /api/auth/view/exit` or by
+  signing out, the session's end unchanged), every request that would write answers 403, and the database
+  transaction is read-only, so PostgreSQL refuses any write that gets that far. Settings, notifications, exports and
+  original CV files stay out of it. Starting and leaving are recorded in the platform's audit log and the company's,
+  and so is every candidate profile opened, under the super admin's name. A company that is deleted ends the view.
 
 **The super admin is defined in the environment** (`backend/.env` locally, the server's environment in
 production): `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` and optionally `SUPER_ADMIN_NAME`
@@ -66,7 +107,8 @@ production): `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` and optionally `SUPER_A
 
 - the account is created if it does not exist (or promoted and re-activated if it does);
 - its password is updated when `SUPER_ADMIN_PASSWORD` changed, so to change it, edit the value and restart;
-- a different `SUPER_ADMIN_EMAIL` hands the role over and the previous super admin becomes a recruiter.
+- a different `SUPER_ADMIN_EMAIL` hands the role over; the previous super admin keeps no company and is switched
+  off (kept for the audit trail).
 
 Each change is recorded in the audit log. Outside development the API refuses to start with only one of the
 two values set or with a weak password (at least 10 characters, letters mixed with numbers or symbols).
@@ -80,7 +122,8 @@ environment variables or through the hosting platform's secret store rather than
 ### Signing in with an email code ("Try another way")
 
 Under the password field, **Try another way** lets anyone with an account sign in with a 6-digit code sent to their
-email, or find out who can reset their password (the super admin, in Settings → Users).
+email, or find out who can reset their password (their company's developer, else the super admin, in Settings →
+Users).
 
 - **Turn it on:** the super admin saves an outgoing mail server in **Settings → Outgoing email** (SMTP host, port,
   STARTTLS or SSL/TLS, username, app password, sender address). Candihub connects and signs in before saving, stores
@@ -98,7 +141,8 @@ email, or find out who can reset their password (the super admin, in Settings �
 One header on every signed-in page: collapse the sidebar (a menu button below 1024px) · where you are · **Search
 everything** · Upload CVs · a pill with the bell, display settings and your profile · Sign out.
 
-- **Search** (`Ctrl K`, `⌘ K` or `/`): candidates, jobs, pages, actions and, for the super admin, accounts. Results are
+- **Search** (`Ctrl K`, `⌘ K` or `/`): candidates, jobs, pages and actions of your own company and, for developers and the
+  super admin, accounts (the super admin is offered pages and accounts only, never candidates or jobs). Results are
   ranked in a fixed order (exact name or reference, then starts with, then title contains, then the context line) and
   filtered by role on the server; a match you may not open is never sent, only counted ("2 more records match but are
   hidden by your role"). **See all** opens `/search` with Module, Type, Status and Updated filters; the address holds
@@ -153,6 +197,35 @@ Users and Settings → Audit log.
   e-mail, if mail is set up) brings a link to `/exports/<id>`. Only your account can download it, for 24 hours; the
   worker deletes expired files. Up to 20 large exports an hour, 200 MB each.
 - Details, decisions and what was checked: `docs/export-anywhere-findings.md`.
+
+## Page performance (super admin)
+
+**Platform → Page performance** shows how fast each page opens for the people using it, per organization, and emails
+the right people when a page stays slow. Only the super admin can open it (`/api/page-performance/*`), and only company
+members are measured: the super admin's own pages and the read-only company view are not.
+
+- **What is measured**: the browser reports each page open (`POST /api/page-performance/track`, at most 120 reports a
+  minute per person): the route with record ids folded to `:id`, the load time (a full load from navigation start, an
+  in-app one from the click until the page's requests settle), first byte, first content, main content, layout shift
+  and responsiveness, and each API call's pattern, time, size and status. The API adds `Server-Timing` and `X-Perf-DB`
+  headers so a call's time splits into database, API work and network, with the slow database commands named by table
+  and command only. Never recorded: names, e-mail addresses, IP addresses, query strings, search text or record values.
+  A person is counted with an HMAC code that changes daily.
+- **Screens**: Overview (health strip, figures with a comparison period, load chart, slowest pages), Organizations,
+  Pages (status, search, columns, Problem summary, Fix prompt), a page's detail (vitals, where the time goes, API
+  calls, database commands, devices, other organizations, history), Incidents, Alerts, Thresholds & Rules (with its
+  change log) and Settings & Recipients (per-organization monitoring, developers emailed, own limits).
+- **Alerts**: the worker checks every minute (`worker/runner.py`, one run per minute across workers). Only the page load
+  time opens incidents: Critical or Slow for 5 minutes in a row, or Warning for 10, with at least 5 opens in the last
+  5 minutes. An email goes out when an incident opens, gets worse, is still open after 60 minutes (escalation) and,
+  if switched on, when it recovers after 15 calm minutes. A repeat inside the 30-minute cooldown is held back and listed.
+  All of these are set on Thresholds & Rules; outgoing mail uses the SMTP settings.
+- **Fix prompt**: a Markdown brief for an AI coding assistant, written by the server from the figures (no AI is called),
+  to copy, download or open in claude.ai.
+- **Kept**: measurements 90 days, incidents and alerts 400 days (pruned by the worker every 6 hours).
+- Not available on this server: PDF reports attached to the emails (the email holds the figures instead).
+- Code: `backend/app/api/performance.py`, `backend/app/perf/`, migration `017_page_performance.sql`,
+  `frontend/src/lib/perfTracker.ts`, `frontend/src/pages/performance/`.
 
 ## Tests
 
@@ -240,7 +313,8 @@ No accuracy figure is claimed until measured on your own data.
 CVs sent to the HR Gmail inbox are imported automatically and every CV is scored against every
 open job, so nobody has to click "Match".
 
-1. **Settings → Gmail** (super admin): follow the one-time Google Cloud steps shown on the page
+1. **Settings → Gmail** (the company's developer, or the super admin after picking the company; the shared Google
+   app is the super admin's): follow the one-time Google Cloud steps shown on the page
    (enable the Gmail API, OAuth consent screen, a *Web application* OAuth client with the redirect URI
    the page displays). Paste the Client ID / Client secret as the shared Google app, save, click
    **Add Gmail account** and sign in with the HR mailbox once. Up to 10 mailboxes can be connected.
@@ -295,7 +369,7 @@ admin; the clock button on a mailbox in Settings → Gmail opens it with that in
 ### Rejection e-mails
 
 A polite e-mail to people whose CV scored low for the role they applied for, sent automatically a set number of days
-after the CV arrived. Recruiters and the super admin set it up in **Settings → Rejection e-mails**; it is off until
+after the CV arrived. Each company's recruiters and developers set it up in **Settings → Rejection e-mails**; it is off until
 someone switches it on.
 
 - **Who gets one**: the recruiter picks the score bands (*Weak*, *Partial*, *Good match*; *Strong* is never offered) and

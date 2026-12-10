@@ -26,14 +26,14 @@ from app.models import (
     ShortlistCandidate,
     User,
 )
-from app.security import DB, CurrentUser, Recruiter
+from app.security import DB, CurrentUser, Member, Recruiter
 from app.services.audit import audit
 
 router = APIRouter(tags=["matching"])
 
 
 @router.get("/scoring-model")
-def scoring_model(_: CurrentUser):
+def scoring_model(_: CurrentUser):  # the fixed model, no company data: the super admin sees it too
     """The fixed, backend-defined scoring model (read-only)."""
     return C.public_model()
 
@@ -109,15 +109,24 @@ def match_job(job_id: int, user: Recruiter, db: DB, limit: int = Query(50, ge=1,
     return get_run(run.id, user, db, limit=limit, offset=0)
 
 
+def _job_or_404(db, job_id: int) -> JobDescription:
+    """A job of the caller's company (another company's, like a missing one, is "not found")."""
+    job = db.get(JobDescription, job_id)
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    return job
+
+
 @router.get("/jobs/{job_id}/runs")
-def list_runs(job_id: int, _: CurrentUser, db: DB, limit: int = Query(20, ge=1, le=100)):
+def list_runs(job_id: int, _: Member, db: DB, limit: int = Query(20, ge=1, le=100)):
+    _job_or_404(db, job_id)
     rows = db.execute(select(MatchRun, User.full_name).outerjoin(User, User.id == MatchRun.created_by)
                       .where(MatchRun.job_id == job_id).order_by(MatchRun.created_at.desc()).limit(limit)).all()
     return [run_out(r, name) for r, name in rows]
 
 
 @router.get("/match-runs/{run_id}")
-def get_run(run_id: int, _: CurrentUser, db: DB, limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0),
+def get_run(run_id: int, _: Member, db: DB, limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0),
             mandatory: str | None = None, min_score: float | None = None):
     run = db.get(MatchRun, run_id)
     if run is None:
@@ -189,7 +198,7 @@ def live_run_out(job: JobDescription, rows: list) -> dict:
 
 
 @router.get("/jobs/{job_id}/scores")
-def job_scores(job_id: int, _: CurrentUser, db: DB, limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0),
+def job_scores(job_id: int, _: Member, db: DB, limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0),
                mandatory: str | None = Query(None, max_length=200), min_score: float | None = Query(None, ge=0, le=100),
                band: str | None = Query(None, max_length=100), q: str | None = Query(None, max_length=200)):
     """Every active candidate's automatic score for this job (no search step). Ranks are over all candidates,
@@ -252,7 +261,7 @@ def _compare_payload(db, job_id: int, spec: JobSpec, cids: list[int], rows: dict
 
 
 @router.get("/jobs/{job_id}/scores/compare")
-def compare_scores(job_id: int, _: CurrentUser, db: DB, ids: str = Query(..., max_length=200)):
+def compare_scores(job_id: int, _: Member, db: DB, ids: str = Query(..., max_length=200)):
     cids = _parse_ids(ids)
     job = _ready_job(db, job_id)
     if not job.score_spec:
@@ -265,7 +274,7 @@ def compare_scores(job_id: int, _: CurrentUser, db: DB, ids: str = Query(..., ma
 
 
 @router.get("/candidates/{candidate_id}/scores")
-def candidate_scores(candidate_id: int, _: CurrentUser, db: DB):
+def candidate_scores(candidate_id: int, _: Member, db: DB):
     """This candidate's automatic score for every confirmed job."""
     if db.get(Candidate, candidate_id) is None:
         raise HTTPException(404, "Candidate not found")
@@ -292,7 +301,7 @@ def candidate_scores(candidate_id: int, _: CurrentUser, db: DB):
 
 # ---------------------------------------------------------------- comparison
 @router.get("/match-runs/{run_id}/compare")
-def compare(run_id: int, _: CurrentUser, db: DB, ids: str = Query(..., max_length=200)):
+def compare(run_id: int, _: Member, db: DB, ids: str = Query(..., max_length=200)):
     cids = _parse_ids(ids)
     run = db.get(MatchRun, run_id)
     if run is None:
@@ -322,7 +331,8 @@ def _shortlist(db, job_id: int, user_id: int | None, create: bool) -> Shortlist 
 
 
 @router.get("/jobs/{job_id}/shortlist")
-def get_shortlist(job_id: int, _: CurrentUser, db: DB):
+def get_shortlist(job_id: int, _: Member, db: DB):
+    _job_or_404(db, job_id)
     sl = _shortlist(db, job_id, None, create=False)
     if sl is None:
         return {"job_id": job_id, "items": []}

@@ -1,21 +1,27 @@
 /* featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Copy, History, Info, KeyRound, Lock, Mail, Pencil, Plus, RefreshCw, Send, ShieldCheck, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { AlertTriangle, ArrowRight, Building2, CheckCircle2, Copy, History, Info, KeyRound, Lock, Mail, Pencil, Plus, RefreshCw, Send, ShieldCheck, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { ROLE_LABEL, roleLabel, useAuth } from "@/lib/auth";
-import type { GmailState, Mailbox, Paged, Role, User } from "@/lib/types";
+import { companyParam, useCompanies } from "@/lib/companies";
+import { SETTINGS_TAB_LABEL, settingsTab, settingsTabsFor, type SettingsTab } from "@/lib/routes";
+import { useSidebarRail } from "@/lib/sidebarContext";
+import type { Company, CompanyRole, GmailState, Mailbox, Paged, Role, User } from "@/lib/types";
 import { agoText, mailboxName, mailboxState, TONE_TEXT } from "@/lib/inbox";
 import { useNow } from "@/lib/motion";
 import { listQuery, useListState } from "@/lib/listState";
 import { cn, formatDate, relativeTime } from "@/lib/utils";
-import { Avatar, Badge, Button, Card, CardBody, CardHeader, CountUp, Dialog, ErrorState, Input, Label, PageHeader, Select, Skeleton, Switch, Table, Tabs, Td, Th } from "@/components/ui";
+import { Avatar, Badge, Button, Card, CardBody, CardHeader, CountUp, Dialog, ErrorState, Input, Label, PageHeader, Select, Skeleton, Switch, Table, Td, Th } from "@/components/ui";
 import { ScoringModelCard, useScoringModel } from "@/components/ScoringModel";
 import { RejectionSettings } from "@/components/RejectionSettings";
 import { FilterBar, NoMatches, Pagination, SearchInput } from "@/components/ListControls";
 import { describeFilters, ExportButton, exportParams } from "@/components/export/ExportDialog";
+import { CompanyPicker } from "@/components/CompanyPicker";
+import { AddAccount, ROLE_OPTIONS } from "@/components/AddAccount";
 
 interface SettingsData {
   ai: { extraction_model: string; ocr_mode: string; ocr_model: string };
@@ -28,24 +34,24 @@ interface SettingsData {
   };
 }
 
-type TabKey = "platform" | "scoring" | "gmail" | "email" | "rejections" | "ai" | "uploads" | "retention" | "users" | "audit" | "account";
-const TAB_KEYS: TabKey[] = ["platform", "scoring", "gmail", "email", "rejections", "ai", "uploads", "retention", "users", "audit", "account"];
-const RECRUITER_TABS: TabKey[] = ["rejections", "account"];
+const DESCRIPTION: Record<Role, string> = {
+  super_admin: "Platform settings, companies' inboxes and accounts. Changes are recorded in the audit log",
+  developer: "Your company's inboxes, rejection e-mails, AI status, accounts and audit log. Platform settings are managed by the super admin",
+  recruiter: "Rejection e-mails and your account. Your company's developer manages accounts and inboxes",
+  employee: "Your account. Your company's developer manages accounts and inboxes",
+};
 
 export default function SettingsPage() {
-  const { can } = useAuth();
-  const isAdmin = can("super_admin");
-  const isRecruiter = can("recruiter");
+  const { user, isSuperAdmin } = useAuth();
   const [params, setParams] = useSearchParams();
-  const requested = params.get("tab") as TabKey | null;
-  const allowed = isAdmin ? TAB_KEYS : isRecruiter ? RECRUITER_TABS : (["account"] as TabKey[]);
+  const allowed = settingsTabsFor(user?.role);
   const first = allowed[0]!;
-  const tab: TabKey = requested && allowed.includes(requested) ? requested : first;
+  const tab = settingsTab(user?.role, params.get("tab"));
   // A new tab starts with its own lists unfiltered.
-  const setTab = (next: TabKey) => setParams(next === first ? {} : { tab: next });
-  const q = useQuery({ queryKey: ["settings"], queryFn: () => api.get<SettingsData>("/settings"), enabled: isAdmin });
+  const setTab = (next: SettingsTab) => setParams(next === first ? {} : { tab: next });
+  const q = useQuery({ queryKey: ["settings"], queryFn: () => api.get<SettingsData>("/settings"), enabled: isSuperAdmin });
 
-  // Result of the Google sign-in redirect (/settings?tab=gmail&gmail=connected|denied|error&message=...).
+  // Result of the Google sign-in redirect (/settings?tab=gmail&gmail=connected|denied|error&message=...&company=...).
   const handled = useRef<string | null>(null);
   useEffect(() => {
     const outcome = params.get("gmail");
@@ -62,32 +68,39 @@ export default function SettingsPage() {
     else if (outcome === "reconnected") toast.success(`${who || "Gmail"} reconnected.`);
     else if (outcome === "denied") toast.error("Gmail was not connected: access was not granted.");
     else toast.error(params.get("message") || "Gmail could not be connected.");
-    setParams({ tab: "gmail" }, { replace: true });
+    const company = companyParam(params.get("company"));
+    setParams(company ? { tab: "gmail", company: String(company) } : { tab: "gmail" }, { replace: true });
   }, [params, setParams]);
 
-  const tabs: { value: TabKey; label: string }[] = isAdmin
-    ? [{ value: "platform", label: "Platform overview" }, { value: "scoring", label: "Scoring model" }, { value: "gmail", label: "Gmail" }, { value: "email", label: "Outgoing email" },
-       { value: "rejections", label: "Rejection e-mails" }, { value: "ai", label: "AI & processing" }, { value: "uploads", label: "Uploads" },
-       { value: "retention", label: "Data retention" }, { value: "users", label: "Users" }, { value: "audit", label: "Audit log" },
-       { value: "account", label: "My account" }]
-    : isRecruiter ? [{ value: "rejections", label: "Rejection e-mails" }, { value: "account", label: "My account" }]
-    : [{ value: "account", label: "My account" }];
+  const tabs = allowed.map((value) => ({ value, label: SETTINGS_TAB_LABEL[value] }));
+  const needsSettings = tab === "uploads" || tab === "retention" || (tab === "ai" && isSuperAdmin);
+  // The sections are listed under Settings in the sidebar. Where the sidebar can't show them (folded to icons, or a
+  // drawer on narrow screens), a picker on the page keeps every section one click away.
+  const rail = useSidebarRail();
 
   return (
     <>
-      <PageHeader title="Settings" description={isAdmin ? "Platform settings and accounts, managed by the super admin. Changes are recorded in the audit log"
-        : isRecruiter ? "Rejection e-mails and your account. Platform settings are managed by the super admin" : "Your account. Platform settings are managed by the super admin"} actions={tabs.length > 1 ? undefined : <Tabs value={tab} onChange={setTab} items={tabs} />} />
-      {tabs.length > 1 && <SectionSwitcher value={tab} onChange={setTab} items={tabs} />}
-      {tab === "account" ? <Account /> : tab === "rejections" ? <RejectionSettings /> : !isAdmin ? <Account /> : tab === "platform" ? <PlatformOverview /> : tab === "gmail" ? <GmailSettings /> : tab === "email" ? <MailSettingsCard /> : q.isError ? <ErrorState error={q.error} /> : !q.data ? <Skeleton className="h-80" /> : (
-        <>
-          {tab === "scoring" && <ScoringInfo />}
-          {tab === "ai" && <AISettings data={q.data} />}
-          {tab === "uploads" && <UploadSettings data={q.data} />}
-          {tab === "retention" && <RetentionSettings data={q.data} />}
-          {tab === "users" && <Users />}
-          {tab === "audit" && <AuditLog />}
-        </>
+      <PageHeader title="Settings" description={DESCRIPTION[user?.role ?? "employee"]} />
+      {tabs.length > 1 && (
+        <div className={cn("-mt-3 mb-6", !rail && "lg:hidden")}>
+          <Select className="w-full sm:w-72" value={tab} onChange={setTab} options={tabs} aria-label="Settings section" />
+        </div>
       )}
+      {tab === "account" ? <Account />
+        : tab === "rejections" ? <RejectionSettings />
+        : tab === "platform" ? <PlatformOverview />
+        : tab === "gmail" ? <GmailTab />
+        : tab === "email" ? <MailSettingsCard />
+        : tab === "scoring" ? <ScoringInfo />
+        : tab === "users" ? <Users />
+        : tab === "audit" ? <AuditLog />
+        : tab === "ai" && !isSuperAdmin ? <CompanyAI />
+        : !needsSettings ? <Account />
+        : q.isError ? <ErrorState error={q.error} />
+        : !q.data ? <Skeleton className="h-80" />
+        : tab === "ai" ? <AISettings data={q.data} />
+        : tab === "uploads" ? <UploadSettings data={q.data} />
+        : <RetentionSettings data={q.data} />}
     </>
   );
 }
@@ -132,19 +145,41 @@ function toLocalInput(iso: string | null): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-function GmailSettings() {
+/** Settings → Gmail. A developer manages their company's inboxes; the super admin picks a company, and also keeps
+ *  the shared Google app that every company's inboxes may sign in with. */
+function GmailTab() {
+  const { isSuperAdmin } = useAuth();
+  const [params, setParams] = useSearchParams();
+  if (!isSuperAdmin) return <GmailSettings companyId={null} />;
+  const company = companyParam(params.get("company"));
+  const pick = (id: number | null) => setParams(id ? { tab: "gmail", company: String(id) } : { tab: "gmail" });
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader title="Company inboxes"
+          description="Each company's Gmail inboxes bring its CVs in. Pick a company to connect, edit or remove its inboxes; the CVs stay with that company"
+          action={<CompanyPicker value={company} onChange={pick} />} />
+        {!company && (
+          <CardBody className="pt-1">
+            <p className="flex items-center gap-3 rounded-lg bg-sunken px-4 py-3 text-[0.8125rem] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+              <Building2 className="h-4 w-4 shrink-0" /> Choose a company to see its inboxes
+            </p>
+          </CardBody>
+        )}
+      </Card>
+      {company && <GmailSettings key={company} companyId={company} />}
+      <SharedGoogleApp />
+    </div>
+  );
+}
+
+/** The shared Google app (a platform setting, super admin only): one Client ID and secret any inbox may use. */
+function SharedGoogleApp() {
   const qc = useQueryClient();
-  const navigate = useNavigate();
-  const q = useQuery({ queryKey: ["gmail"], queryFn: () => api.get<GmailState>("/pipeline/gmail"), refetchInterval: 15000 });
-  const now = useNow(15000);
+  const q = useQuery({ queryKey: ["gmail", "platform"], queryFn: () => api.get<GmailState>("/pipeline/gmail") });
   const [clientId, setClientId] = useState("");
   const [secret, setSecret] = useState("");
-  const [editing, setEditing] = useState<Mailbox | null>(null);
-  const [removing, setRemoving] = useState<Mailbox | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [appFor, setAppFor] = useState<Mailbox | null>(null);
   const [confirmShared, setConfirmShared] = useState(false);
-  const [guide, setGuide] = useState(false);
   const loadedClient = useRef<string | null>(null);
   useEffect(() => {
     // Fill the Client ID once per value from the server; never overwrite what is being typed.
@@ -153,28 +188,106 @@ function GmailSettings() {
       setClientId(q.data.client_id ?? "");
     }
   }, [q.data]);
+  const saveCreds = useMutation({
+    mutationFn: () => api.put<GmailState>("/pipeline/gmail/credentials", { client_id: clientId.trim(), client_secret: secret.trim() || null }),
+    onSuccess: (g) => {
+      setSecret("");
+      setConfirmShared(false);
+      qc.setQueryData(["gmail", "platform"], g);
+      qc.invalidateQueries({ queryKey: ["gmail"] });
+      toast.success("Google credentials saved");
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Request failed"),
+  });
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  if (!q.data) return <Skeleton className="h-60" />;
+  const g = q.data;
+  const sharedChanging = !!g.client_id && !!clientId.trim() && clientId.trim() !== g.client_id;
+  const copy = () => navigator.clipboard?.writeText(g.redirect_uri).then(() => toast.success("Redirect URI copied"));
+  return (
+    <Card>
+      <CardHeader title="Shared Google app"
+        description="One Client ID and secret that every company's inboxes can sign in with, unless an inbox has its own Google app" />
+      <CardBody className="space-y-4 pt-1 text-sm">
+        <div>
+          <Label htmlFor="gcid">Client ID</Label>
+          <Input id="gcid" value={clientId} placeholder="1234567890-abc123.apps.googleusercontent.com" autoComplete="off"
+            onChange={(e) => setClientId(e.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor="gcs" hint={g.has_client_secret ? "(saved, leave empty to keep it)" : undefined}>Client secret</Label>
+          <Input id="gcs" type="password" value={secret} autoComplete="new-password"
+            placeholder={g.has_client_secret ? "••••••••••••••••" : "GOCSPX-..."} onChange={(e) => setSecret(e.target.value)} />
+        </div>
+        <div>
+          <Label>Authorized redirect URI <span className="text-muted-foreground">(add this in Google Cloud)</span></Label>
+          <div className="flex gap-2">
+            <Input readOnly value={g.redirect_uri} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+            <Button variant="outline" size="icon" aria-label="Copy redirect URI" onClick={copy}><Copy className="h-4 w-4" /></Button>
+          </div>
+        </div>
+        {sharedChanging && (
+          <p className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            A different Client ID signs out every inbox, in every company, that uses the shared app; each one then has to be
+            reconnected. Inboxes with their own Google app are not affected
+          </p>
+        )}
+        <div className="flex justify-end">
+          <Button variant="outline" disabled={!clientId.trim() || (!secret.trim() && !g.has_client_secret)} loading={saveCreds.isPending}
+            onClick={() => (sharedChanging ? setConfirmShared(true) : saveCreds.mutate())}>Save credentials</Button>
+        </div>
+      </CardBody>
+      <Dialog open={confirmShared} onClose={() => setConfirmShared(false)} title="Change the shared Client ID?"
+        description="Google ties each sign-in to the app that made it"
+        footer={<>
+          <Button variant="outline" onClick={() => setConfirmShared(false)}>Cancel</Button>
+          <Button variant="destructive" loading={saveCreds.isPending} onClick={() => saveCreds.mutate()}>Save and sign them out</Button>
+        </>}>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Every inbox that signs in with the shared app stops importing until it is reconnected, in every company.
+          Inboxes with their own Google app keep working.
+        </p>
+      </Dialog>
+    </Card>
+  );
+}
+
+function GmailSettings({ companyId }: { companyId: number | null }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { can } = useAuth();
+  const canWork = can("recruiter");  // checking an inbox and fetching older CVs handle the company's CVs
+  const key = ["gmail", companyId ?? "own"];
+  const scope = companyId ? `?company_id=${companyId}` : "";
+  const q = useQuery({ queryKey: key, queryFn: () => api.get<GmailState>(`/pipeline/gmail${scope}`), refetchInterval: 15000 });
+  const now = useNow(15000);
+  const [editing, setEditing] = useState<Mailbox | null>(null);
+  const [removing, setRemoving] = useState<Mailbox | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [appFor, setAppFor] = useState<Mailbox | null>(null);
+  const [guide, setGuide] = useState(false);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["gmail"] });
     qc.invalidateQueries({ queryKey: ["pipeline-summary"] });
+    qc.invalidateQueries({ queryKey: ["companies"] });
   };
   const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Request failed");
-  const saveCreds = useMutation({
-    mutationFn: () => api.put<GmailState>("/pipeline/gmail/credentials", { client_id: clientId.trim(), client_secret: secret.trim() || null }),
-    onSuccess: (g) => { setSecret(""); setConfirmShared(false); qc.setQueryData(["gmail"], g); refresh(); toast.success("Google credentials saved"); },
-    onError: fail,
-  });
   // A mailbox id reconnects it; null adds one with the shared app; a Client ID and secret add one with its own app.
   const connect = useMutation({
     mutationFn: (v: number | null | OwnApp) =>
-      api.post<{ auth_url: string }>("/pipeline/gmail/connect", typeof v === "number" ? { mailbox_id: v } : v ?? {}),
+      api.post<{ auth_url: string }>("/pipeline/gmail/connect", {
+        ...(typeof v === "number" ? { mailbox_id: v } : v ?? {}),
+        ...(companyId ? { company_id: companyId } : {}),
+      }),
     onSuccess: (r) => window.location.assign(r.auth_url),
     onError: fail,
   });
   const saveApp = useMutation({
     mutationFn: ({ id, body }: { id: number; body: { client_id: string | null; client_secret?: string | null }; reconnect: boolean }) =>
-      api.put<GmailState>(`/pipeline/gmail/mailboxes/${id}/google-app`, body),
+      api.put<GmailState>(`/pipeline/gmail/mailboxes/${id}/google-app${scope}`, body),
     onSuccess: (g, v) => {
-      qc.setQueryData(["gmail"], g);
+      qc.setQueryData(key, g);
       refresh();
       setAppFor(null);
       if (v.reconnect) connect.mutate(v.id);  // straight on to Google to sign in with the new app
@@ -184,7 +297,7 @@ function GmailSettings() {
   });
   const update = useMutation({
     mutationFn: ({ id, body }: { id: number; body: { enabled?: boolean; label?: string | null; import_since?: string } }) =>
-      api.put<Mailbox>(`/pipeline/gmail/mailboxes/${id}`, body),
+      api.put<Mailbox>(`/pipeline/gmail/mailboxes/${id}${scope}`, body),
     onSuccess: () => { refresh(); toast.success("Saved"); },
     onError: fail,
   });
@@ -194,8 +307,8 @@ function GmailSettings() {
     onError: fail,
   });
   const remove = useMutation({
-    mutationFn: (id: number) => api.del<GmailState>(`/pipeline/gmail/mailboxes/${id}`),
-    onSuccess: (g) => { qc.setQueryData(["gmail"], g); refresh(); setRemoving(null); toast.success("Mailbox removed"); },
+    mutationFn: (id: number) => api.del<GmailState>(`/pipeline/gmail/mailboxes/${id}${scope}`),
+    onSuccess: (g) => { qc.setQueryData(key, g); refresh(); setRemoving(null); toast.success("Mailbox removed"); },
     onError: fail,
   });
 
@@ -203,9 +316,6 @@ function GmailSettings() {
   if (!q.data) return <Skeleton className="h-80" />;
   const g = q.data;
   const full = g.mailboxes.length >= g.max_mailboxes;
-  // Mailboxes signed in with the shared app: a different shared Client ID signs them out.
-  const onShared = g.mailboxes.filter((m) => !m.own_app && m.connected);
-  const sharedChanging = !!g.client_id && !!clientId.trim() && clientId.trim() !== g.client_id;
   const copy = () => navigator.clipboard?.writeText(g.redirect_uri).then(() => toast.success("Redirect URI copied"));
   const interval = g.poll_interval_seconds || 120;
 
@@ -213,8 +323,8 @@ function GmailSettings() {
     <div>
       <div className="space-y-6">
         <Card>
-          <CardHeader title="Connected mailboxes"
-            description={`E-mails are never changed, moved or deleted; the only e-mails sent are rejection e-mails, when switched on. Each mailbox is checked every ${Math.round(interval / 60)} minutes and every CV found goes into one shared queue`}
+          <CardHeader title={companyId && g.company ? `${g.company.name}: mailboxes` : "Connected mailboxes"}
+            description={`E-mails are never changed, moved or deleted; the only e-mails sent are rejection e-mails, when switched on. Each mailbox is checked every ${Math.round(interval / 60)} minutes and every CV found goes to ${companyId ? "this company" : "your company"} only`}
             action={
               <div className="flex items-center gap-1.5">
                 <Button variant="ghost" size="icon" aria-label="Google setup guide" title="Google setup guide" onClick={() => setGuide(true)}>
@@ -266,11 +376,15 @@ function GmailSettings() {
                           <Switch checked={m.enabled} label={`Import from ${m.email}`} disabled={update.isPending && busy(update.variables?.id)}
                             onChange={(v) => update.mutate({ id: m.id, body: { enabled: v } })} />
                           <span className="mr-1 text-xs text-muted-foreground sm:w-13">{m.enabled ? "On" : "Paused"}</span>
-                          <Button variant="ghost" size="sm" disabled={!m.enabled} loading={check.isPending && busy(check.variables)}
-                            onClick={() => check.mutate(m.id)}><RefreshCw className="h-3.5 w-3.5" /> Check now</Button>
-                          <Button variant="ghost" size="icon" disabled={!m.enabled} aria-label={`Fetch older CVs from ${m.email}`}
-                            title={m.enabled ? "Fetch older CVs" : "Switch the inbox on to fetch older CVs"}
-                            onClick={() => navigate(`/pipeline?fetch=${m.id}`)}><History className="h-3.5 w-3.5" /></Button>
+                          {canWork && (
+                            <>
+                              <Button variant="ghost" size="sm" disabled={!m.enabled} loading={check.isPending && busy(check.variables)}
+                                onClick={() => check.mutate(m.id)}><RefreshCw className="h-3.5 w-3.5" /> Check now</Button>
+                              <Button variant="ghost" size="icon" disabled={!m.enabled} aria-label={`Fetch older CVs from ${m.email}`}
+                                title={m.enabled ? "Fetch older CVs" : "Switch the inbox on to fetch older CVs"}
+                                onClick={() => navigate(`/pipeline?fetch=${m.id}`)}><History className="h-3.5 w-3.5" /></Button>
+                            </>
+                          )}
                           {!m.can_send && (
                             <Button variant="outline" size="sm" disabled={!g.configured && !m.own_app} loading={connect.isPending && busy(connect.variables)}
                               title="Sign in again and allow sending, for rejection e-mails" onClick={() => connect.mutate(m.id)}>
@@ -297,44 +411,17 @@ function GmailSettings() {
           {full && <p className="border-t border-border px-5 py-2.5 text-xs text-faint">{g.max_mailboxes} mailboxes is the maximum. Remove one to add another</p>}
         </Card>
 
-        <Card>
-          <CardHeader title="Shared Google app"
-            description="One Client ID and secret that every mailbox can use, unless it has its own. Best when your mailboxes are on the same company domain" />
-          <CardBody className="space-y-4 pt-1 text-sm">
-            <div>
-              <Label htmlFor="gcid">Client ID</Label>
-              <Input id="gcid" value={clientId} placeholder="1234567890-abc123.apps.googleusercontent.com" autoComplete="off"
-                onChange={(e) => setClientId(e.target.value)} />
-            </div>
-            <div>
-              <Label htmlFor="gcs" hint={g.has_client_secret ? "(saved, leave empty to keep it)" : undefined}>Client secret</Label>
-              <Input id="gcs" type="password" value={secret} autoComplete="new-password"
-                placeholder={g.has_client_secret ? "••••••••••••••••" : "GOCSPX-..."} onChange={(e) => setSecret(e.target.value)} />
-            </div>
-            <div>
-              <Label>Authorized redirect URI <span className="text-muted-foreground">(add this in Google Cloud)</span></Label>
-              <div className="flex gap-2">
-                <Input readOnly value={g.redirect_uri} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
-                <Button variant="outline" size="icon" aria-label="Copy redirect URI" onClick={copy}><Copy className="h-4 w-4" /></Button>
-              </div>
-            </div>
-            {sharedChanging && onShared.length > 0 && (
-              <p className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                A different Client ID signs out {onShared.length === 1 ? "1 mailbox" : `${onShared.length} mailboxes`} that {onShared.length === 1 ? "uses" : "use"} this app; each one then has to be reconnected.
-                Mailboxes with their own Google app are not affected
-              </p>
-            )}
-            <div className="flex justify-end">
-              <Button variant="outline" disabled={!clientId.trim() || (!secret.trim() && !g.has_client_secret)} loading={saveCreds.isPending}
-                onClick={() => (sharedChanging && onShared.length > 0 ? setConfirmShared(true) : saveCreds.mutate())}>Save credentials</Button>
-            </div>
-          </CardBody>
-        </Card>
+        {!g.configured && (
+          <p className="flex items-start gap-2.5 rounded-lg bg-sunken px-4 py-3 text-[0.8125rem] leading-5 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-faint" />
+            {companyId ? "The shared Google app is not saved yet (below). Until then, each mailbox needs its own Google app"
+              : "The shared Google app is not set up yet: the super admin saves it. Until then, give each mailbox its own Google app when you add it"}
+          </p>
+        )}
       </div>
 
       <Dialog open={guide} onClose={() => setGuide(false)} title="One-time Google setup" wide
-        description="About 10 minutes, done once by the super admin"
+        description="About 10 minutes, done once per Google Workspace"
         footer={<Button variant="outline" onClick={() => setGuide(false)}>Close</Button>}>
           <ol className="list-decimal space-y-2.5 pl-4 text-[0.8125rem] leading-relaxed text-muted-foreground">
             <li>Open <strong className="text-foreground">console.cloud.google.com</strong>, create a project, then go to <em>APIs &amp; Services → Library</em> and enable the <strong className="text-foreground">Gmail API</strong>.</li>
@@ -346,7 +433,7 @@ function GmailSettings() {
                 <span className="sr-only">Copy redirect URI</span>
               </button>
             </li>
-            <li>Mailboxes in one Workspace: save the Client ID and secret as the shared Google app. A mailbox in another Workspace: repeat steps 1 to 3 signed in to that Workspace, and enter that Client ID and secret when you add the mailbox (<em>Its own Google app</em>).</li>
+            <li>The shared Google app is saved once by the super admin, for every company. A mailbox in another Workspace: repeat steps 1 to 3 signed in to that Workspace, and enter that Client ID and secret when you add the mailbox (<em>Its own Google app</em>).</li>
             <li>Then click <strong className="text-foreground">Add Gmail account</strong> and sign in with an HR mailbox. Repeat for every mailbox that receives CVs, up to {g.max_mailboxes}.</li>
             <li>Personal Gmail addresses cannot use Internal: choose <strong className="text-foreground">External</strong> and click <strong className="text-foreground">Publish app</strong> so the status is <em>In production</em> (in “Testing” Google ends the access every 7 days). Google then shows an “unverified app” notice once per mailbox: choose <em>Advanced → Continue</em>.</li>
           </ol>
@@ -356,18 +443,6 @@ function GmailSettings() {
         onContinue={(own) => connect.mutate(own)} />
       <MailboxApp mailbox={appFor} g={g} onClose={() => setAppFor(null)} saving={saveApp.isPending || connect.isPending}
         onSave={(m, body, reconnect) => saveApp.mutate({ id: m.id, body, reconnect })} />
-      <Dialog open={confirmShared} onClose={() => setConfirmShared(false)} title="Change the shared Client ID?"
-        description="Google ties each sign-in to the app that made it"
-        footer={<>
-          <Button variant="outline" onClick={() => setConfirmShared(false)}>Cancel</Button>
-          <Button variant="destructive" loading={saveCreds.isPending} onClick={() => saveCreds.mutate()}>Save and sign them out</Button>
-        </>}>
-        <p className="text-sm leading-relaxed text-muted-foreground">These mailboxes stop importing until you reconnect them:</p>
-        <ul className="mt-2 space-y-1 text-sm font-medium">
-          {onShared.map((m) => <li key={m.id} className="[overflow-wrap:anywhere]">{m.email}</li>)}
-        </ul>
-        <p className="mt-3 text-xs text-faint">Mailboxes with their own Google app keep working.</p>
-      </Dialog>
       <EditMailbox mailbox={editing} onClose={() => setEditing(null)} saving={update.isPending}
         onSave={(id, body) => update.mutate({ id, body }, { onSuccess: () => setEditing(null) })} />
       <Dialog open={!!removing} onClose={() => setRemoving(null)} title={`Remove ${removing?.email ?? "mailbox"}`}
@@ -411,7 +486,7 @@ function AppFields({ g, choice, onChoice, clientId, onClientId, secret, onSecret
             onChange={() => onChoice("shared")} />
           <span className="min-w-0 flex-1">
             <span className="xp-choice-title block text-[0.8125rem]">Shared Google app</span>
-            <span className="block text-xs text-faint">{g.configured ? "The one saved on this page" : "None saved yet"}</span>
+            <span className="block text-xs text-faint">{g.configured ? "Saved by the super admin, for every company" : "None saved yet"}</span>
           </span>
         </label>
         <label className="xp-choice">
@@ -426,9 +501,9 @@ function AppFields({ g, choice, onChoice, clientId, onClientId, secret, onSecret
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-faint" aria-hidden />
         {choice === "shared" ? (
           <p>
-            <strong className="font-medium text-foreground">Shared Google app:</strong> one Client ID and secret, saved once under
-            “Shared Google app” on this page, used by every mailbox that picks it. Choose this when the mailbox is on the same
-            company domain as the others, for example hr@company.com and careers@company.com.
+            <strong className="font-medium text-foreground">Shared Google app:</strong> one Client ID and secret, saved once by the
+            super admin, used by every mailbox that picks it. Choose this when the mailbox is in the Workspace that app belongs to,
+            for example hr@company.com and careers@company.com.
           </p>
         ) : (
           <p>
@@ -945,111 +1020,160 @@ function RetentionSettings({ data }: { data: SettingsData }) {
   );
 }
 
-const ROLE_OPTIONS = [
-  { value: "recruiter", label: ROLE_LABEL.recruiter, description: "Uploads, jobs, scoring, shortlists and deletions" },
-  { value: "viewer", label: ROLE_LABEL.viewer, description: "Read-only" },
-] as const;
-const ROLE_FILTER_OPTIONS = [
-  { value: "", label: "All roles" },
-  { value: "super_admin", label: ROLE_LABEL.super_admin },
-  { value: "recruiter", label: ROLE_LABEL.recruiter },
-  { value: "viewer", label: ROLE_LABEL.viewer },
-];
 const ACTIVE_FILTER_OPTIONS = [
   { value: "", label: "Any status" },
   { value: "true", label: "Active" },
   { value: "false", label: "Deactivated" },
 ];
 
+/** Settings → Users. A developer manages their company's accounts; the super admin every company's, with a company
+ *  filter, and picks the company when adding an account. */
 function Users() {
   const qc = useQueryClient();
-  const { user: me } = useAuth();
-  const list = useListState({ prefix: "users-", filters: { q: "", role: "", active: "" } });
-  const { q: search, role, active } = list.filters;
-  const qs = listQuery(list, { q: search, role, active });
+  const { user: me, isSuperAdmin } = useAuth();
+  const list = useListState({ prefix: "users-", filters: { q: "", role: "", active: "", company: "" } });
+  const { q: search, role, active, company } = list.filters;
+  const companyId = isSuperAdmin ? companyParam(company) : null;
+  const qs = listQuery(list, { q: search, role, active, company_id: companyId ? String(companyId) : "" });
   const q = useQuery({ queryKey: ["users", qs], queryFn: () => api.get<Paged<User>>(`/users?${qs}`), placeholderData: keepPreviousData });
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<User | null>(null);
   const update = useMutation({
     mutationFn: ({ id, body }: { id: number; body: Partial<User> }) => api.patch(`/users/${id}`, body),
-    onSuccess: () => { toast.success("Account updated"); qc.invalidateQueries({ queryKey: ["users"] }); },
+    onSuccess: () => {
+      toast.success("Account updated");
+      qc.invalidateQueries({ queryKey: ["users"] });
+      qc.invalidateQueries({ queryKey: ["companies"] });
+    },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Update failed"),
   });
+  const roleFilter = [
+    { value: "", label: "All roles" },
+    ...(isSuperAdmin ? [{ value: "super_admin", label: ROLE_LABEL.super_admin }] : []),
+    ...ROLE_OPTIONS.map(({ value, label }) => ({ value, label })),
+  ];
+  const companies = useCompanies(isSuperAdmin);
+  const companyFilter = [{ value: "", label: "All companies" },
+    ...(companies.data?.items ?? []).map((c) => ({ value: String(c.id), label: c.name }))];
+  // An account with no company that is not the super admin: a former super admin, kept for the audit trail.
+  const retired = (u: User) => u.role !== "super_admin" && u.company_id === null;
   return (
     <Card data-list>
       <CardHeader title="Users & access"
-        description="Super admin: platform settings and accounts (one only) · Recruiter: uploads, jobs, scoring, shortlists and deletions · User: read-only"
-        action={<Button size="sm" onClick={() => setOpen(true)}>Add account</Button>} />
+        description={isSuperAdmin
+          ? "Every company's accounts. Developer: runs one company · Recruiter: uploads, jobs, scoring, shortlists and deletions · Employee: read-only"
+          : `${me?.company?.name ?? "Your company"}'s accounts. Developer: accounts, inboxes and the audit log · Recruiter: uploads, jobs, scoring, shortlists and deletions · Employee: read-only`}
+        action={<Button size="sm" onClick={() => setOpen(true)}><Plus className="h-3.5 w-3.5" /> Add account</Button>} />
       <FilterBar isFiltered={list.isFiltered} onClear={list.clear} className="pt-0">
         <SearchInput className="min-w-50 flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search name or email" label="Search accounts" />
-        <Select className="w-40" value={role} onChange={(v) => list.setFilter("role", v)} options={ROLE_FILTER_OPTIONS} aria-label="Role" />
+        {isSuperAdmin && (
+          <CompanyPicker className="w-48" value={companyId} allLabel="All companies"
+            onChange={(id) => list.setFilter("company", id ? String(id) : "")} />
+        )}
+        <Select className="w-40" value={role} onChange={(v) => list.setFilter("role", v)} options={roleFilter} aria-label="Role" />
         <Select className="w-36" value={active} onChange={(v) => list.setFilter("active", v)} options={ACTIVE_FILTER_OPTIONS} aria-label="Account status" />
         <ExportButton className="ml-auto" request={{ source: "users", params: exportParams(qs),
-          filters: describeFilters([["Search", search], ["Role", role, ROLE_FILTER_OPTIONS], ["Account status", active, ACTIVE_FILTER_OPTIONS]]) }} />
+          filters: describeFilters([["Search", search], ...(isSuperAdmin ? [["Company", company, companyFilter] as [string, string, typeof companyFilter]] : []),
+            ["Role", role, roleFilter], ["Account status", active, ACTIVE_FILTER_OPTIONS]]) }} />
       </FilterBar>
       {q.isError ? <CardBody><ErrorState error={q.error} onRetry={() => q.refetch()} /></CardBody> : !q.data ? <CardBody><Skeleton className="h-32" /></CardBody> : !q.data.items.length ? (
         <NoMatches noun="accounts" onClear={list.clear} />
       ) : (
         <>
         <Table className={cn("transition-opacity duration-150", q.isPlaceholderData && "opacity-60")}>
-          <thead><tr><Th>Name</Th><Th>Email</Th><Th>Role</Th><Th>Status</Th><Th>Last sign-in</Th></tr></thead>
+          <thead><tr><Th>Name</Th><Th>Email</Th>{isSuperAdmin && <Th>Company</Th>}<Th>Role</Th><Th>Status</Th><Th>Last sign-in</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
           <tbody>
-            {q.data.items.map((u) => (
-              <tr key={u.id}>
-                <Td>
-                  <div className="flex min-w-0 items-center gap-3">
-                    <Avatar name={u.full_name} size={28} />
-                    <span className="min-w-32 font-medium [overflow-wrap:anywhere]">{u.full_name}</span>
-                    {u.id === me?.id && <Badge>You</Badge>}
-                  </div>
-                </Td>
-                <Td className="[overflow-wrap:anywhere]">{u.email}</Td>
-                <Td>
-                  {u.role === "super_admin" ? (
-                    <span className="inline-flex items-center gap-1.5 text-[0.8125rem]"
-                      title={u.managed_by_env ? "There is only one super admin. Its sign-in is set by SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD in the server's .env" : "There is only one super admin. Hand the role over with the server command transfer-super-admin."}>
-                      <Lock className="h-3.5 w-3.5 text-faint" /> Super admin
-                    </span>
-                  ) : (
-                    <Select size="sm" className="w-36" value={u.role} disabled={update.isPending}
-                      onChange={(v) => update.mutate({ id: u.id, body: { role: v as Role } })} aria-label={`Role of ${u.full_name}`}
-                      options={ROLE_OPTIONS} />
+            {q.data.items.map((u) => {
+              const self = u.id === me?.id;
+              return (
+                <tr key={u.id}>
+                  <Td>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar name={u.full_name} size={28} />
+                      <span className="min-w-32 font-medium [overflow-wrap:anywhere]">{u.full_name}</span>
+                      {self && <Badge>You</Badge>}
+                    </div>
+                  </Td>
+                  <Td className="[overflow-wrap:anywhere]">{u.email}</Td>
+                  {isSuperAdmin && (
+                    <Td className="text-[0.8125rem] [overflow-wrap:anywhere]">
+                      {u.company ? u.company.name : <span className="text-faint">{u.role === "super_admin" ? "Platform" : "None"}</span>}
+                    </Td>
                   )}
-                </Td>
-                <Td>
-                  {u.role === "super_admin" ? <span className="text-xs text-faint">Always active</span> : (
-                    <label className="flex items-center gap-2 text-xs"><Switch checked={u.is_active} disabled={update.isPending} onChange={(v) => update.mutate({ id: u.id, body: { is_active: v } })} label={`Active: ${u.full_name}`} />{u.is_active ? "Active" : "Deactivated"}</label>
-                  )}
-                </Td>
-                <Td className="text-xs text-muted-foreground">{u.last_login_at ? relativeTime(u.last_login_at) : "Never"}</Td>
-              </tr>
-            ))}
+                  <Td>
+                    {u.role === "super_admin" ? (
+                      <span className="inline-flex items-center gap-1.5 text-[0.8125rem]"
+                        title={u.managed_by_env ? "There is only one super admin. Its sign-in is set by SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD in the server's .env" : "There is only one super admin. Hand the role over with the server command transfer-super-admin."}>
+                        <Lock className="h-3.5 w-3.5 text-faint" /> Super admin
+                      </span>
+                    ) : retired(u) ? (
+                      <span className="text-[0.8125rem] text-faint" title="This account held the super admin role before it was handed over">Former super admin</span>
+                    ) : self ? (
+                      <span className="text-[0.8125rem]" title="You can't change your own role">{roleLabel(u.role)}</span>
+                    ) : (
+                      <Select size="sm" className="w-36" value={u.role} disabled={update.isPending}
+                        onChange={(v) => update.mutate({ id: u.id, body: { role: v as CompanyRole } })} aria-label={`Role of ${u.full_name}`}
+                        options={ROLE_OPTIONS} />
+                    )}
+                  </Td>
+                  <Td>
+                    {u.role === "super_admin" ? <span className="text-xs text-faint">Always active</span>
+                      : retired(u) ? <span className="text-xs text-faint">Deactivated</span>
+                      : self ? <span className="text-xs">Active</span> : (
+                      <label className="flex items-center gap-2 text-xs"><Switch checked={u.is_active} disabled={update.isPending} onChange={(v) => update.mutate({ id: u.id, body: { is_active: v } })} label={`Active: ${u.full_name}`} />{u.is_active ? "Active" : "Deactivated"}</label>
+                    )}
+                  </Td>
+                  <Td className="text-xs text-muted-foreground">{u.last_login_at ? relativeTime(u.last_login_at) : "Never"}</Td>
+                  <Td className="text-right">
+                    {!self && !retired(u) && !(u.role === "super_admin") && (
+                      <Button variant="ghost" size="icon" aria-label={`Edit ${u.full_name}`} title="Edit name or reset password"
+                        onClick={() => setEditing(u)}><Pencil className="h-3.5 w-3.5" /></Button>
+                    )}
+                  </Td>
+                </tr>
+              );
+            })}
           </tbody>
         </Table>
         <Pagination noun="accounts" page={list.page} pageSize={list.pageSize} total={q.data.total} onPageChange={list.setPage} onPageSizeChange={list.setPageSize} />
         </>
       )}
-      <AddUser open={open} onClose={() => setOpen(false)} />
+      <AddAccount open={open} onClose={() => setOpen(false)} companyId={companyId} />
+      <EditUser user={editing} onClose={() => setEditing(null)} />
     </Card>
   );
 }
 
-function AddUser({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** Rename an account or set a new password for it (the person is signed out of nothing; the old password stops working). */
+function EditUser({ user, onClose }: { user: User | null; onClose: () => void }) {
   const qc = useQueryClient();
-  const [f, setF] = useState({ email: "", full_name: "", role: "recruiter", password: "" });
-  useEffect(() => { if (open) setF({ email: "", full_name: "", role: "recruiter", password: "" }); }, [open]);
-  const create = useMutation({
-    mutationFn: () => api.post("/users", f),
-    onSuccess: () => { toast.success("Account created"); qc.invalidateQueries({ queryKey: ["users"] }); onClose(); },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not create user"),
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  useEffect(() => { if (user) { setName(user.full_name); setPassword(""); } }, [user]);
+  const save = useMutation({
+    mutationFn: () => api.patch<User>(`/users/${user!.id}`, {
+      ...(name.trim() !== user!.full_name ? { full_name: name.trim() } : {}),
+      ...(password ? { password } : {}),
+    }),
+    onSuccess: () => {
+      toast.success(password ? "Account updated and password reset" : "Account updated");
+      qc.invalidateQueries({ queryKey: ["users"] });
+      onClose();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Update failed"),
   });
+  const changed = !!user && ((!!name.trim() && name.trim() !== user.full_name) || !!password);
   return (
-    <Dialog open={open} onClose={onClose} title="Add account" description="Share the initial password with the person; they can change it in Settings → My account"
-      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button loading={create.isPending} disabled={!f.full_name.trim() || !f.email.trim() || !f.password} onClick={() => create.mutate()}>Create account</Button></>}>
+    <Dialog open={!!user} onClose={onClose} title={user ? `Edit ${user.full_name}` : "Edit account"}
+      description={user ? `${user.email}${user.company ? ` · ${user.company.name}` : ""}` : undefined}
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button loading={save.isPending} disabled={!changed} onClick={() => save.mutate()}>Save</Button></>}>
       <div className="space-y-3">
-        <div><Label htmlFor="un">Full name</Label><Input id="un" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></div>
-        <div><Label htmlFor="ue">Email</Label><Input id="ue" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
-        <div><Label htmlFor="ur">Role</Label><Select id="ur" value={f.role} onChange={(v) => setF({ ...f, role: v })} options={ROLE_OPTIONS} /></div>
-        <div><Label htmlFor="up" hint="(min 10 characters, letters and numbers/symbols)">Initial password</Label><Input id="up" type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
+        <div><Label htmlFor="eun">Full name</Label><Input id="eun" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} /></div>
+        <div>
+          <Label htmlFor="eup" hint="(leave empty to keep the current one)">New password</Label>
+          <Input id="eup" type="password" autoComplete="new-password" maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <p className="mt-1.5 text-xs text-faint">At least 10 characters, with letters and numbers or symbols. Share it with the person; they can change it in My account</p>
+        </div>
       </div>
     </Dialog>
   );
@@ -1069,10 +1193,12 @@ const CATEGORY_LABEL: Record<string, string> = {
   auth: "Sign-ins and passwords", candidate: "Candidates", candidates: "Candidates", documents: "Documents", document: "Documents",
   job: "Jobs", jobs: "Jobs", settings: "Settings", user: "Accounts", users: "Accounts", shortlist: "Shortlists",
   identity: "Duplicates", processing: "Processing", match: "Searches", gmail: "Gmail", super_admin: "Super admin",
+  company: "Companies", rejections: "Rejection e-mails", export: "Exports",
 };
 const categoryLabel = (c: string) => CATEGORY_LABEL[c] ?? c.charAt(0).toUpperCase() + c.slice(1).replace(/_/g, " ");
 
 function AuditLog() {
+  const { isSuperAdmin } = useAuth();
   const list = useListState({ prefix: "audit-", filters: { q: "", action: "", user: "", period: "" } });
   const { q: search, action, user, period } = list.filters;
   const qs = listQuery(list, { q: search, action, user_id: user, period });
@@ -1088,7 +1214,9 @@ function AuditLog() {
 
   return (
     <Card data-list>
-      <CardHeader title="Audit log" description="Sign-ins, uploads, profile views, downloads, searches, deletions and configuration changes" />
+      <CardHeader title="Audit log" description={isSuperAdmin
+        ? "Platform events: companies, accounts, platform settings and your own sign-ins. Each company's work is in its own log, kept by its developer"
+        : "Your company's sign-ins, uploads, profile views, downloads, searches, deletions and configuration changes"} />
       <FilterBar isFiltered={list.isFiltered} onClear={list.clear} className="pt-0">
         <SearchInput className="min-w-50 flex-1" value={search} onChange={(v) => list.setFilter("q", v)} placeholder="Search action, entity, details or IP" label="Search the audit log" />
         <Select className="w-48" value={action} onChange={(v) => list.setFilter("action", v)} options={categoryOptions} aria-label="Action type" />
@@ -1157,6 +1285,8 @@ function Account() {
 }
 
 interface Platform {
+  companies: { total: number; active: number };
+  per_company: Company[];
   cvs_evaluated: number;
   cvs_evaluated_by_source: { upload: number; email: number };
   cvs_evaluated_last_30_days: number;
@@ -1164,13 +1294,14 @@ interface Platform {
   candidates: { active: number; archived: number };
   jobs: { open: number; total: number; archived: number };
   scores: { computed: number; strong: number };
-  accounts: Record<"super_admin" | "recruiter" | "viewer", { active: number; inactive: number }>;
-  gmail: { connected: boolean; mailboxes: number; connected_mailboxes: number; emails: string[]; email: string | null; enabled: boolean; last_success_at: string | null };
+  accounts: Record<Role, { active: number; inactive: number }>;
+  gmail: { connected: boolean; mailboxes: number; connected_mailboxes: number; last_success_at: string | null };
   ai_configured: boolean;
   embedding_model: string;
 }
 
-/** Super admin: platform-wide totals since the start, accounts per role and the integrations. */
+/** Super admin: totals across every company (numbers only), accounts per role, each company's totals and the
+ *  platform's integrations. */
 function PlatformOverview() {
   const q = useQuery({ queryKey: ["platform"], queryFn: () => api.get<Platform>("/platform"), refetchInterval: 30000 });
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
@@ -1184,11 +1315,14 @@ function PlatformOverview() {
       {note && <p className="mt-0.5 text-xs text-faint [overflow-wrap:anywhere]">{note}</p>}
     </div>
   );
+  const ROLES: { key: Role; note?: string }[] = [
+    { key: "super_admin", note: "platform" }, { key: "developer" }, { key: "recruiter" }, { key: "employee", note: "read-only" },
+  ];
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="kpi-card kpi-lead rise min-h-0" style={{ ["--i" as string]: 0 }}>
-          <p className="text-[0.8125rem] text-white/75">CVs evaluated since the start</p>
+          <p className="text-[0.8125rem] text-white/75">CVs evaluated since the start, all companies</p>
           <p className="mt-2 text-[2.75rem] font-medium leading-[3rem] tracking-[-0.035em]"><CountUp value={p.cvs_evaluated} /></p>
           <p className="mt-1 text-[0.78125rem] text-white/70"><span className="font-medium text-white">{p.cvs_evaluated_last_30_days.toLocaleString()}</span> in the last 30 days</p>
           <div className="mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full bg-white/10">
@@ -1197,18 +1331,18 @@ function PlatformOverview() {
           </div>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/75">
             <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-white/85" />Uploaded {p.cvs_evaluated_by_source.upload.toLocaleString()}</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[color-mix(in_oklab,var(--acc)_45%,white)]" />From the Gmail inbox {p.cvs_evaluated_by_source.email.toLocaleString()}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[color-mix(in_oklab,var(--acc)_45%,white)]" />From Gmail inboxes {p.cvs_evaluated_by_source.email.toLocaleString()}</span>
           </div>
         </div>
         <Card className="rise" style={{ ["--i" as string]: 1 }}>
           <CardHeader title="Accounts" description="Created and managed in Settings → Users" />
           <ul className="px-2 pb-2">
-            {(["super_admin", "recruiter", "viewer"] as const).map((r) => (
-              <li key={r} className="flex items-center justify-between gap-3 rounded-[10px] px-3 py-2.5">
-                <span className="text-sm">{ROLE_LABEL[r]}{r === "viewer" && <span className="text-faint"> · read-only</span>}</span>
+            {ROLES.map(({ key, note }) => (
+              <li key={key} className="flex items-center justify-between gap-3 rounded-[10px] px-3 py-2">
+                <span className="text-sm">{ROLE_LABEL[key]}{note && <span className="text-faint"> · {note}</span>}</span>
                 <span className="tabular text-sm">
-                  <span className="font-medium">{p.accounts[r].active}</span>
-                  {p.accounts[r].inactive > 0 && <span className="text-xs text-faint"> + {p.accounts[r].inactive} deactivated</span>}
+                  <span className="font-medium">{p.accounts[key].active}</span>
+                  {p.accounts[key].inactive > 0 && <span className="text-xs text-faint"> + {p.accounts[key].inactive} deactivated</span>}
                 </span>
               </li>
             ))}
@@ -1216,23 +1350,57 @@ function PlatformOverview() {
         </Card>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {fig("CVs received", p.documents.received, `${p.documents.duplicates} duplicates`, 2)}
-        {fig("Still processing", p.documents.pending, p.documents.failed ? `${p.documents.failed} failed` : "none failed", 3)}
-        {fig("Active candidates", p.candidates.active, `${p.candidates.archived} archived`, 4)}
-        {fig("Open jobs", p.jobs.open, `${p.jobs.total} jobs in total`, 5)}
-        {fig("Scores computed", p.scores.computed, `${p.scores.strong} strong matches`, 6)}
-        {fig("Not CVs", p.documents.not_cv, "rejected attachments", 7)}
+        {fig("Companies", p.companies.total, p.companies.active === p.companies.total ? "all switched on" : `${p.companies.total - p.companies.active} switched off`, 2)}
+        {fig("CVs received", p.documents.received, `${p.documents.duplicates} duplicates`, 3)}
+        {fig("Still processing", p.documents.pending, p.documents.failed ? `${p.documents.failed} failed` : "none failed", 4)}
+        {fig("Active candidates", p.candidates.active, `${p.candidates.archived} archived`, 5)}
+        {fig("Open jobs", p.jobs.open, `${p.jobs.total} jobs in total`, 6)}
+        {fig("Scores computed", p.scores.computed, `${p.scores.strong} strong matches`, 7)}
       </div>
-      <Card className="rise" style={{ ["--i" as string]: 8 }}>
+      <Card className="rise" style={{ ["--i" as string]: 8 }} data-list>
+        <CardHeader title="Companies" description="Totals only: the records themselves stay with each company"
+          action={<Link to="/companies" className="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-primary hover:underline">Manage companies <ArrowRight className="h-3.5 w-3.5" /></Link>} />
+        {!p.per_company.length ? (
+          <CardBody className="text-sm text-muted-foreground">No companies yet</CardBody>
+        ) : (
+          <Table>
+            <thead><tr><Th>Company</Th><Th className="text-right">CVs received</Th><Th className="text-right">Evaluated</Th><Th className="text-right">Candidates</Th><Th className="text-right">Open jobs</Th><Th className="text-right">Accounts</Th><Th>Inboxes</Th></tr></thead>
+            <tbody>
+              {p.per_company.map((c) => {
+                const accounts = Object.values(c.counts.users).reduce((n, r) => n + r.active, 0);
+                const m = c.counts.mailboxes;
+                return (
+                  <tr key={c.id}>
+                    <Td>
+                      <span className="inline-flex min-w-0 items-center gap-2">
+                        <Building2 className="h-3.5 w-3.5 shrink-0 text-faint" />
+                        <span className="font-medium [overflow-wrap:anywhere]">{c.name}</span>
+                        {!c.is_active && <Badge tone="warning">Switched off</Badge>}
+                      </span>
+                    </Td>
+                    <Td className="tabular text-right">{c.counts.documents.received.toLocaleString()}</Td>
+                    <Td className="tabular text-right">{c.counts.documents.evaluated.toLocaleString()}</Td>
+                    <Td className="tabular text-right">{c.counts.candidates.active.toLocaleString()}</Td>
+                    <Td className="tabular text-right">{c.counts.jobs.open.toLocaleString()}</Td>
+                    <Td className="tabular text-right">{accounts}</Td>
+                    <Td className="text-xs text-muted-foreground">{m.total ? `${m.connected} of ${m.total} connected` : "None"}</Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        )}
+      </Card>
+      <Card className="rise" style={{ ["--i" as string]: 9 }}>
         <CardHeader title="Integrations" />
         <ul className="px-2 pb-2 text-sm">
           <li className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5">
-            <span className="inline-flex items-center gap-2"><Mail className="h-4 w-4 text-faint" /> Gmail {p.gmail.mailboxes > 1 ? "inboxes" : "inbox"}</span>
-            <span className={cn("inline-flex items-center gap-1.5 text-[0.8125rem] [overflow-wrap:anywhere]", p.gmail.connected ? "text-foreground" : "text-faint")}>
-              <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", p.gmail.connected ? (p.gmail.enabled ? "bg-success" : "bg-faint") : "bg-faint")} />
-              {p.gmail.connected
-                ? `${p.gmail.mailboxes > 1 ? `${p.gmail.connected_mailboxes} of ${p.gmail.mailboxes} connected` : p.gmail.email}${p.gmail.enabled ? "" : " · paused"}${p.gmail.last_success_at ? ` · last import check ${relativeTime(p.gmail.last_success_at)}` : ""}`
-                : p.gmail.mailboxes ? `${p.gmail.mailboxes} not connected` : "Not connected"}
+            <span className="inline-flex items-center gap-2"><Mail className="h-4 w-4 text-faint" /> Gmail inboxes</span>
+            <span className={cn("inline-flex items-center gap-1.5 text-[0.8125rem]", p.gmail.connected ? "text-foreground" : "text-faint")}>
+              <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", p.gmail.connected ? "bg-success" : "bg-faint")} />
+              {p.gmail.mailboxes
+                ? `${p.gmail.connected_mailboxes} of ${p.gmail.mailboxes} connected${p.gmail.last_success_at ? ` · last import check ${relativeTime(p.gmail.last_success_at)}` : ""}`
+                : "None connected"}
             </span>
           </li>
           <li className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5">
@@ -1244,6 +1412,93 @@ function PlatformOverview() {
           </li>
         </ul>
       </Card>
+    </div>
+  );
+}
+
+interface AIStatus {
+  ai_configured: boolean;
+  extraction_model: string | null;
+  ocr_mode: string | null;
+  embedding_model: string;
+  worker_threads: number | null;
+  ai_max_concurrency: number | null;
+  queue: { queued: number; running: number; completed: number; failed: number };
+  documents: { evaluated: number; failed: number; pending: number; evaluated_last_30_days: number };
+}
+
+/** Developer: AI & processing as their company sees it. The key and the limits are the platform's (super admin);
+ *  the developer sees whether AI works and can re-process their own company's CVs and jobs. */
+function CompanyAI() {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const [confirm, setConfirm] = useState(false);
+  const q = useQuery({ queryKey: ["ai-status"], queryFn: () => api.get<AIStatus>("/ai/status"), refetchInterval: 15000 });
+  const reembed = useMutation({
+    mutationFn: () => api.post<{ queued: number }>("/ai/reembed"),
+    onSuccess: (r) => {
+      setConfirm(false);
+      toast.success(r.queued ? `${r.queued.toLocaleString()} CVs queued for re-processing` : "Nothing to re-process yet");
+      qc.invalidateQueries({ queryKey: ["ai-status"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not queue re-processing"),
+  });
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  if (!q.data) return <Skeleton className="h-80" />;
+  const a = q.data;
+  const ocr = OCR_OPTIONS.find((o) => o.value === a.ocr_mode)?.label ?? a.ocr_mode ?? "Default";
+  const row = (label: string, value: React.ReactNode) => (
+    <li className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5">
+      <span className="text-muted-foreground">{label}</span><span className="text-[0.8125rem] [overflow-wrap:anywhere]">{value}</span>
+    </li>
+  );
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader title="AI status"
+          description="The AI key, models and limits are set by the super admin for every company. The key is never shown to companies" />
+        <ul className="px-2 pb-2 text-sm">
+          {row("AI provider", (
+            <span className={cn("inline-flex items-center gap-1.5", a.ai_configured ? "text-foreground" : "text-warning")}>
+              <span className={cn("h-1.5 w-1.5 rounded-full", a.ai_configured ? "bg-success" : "bg-warning")} />
+              {a.ai_configured ? "Working" : "Not set up yet: ask the super admin to add the AI key"}
+            </span>
+          ))}
+          {row("Reading CVs", a.extraction_model ?? "Default")}
+          {row("Scanned CVs (OCR)", ocr)}
+          {row("Search and matching", a.embedding_model)}
+          {a.worker_threads != null && row("CVs processed at once", `${a.worker_threads} workers · ${a.ai_max_concurrency ?? "?"} AI calls at a time`)}
+        </ul>
+      </Card>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[
+          ["CVs evaluated", a.documents.evaluated, `${a.documents.evaluated_last_30_days.toLocaleString()} in the last 30 days`],
+          ["Still processing", a.documents.pending, `${a.queue.queued} queued · ${a.queue.running} running`],
+          ["Failed", a.documents.failed, "retry them in the Processing center"],
+          ["Tasks done", a.queue.completed, a.queue.failed ? `${a.queue.failed} tasks failed` : "none failed"],
+        ].map(([label, value, note], i) => (
+          <div key={label as string} className="rise min-w-0 rounded-2xl bg-card px-4 py-3.5 shadow-card" style={{ ["--i" as string]: i }}>
+            <p className="text-[0.78125rem] text-faint">{label}</p>
+            <p className="mt-1 text-2xl font-medium tracking-[-0.02em]"><CountUp value={value as number} delay={i * 50} /></p>
+            <p className="mt-0.5 text-xs text-faint">{note}</p>
+          </div>
+        ))}
+      </div>
+      <Card>
+        <CardHeader title="Re-process search data"
+          description={`Rebuilds the search and matching data of ${user?.company?.name ?? "your company"}'s CVs and open jobs. Useful after the super admin changes the search model; scores are refreshed afterwards`}
+          action={<Button variant="outline" size="sm" disabled={!a.ai_configured} onClick={() => setConfirm(true)}><RefreshCw className="h-3.5 w-3.5" /> Re-process</Button>} />
+      </Card>
+      <Dialog open={confirm} onClose={() => setConfirm(false)} title="Re-process every CV?"
+        description="Each CV and open job is queued again; this uses AI credits and can take a while for large companies"
+        footer={<>
+          <Button variant="outline" onClick={() => setConfirm(false)}>Cancel</Button>
+          <Button loading={reembed.isPending} onClick={() => reembed.mutate()}>Queue re-processing</Button>
+        </>}>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Candidates stay searchable while this runs. Only your company's CVs are touched.
+        </p>
+      </Dialog>
     </div>
   );
 }
@@ -1261,35 +1516,6 @@ function NumberField({ id, label, hint, min, max, value, onChange, note }: {
         onChange={(e) => onChange(e.target.value === "" ? Number.NaN : Number(e.target.value))} />
       {invalid ? <p className="mt-1.5 text-xs text-destructive">Enter a whole number from {min} to {max}</p>
         : note && <p className="mt-1.5 text-xs text-faint">{note}</p>}
-    </div>
-  );
-}
-
-/**
- * The settings sections: tabs when all of them fit the page's width, otherwise (phones, tablets, a wide sidebar) one
- * dropdown, so no section is ever hidden off the edge.
- */
-function SectionSwitcher<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[] }) {
-  const box = useRef<HTMLDivElement>(null);
-  const measure = useRef<HTMLDivElement>(null);
-  const [fits, setFits] = useState(true);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const check = () => setFits((measure.current?.scrollWidth ?? 0) <= el.clientWidth);
-    check();
-    const ro = new ResizeObserver(check);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [items.length]);
-  return (
-    <div ref={box} className="relative -mt-3 mb-6 min-w-0">
-      {/* An invisible copy of the tabs, measured to decide (hidden from screen readers and the keyboard) */}
-      <div ref={measure} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 h-0 w-max overflow-hidden">
-        <Tabs value={value} onChange={() => undefined} items={items} />
-      </div>
-      {fits ? <Tabs value={value} onChange={onChange} items={items} />
-        : <Select className="w-full sm:w-72" value={value} onChange={onChange} options={items} aria-label="Settings section" />}
     </div>
   );
 }

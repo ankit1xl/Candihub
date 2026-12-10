@@ -161,7 +161,7 @@ export default function PipelinePage() {
         )}
       />
 
-      <InboxAlert mailboxes={mailboxes} isAdmin={can("super_admin")} />
+      <InboxAlert mailboxes={mailboxes} isAdmin={can("developer")} />
 
       <FetchStrip fetches={fetches} mailboxes={mailboxes} canManage={can("recruiter")} />
 
@@ -309,7 +309,7 @@ function InboxStatus({ mailboxes, interval }: { mailboxes: Mailbox[]; interval: 
 function InboxAlert({ mailboxes, isAdmin }: { mailboxes: Mailbox[]; isAdmin: boolean }) {
   const lines: { tone: "danger" | "warning" | "neutral"; text: string }[] = [];
   if (mailboxes.length === 0) {
-    lines.push({ tone: "neutral", text: isAdmin ? "Connect a Gmail inbox in Settings → Gmail. CVs are then imported every 2 minutes" : "Ask your super admin to connect a Gmail inbox" });
+    lines.push({ tone: "neutral", text: isAdmin ? "Connect a Gmail inbox in Settings → Gmail. CVs are then imported every 2 minutes" : "Ask your company's developer to connect a Gmail inbox" });
   }
   for (const m of mailboxes) {
     const name = mailboxName(m);

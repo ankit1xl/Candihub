@@ -1,4 +1,4 @@
-/* Settings → Rejection e-mails (recruiters and the super admin): switch it on, when, for which scores, the template,
+/* Settings → Rejection e-mails (a company's recruiters and developers): switch it on, when, for which scores, the template,
  * and what is planned and what went out. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -98,7 +98,7 @@ function SettingsForm({ settings: s }: { settings: Settings }) {
             </p>
           )}
           {s.inboxes.length === 0 ? (
-            <InboxNote>No inbox is connected yet. {can("super_admin") ? "Connect one in Settings → Gmail" : "The super admin connects one in Settings → Gmail"}</InboxNote>
+            <InboxNote>No inbox is connected yet. {can("developer") ? "Connect one in Settings → Gmail" : "Your company's developer connects one in Settings → Gmail"}</InboxNote>
           ) : blocked.length > 0 && (
             <InboxNote>
               <span className="block font-medium text-foreground">
@@ -108,9 +108,9 @@ function SettingsForm({ settings: s }: { settings: Settings }) {
                 {blocked.map((i) => <li key={i.id} className="[overflow-wrap:anywhere]"><b className="font-medium">{i.label || i.email}</b>: {i.problem}</li>)}
               </ul>
               <span className="mt-1.5 block">
-                Their rejection e-mails wait until then. {can("super_admin")
+                Their rejection e-mails wait until then. {can("developer")
                   ? <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => navigate("/settings?tab=gmail")}>Open Gmail settings</button>
-                  : "Ask the super admin to reconnect them and allow sending"}
+                  : "Ask your company's developer to reconnect them and allow sending"}
               </span>
             </InboxNote>
           )}

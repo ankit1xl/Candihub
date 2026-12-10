@@ -1007,20 +1007,20 @@ export default function LandingPage() {
 
               <article className="lp-card lp-roles lp-span-12" data-reveal data-live>
                 <div className="lp-card-copy">
-                  <h3>Three roles, one audit log</h3>
+                  <h3>Every company sealed off, every action logged</h3>
                   <p>
-                    One super admin sets the platform up, recruiters work the candidates and read-only users follow
-                    along. Sign-ins, exports and changes are recorded.
+                    Each company's candidates stay with that company. Its developer runs it, recruiters work the
+                    candidates and employees follow along. Sign-ins, exports and changes are recorded.
                   </p>
                   <ul className="lp-role-list">
                     <li>
-                      Super admin <span>settings and accounts</span>
+                      Developer <span>accounts, inboxes and settings</span>
                     </li>
                     <li>
                       Recruiter <span>CVs, jobs and shortlists</span>
                     </li>
                     <li>
-                      User <span>read-only</span>
+                      Employee <span>read-only</span>
                     </li>
                   </ul>
                 </div>
@@ -1112,7 +1112,7 @@ export default function LandingPage() {
                 <Words text="See your candidates ranked" />
               </h2>
               <p className="lp-lede" data-reveal style={v({ "--i": 2 })}>
-                Sign in with the account your super admin created for you.
+                Sign in with the account your company created for you.
               </p>
               <div className="lp-end-cta" data-reveal style={v({ "--i": 3 })}>
                 <Link to={enter.to} className="lp-btn" data-magnetic>

@@ -110,7 +110,7 @@ export default function DashboardPage() {
       {d && !d.ai_configured && (
         <div className="rise mb-5 flex items-start gap-3 rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--warning)_22%,transparent)]">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>AI is not set up yet. New CVs and job descriptions cannot be read until the super admin adds the OpenAI API key in Settings → AI &amp; processing.</p>
+          <p>AI is not set up yet. New CVs and job descriptions cannot be read until the super admin adds the AI key for the platform.</p>
         </div>
       )}
 

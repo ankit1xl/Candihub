@@ -2,10 +2,12 @@
 """Global header, the parts that need no database: search matching and ranking, the results page's parameters,
 the visibility rule, and the notify() helper's checks."""
 
+import types
 from datetime import date
 
 import pytest
 
+from app import tenancy
 from app.services import notifications
 from app.services.search import (
     SCORE_EXACT, SCORE_PREFIX, SCORE_SUB, SCORE_TITLE, SCORE_WORDS, SearchInputError, can_open, clean_query, normalize,
@@ -88,24 +90,38 @@ def test_custom_dates_are_checked():
 
 
 class U:
-    def __init__(self, uid, role):
-        self.id, self.role = uid, role
+    def __init__(self, uid, role, company_id=None):
+        self.id, self.role, self.company_id = uid, role, company_id
 
 
 def test_visibility_rule():
-    admin, rec, viewer = U(1, "super_admin"), U(2, "recruiter"), U(3, "viewer")
-    assert can_open(viewer, [], None)                              # empty roles: everyone
-    assert can_open(admin, ["super_admin"], None) and not can_open(rec, ["super_admin"], None)
-    assert can_open(rec, [], 2) and not can_open(viewer, [], 2)   # owner only...
-    assert can_open(admin, [], 2)                                 # ...or the super admin
+    admin = U(1, "super_admin")
+    rec, emp, dev = U(2, "recruiter", 10), U(3, "employee", 10), U(4, "developer", 10)
+    other = U(5, "recruiter", 20)
+    assert can_open(emp, [], None, 10)                                    # empty roles: the whole company
+    assert not can_open(other, [], None, 10)                              # never another company's document
+    assert not can_open(admin, [], None, 10)                              # the super admin sees no company records
+    assert can_open(admin, ["developer", "super_admin"], None, 10, platform_visible=True)  # ...except accounts
+    assert can_open(dev, ["developer", "super_admin"], None, 10, platform_visible=True)
+    assert not can_open(rec, ["developer", "super_admin"], None, 10, platform_visible=True)
+    assert not can_open(other, ["developer", "super_admin"], None, 10, platform_visible=True)
+    assert can_open(rec, [], 2, 10) and not can_open(emp, [], 2, 10)      # owner only
+    assert not can_open(U(9, "recruiter"), [], None, None)                # no company: nothing
 
 
 class FakeDB:
+    """Enough of a session for notify(): every recipient asked about is a member of company 10."""
+
     def __init__(self):
         self.added = []
+        self.info = {"tenant": tenancy.company(10)}
 
     def add(self, obj):
         self.added.append(obj)
+
+    def execute(self, stmt):
+        ids = stmt.whereclause.right.value if hasattr(stmt.whereclause.right, "value") else []
+        return types.SimpleNamespace(all=lambda: [(i, "recruiter", 10) for i in ids])
 
 
 def test_notify_writes_one_row_per_recipient_and_skips_the_actor():

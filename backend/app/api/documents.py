@@ -8,7 +8,7 @@ from app.api.listing import LIKE_ESCAPE, csv_values, like, search_text
 from app.models import Candidate, CandidateDocument, ProcessingJob
 from app.processing.ingest import ingest_cv_bytes
 from app.processing.text_extraction import render_pdf_page_png
-from app.security import DB, CurrentUser, Recruiter, client_ip
+from app.security import DB, Member, Recruiter, client_ip
 from app.services import rate_limit, settings_service, storage
 from app.services.audit import audit
 from app.services.deletion import delete_document
@@ -53,7 +53,7 @@ def upload(request: Request, user: Recruiter, db: DB, files: list[UploadFile] = 
 
 @router.get("/documents")
 def list_documents(
-    _: CurrentUser, db: DB, status: str | None = Query(None, max_length=300), batch_id: uuid.UUID | None = None,
+    _: Member, db: DB, status: str | None = Query(None, max_length=300), batch_id: uuid.UUID | None = None,
     batch_ids: str | None = Query(None, max_length=4000), pending: bool = False,
     source: str | None = Query(None, pattern="^(upload|email)$"), q: str | None = Query(None, max_length=200),
     limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0),
@@ -106,7 +106,7 @@ def list_documents(
 
 
 @router.get("/documents/{doc_id}")
-def get_document(doc_id: int, _: CurrentUser, db: DB):
+def get_document(doc_id: int, _: Member, db: DB):
     d = db.get(CandidateDocument, doc_id)
     if d is None:
         raise HTTPException(404, "Document not found")
@@ -169,7 +169,7 @@ def download_file(doc_id: int, request: Request, user: Recruiter, db: DB):
 
 
 @router.get("/documents/{doc_id}/pages/{page}")
-def page_image(doc_id: int, page: int, _: CurrentUser, db: DB):
+def page_image(doc_id: int, page: int, _: Member, db: DB):
     d = _source_doc(db, doc_id)
     if not d.original_filename.lower().endswith(".pdf"):
         raise HTTPException(400, "Page previews are available for PDF documents")
@@ -181,7 +181,7 @@ def page_image(doc_id: int, page: int, _: CurrentUser, db: DB):
 
 
 @router.get("/documents/{doc_id}/text")
-def document_text(doc_id: int, _: CurrentUser, db: DB):
+def document_text(doc_id: int, _: Member, db: DB):
     d = _source_doc(db, doc_id)
     return {"pages": d.page_texts or [], "page_count": d.page_count, "is_pdf": d.original_filename.lower().endswith(".pdf"),
             "filename": d.original_filename}

@@ -35,13 +35,25 @@ from app.models import (
     Candidate,
     CandidateDocument,
     CandidateJobScore,
+    Company,
     JobDescription,
     MailAttachment,
     MailConnection,
     MailFetch,
     MailMessage,
 )
-from app.security import DB, CurrentUser, Recruiter, SuperAdmin, get_current_user
+from app import tenancy
+from app.security import (
+    DB,
+    SUPER_ADMIN,
+    CurrentUser,
+    Manager,
+    Member,
+    Recruiter,
+    SuperAdmin,
+    get_current_user,
+    managed_company,
+)
 from app.services import crypto, rate_limit
 from app.services.audit import audit
 
@@ -81,18 +93,22 @@ def mailbox_out(c: MailConnection, imported: int = 0, admin: bool = False) -> di
     }
 
 
-def gmail_out(db, admin: bool) -> dict:
-    """The Google app (credentials only for the super admin) and every connected mailbox."""
+def gmail_out(db, admin: bool, super_admin: bool = False, company=None) -> dict:
+    """The shared Google app (its Client ID only for the super admin, whose platform setting it is) and the mailboxes
+    of the company the session works in (none outside a company). ``admin``: the caller manages these mailboxes."""
     app = get_oauth_client(db)
-    counts = imported_counts(db)
+    in_company = tenancy.company_id(db) is not None
+    counts = imported_counts(db) if in_company else {}
     return {
         "configured": bool(app and app.client_id and app.client_secret_enc),
-        "client_id": app.client_id if (app and admin) else None,
+        "client_id": app.client_id if (app and super_admin) else None,
         "has_client_secret": bool(app and app.client_secret_enc),
         "redirect_uri": gmail.redirect_uri(),
         "poll_interval_seconds": int(POLL_INTERVAL.total_seconds()),
         "max_mailboxes": MAX_MAILBOXES,
-        "mailboxes": [mailbox_out(c, counts.get(c.id, 0), admin) for c in mailboxes(db)],
+        "can_manage": admin,
+        "company": {"id": company.id, "name": company.name} if company is not None else None,
+        "mailboxes": [mailbox_out(c, counts.get(c.id, 0), admin) for c in mailboxes(db)] if in_company else [],
     }
 
 
@@ -125,9 +141,21 @@ def _disconnect(c: MailConnection, message: str) -> None:
     c.status, c.last_error = "not_connected", message
 
 
+def _manage(db, user, company_id: int | None):
+    """The company whose inboxes ``user`` manages here: a developer's own, or the one the super admin chose."""
+    return managed_company(db, user, company_id)
+
+
 @router.get("/gmail")
-def get_gmail(user: CurrentUser, db: DB):
-    return gmail_out(db, user.role == "super_admin")
+def get_gmail(user: CurrentUser, db: DB, company_id: int | None = Query(None, ge=1)):
+    """Members see their company's inboxes; its developers manage them. The super admin manages the shared Google app
+    and, for the company it chooses, that company's inboxes."""
+    if user.role == SUPER_ADMIN:
+        company = managed_company(db, user, company_id) if company_id is not None else None
+        return gmail_out(db, company is not None, super_admin=True, company=company)
+    if company_id is not None and company_id != user.company_id:
+        raise HTTPException(404, "Company not found")
+    return gmail_out(db, user.role == "developer", company=db.get(Company, user.company_id))
 
 
 class CredentialsIn(BaseModel):
@@ -147,17 +175,20 @@ def put_credentials(body: CredentialsIn, admin: SuperAdmin, db: DB):
     if secret:
         app.client_secret_enc = crypto.encrypt(secret)
     if changed:
-        # Every mailbox that signs in with the shared app must be connected again; those with their own app are
-        # not affected.
-        for c in mailboxes(db):
-            if c.refresh_token_enc and not c.client_id:
+        # Every mailbox (in every company) that signs in with the shared app must be connected again; those with
+        # their own app are not affected.
+        with tenancy.scoped(db, tenancy.SYSTEM):
+            for c in db.execute(select(MailConnection).where(MailConnection.refresh_token_enc.is_not(None),
+                                                             MailConnection.client_id.is_(None))).scalars():
                 _disconnect(c, "The Google Client ID changed. Reconnect this mailbox.")
+            db.flush()
     audit(db, admin.id, "gmail.credentials_updated", "mail_oauth_client", 1, {"client_changed": changed})
     db.commit()
-    return gmail_out(db, True)
+    return gmail_out(db, False, super_admin=True)
 
 
 class ConnectIn(BaseModel):
+    company_id: int | None = Field(default=None, ge=1)  # the super admin's choice; a developer's is their own
     mailbox_id: int | None = None  # reconnect this mailbox; empty = add a mailbox
     # Adding a mailbox with its own Google app (instead of the shared one): its Client ID and secret.
     client_id: str | None = Field(default=None, max_length=250)
@@ -165,8 +196,9 @@ class ConnectIn(BaseModel):
 
 
 @router.post("/gmail/connect")
-def connect(admin: SuperAdmin, db: DB, body: ConnectIn | None = None):
+def connect(admin: Manager, db: DB, body: ConnectIn | None = None):
     body = body or ConnectIn()
+    company = _manage(db, admin, body.company_id)
     now = datetime.now(timezone.utc)
     drop_stale_pending(db, STATE_TTL + timedelta(minutes=5))
     own = bool(body.client_id and body.client_id.strip())
@@ -192,16 +224,18 @@ def connect(admin: SuperAdmin, db: DB, body: ConnectIn | None = None):
         raise HTTPException(400, "Save the Google Client ID and Client Secret first")
     db.commit()
     nonce = secrets.token_urlsafe(24)
-    state = jwt.encode({"sub": str(admin.id), "nonce": nonce, "mb": target.id if target else None, "iat": now,
-                        "exp": now + STATE_TTL}, _state_key(), algorithm="HS256")
+    state = jwt.encode({"sub": str(admin.id), "nonce": nonce, "mb": target.id if target else None, "cid": company.id,
+                        "iat": now, "exp": now + STATE_TTL}, _state_key(), algorithm="HS256")
     resp = JSONResponse({"auth_url": gmail.authorization_url(creds[0], state, target.email if target else None)})
     resp.set_cookie(STATE_COOKIE, nonce, httponly=True, secure=get_settings().cookie_secure, samesite="lax",
                     max_age=int(STATE_TTL.total_seconds()), path="/api/pipeline/gmail")
     return resp
 
 
-def _back(outcome: str, message: str | None = None, can_send: bool = True) -> RedirectResponse:
+def _back_to(outcome: str, message: str | None = None, can_send: bool = True, company: int | None = None) -> RedirectResponse:
     params = {"tab": "gmail", "gmail": outcome}
+    if company is not None:
+        params["company"] = str(company)
     if message:
         params["message"] = message[:300]
     if not can_send:
@@ -220,20 +254,27 @@ def callback(request: Request, db: DB, state: str = "", code: str | None = None,
     try:
         user = get_current_user(request, db)
     except HTTPException:
-        return _back("error", "Your session expired. Sign in and connect Gmail again.")
+        return _back_to("error", "Your session expired. Sign in and connect Gmail again.")
     try:
         claims = jwt.decode(state, _state_key(), algorithms=["HS256"])
     except jwt.PyJWTError:
-        return _back("error", "The Google sign-in link expired or is invalid. Try again.")
+        return _back_to("error", "The Google sign-in link expired or is invalid. Try again.")
     cookie = request.cookies.get(STATE_COOKIE)
     if not cookie or not secrets.compare_digest(cookie, str(claims.get("nonce", ""))) or claims.get("sub") != str(user.id):
-        return _back("error", "The Google sign-in did not start from this browser session. Try again.")
-    if user.role != "super_admin":
-        return _back("error", "Only the super admin can connect Gmail.")
+        return _back_to("error", "The Google sign-in did not start from this browser session. Try again.")
+    cid = claims.get("cid")
+    if not isinstance(cid, int) or isinstance(cid, bool):
+        return _back_to("error", "The Google sign-in link expired or is invalid. Try again.")
+    if user.role not in ("developer", SUPER_ADMIN) or (user.role == "developer" and user.company_id != cid):
+        return _back_to("error", "Only the company's developers and the super admin can connect Gmail.", company=cid)
+    company = db.get(Company, cid)
+    if company is None:
+        return _back_to("error", "That company no longer exists.")
+    tenancy.bind(db, tenancy.company(cid))  # the mailbox and its history belong to this company
     wanted = db.get(MailConnection, claims["mb"]) if claims.get("mb") else None
     pending_id = wanted.id if wanted is not None and wanted.status == "pending" else None
     try:
-        return _finish_sign_in(db, user, claims, wanted, code, error)
+        return _finish_sign_in(db, user, claims, wanted, code, error, cid)
     finally:
         if pending_id is not None:
             # A mailbox being added with its own app that did not get its address: nothing is kept.
@@ -245,7 +286,10 @@ def callback(request: Request, db: DB, state: str = "", code: str | None = None,
 
 
 def _finish_sign_in(db, user, claims: dict, wanted: MailConnection | None, code: str | None,
-                    error: str | None) -> RedirectResponse:
+                    error: str | None, company_id: int) -> RedirectResponse:
+    def _back(outcome: str, message: str | None = None, can_send: bool = True) -> RedirectResponse:  # noqa: F811
+        return _back_to(outcome, message, can_send, company_id)
+
     if error:
         return _back("denied" if error == "access_denied" else "error",
                      "Access was not granted." if error == "access_denied" else f"Google returned: {error}")
@@ -279,6 +323,14 @@ def _finish_sign_in(db, user, claims: dict, wanted: MailConnection | None, code:
         gmail.revoke(tokens.refresh_token)
         return _back("error", f"You signed in as {email}, but this mailbox is {wanted.email}. Choose {wanted.email} "
                               "on Google's account screen.")
+    # An address is connected to one company at a time (its CVs belong there). Looked up across companies, but only
+    # whether it exists: nothing of the other company is read.
+    with tenancy.scoped(db, tenancy.SYSTEM):
+        elsewhere = db.execute(select(MailConnection.id).where(
+            MailConnection.email == email, MailConnection.company_id != company_id)).first() is not None
+    if elsewhere:
+        gmail.revoke(tokens.refresh_token)
+        return _back("error", f"{email} is already connected to another company. Remove it there first.")
     existing = db.execute(select(MailConnection).where(MailConnection.email == email)).scalar_one_or_none()
     # A new address adds a mailbox (the pending one, if it was added with its own app); a known address is
     # reconnected, and from now on signs in with the app used here.
@@ -315,7 +367,12 @@ def _finish_sign_in(db, user, claims: dict, wanted: MailConnection | None, code:
                    .values(connection_id=conn.id))
     audit(db, user.id, "gmail.mailbox_added" if added else "gmail.mailbox_reconnected", "mail_connection", conn.id,
           {"email": email, "own_app": bool(conn.client_id), "can_send": conn.can_send})
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # the same address was connected to another company at this very moment
+        db.rollback()
+        gmail.revoke(tokens.refresh_token)
+        return _back("error", f"{email} is already connected elsewhere. Remove it there first.")
     return _back("connected" if added else "reconnected", email, conn.can_send)
 
 
@@ -326,7 +383,8 @@ class MailboxIn(BaseModel):
 
 
 @router.put("/gmail/mailboxes/{mailbox_id}")
-def update_mailbox(mailbox_id: int, body: MailboxIn, admin: SuperAdmin, db: DB):
+def update_mailbox(mailbox_id: int, body: MailboxIn, admin: Manager, db: DB, company_id: int | None = Query(None, ge=1)):
+    _manage(db, admin, company_id)
     conn = _mailbox(db, mailbox_id)
     changes = body.model_dump(exclude_unset=True)
     if "label" in changes:
@@ -359,9 +417,11 @@ class MailboxAppIn(BaseModel):
 
 
 @router.put("/gmail/mailboxes/{mailbox_id}/google-app")
-def put_mailbox_app(mailbox_id: int, body: MailboxAppIn, admin: SuperAdmin, db: DB):
+def put_mailbox_app(mailbox_id: int, body: MailboxAppIn, admin: Manager, db: DB,
+                    company_id: int | None = Query(None, ge=1)):
     """Give one mailbox its own Google app, change it, or move it back to the shared one. Only this mailbox has to
     be reconnected, and only when its Client ID changes."""
+    company = _manage(db, admin, company_id)
     conn = _mailbox(db, mailbox_id)
     shared = get_oauth_client(db)
     shared_id = shared.client_id if shared and shared.client_secret_enc else None
@@ -383,13 +443,14 @@ def put_mailbox_app(mailbox_id: int, body: MailboxAppIn, admin: SuperAdmin, db: 
     audit(db, admin.id, "gmail.mailbox_app_updated", "mail_connection", conn.id,
           {"email": conn.email, "own_app": bool(conn.client_id), "client_changed": changed})
     db.commit()
-    return gmail_out(db, True)
+    return gmail_out(db, True, super_admin=admin.role == SUPER_ADMIN, company=company)
 
 
 @router.delete("/gmail/mailboxes/{mailbox_id}")
-def remove_mailbox(mailbox_id: int, admin: SuperAdmin, db: DB):
+def remove_mailbox(mailbox_id: int, admin: Manager, db: DB, company_id: int | None = Query(None, ge=1)):
     """Stop reading this mailbox and revoke the app's access. CVs already imported stay; its e-mails keep their
     mailbox address, so adding the mailbox again never imports them a second time."""
+    company = _manage(db, admin, company_id)
     conn = _mailbox(db, mailbox_id)
     token = None
     if conn.refresh_token_enc:
@@ -403,7 +464,7 @@ def remove_mailbox(mailbox_id: int, admin: SuperAdmin, db: DB):
     db.commit()
     if token:
         gmail.revoke(token)  # after commit: the app stops using the mailbox even if Google is unreachable
-    return gmail_out(db, True)
+    return gmail_out(db, True, super_admin=admin.role == SUPER_ADMIN, company=company)
 
 
 def _request_check(conns: list[MailConnection]) -> int:
@@ -440,7 +501,7 @@ def check_mailbox(mailbox_id: int, user: Recruiter, db: DB):
 
 # ---------------------------------------------------------------- fetch older CVs
 @router.get("/gmail/mailboxes/{mailbox_id}/fetch-older")
-def fetch_older_info(mailbox_id: int, _: CurrentUser, db: DB):
+def fetch_older_info(mailbox_id: int, _: Member, db: DB):
     """What a fetch of this inbox would read: e-mails from before its start date, and how many of those were
     already checked (they are skipped)."""
     conn = _mailbox(db, mailbox_id)
@@ -589,7 +650,7 @@ def _count(db, q) -> int:
 
 
 @router.get("/summary")
-def summary(_: CurrentUser, db: DB):
+def summary(_: Member, db: DB):
     today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     is_today = MailAttachment.created_at >= today
 
@@ -622,7 +683,7 @@ def summary(_: CurrentUser, db: DB):
 
 
 @router.get("/cvs")
-def list_cvs(_: CurrentUser, db: DB, view: str = Query("received", pattern="^(received|ignored)$"),
+def list_cvs(_: Member, db: DB, view: str = Query("received", pattern="^(received|ignored)$"),
              status: str | None = Query(None, max_length=200), q: str | None = Query(None, max_length=200),
              mailbox: int | None = Query(None, ge=1), limit: int = Query(25, ge=1, le=200), offset: int = Query(0, ge=0)):
     stmt = _cv_query(view, csv_values(status, CV_FILTERS[view], f"status for the {view} view"), q, mailbox)

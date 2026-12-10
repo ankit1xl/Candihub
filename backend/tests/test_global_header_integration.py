@@ -15,7 +15,11 @@ if not os.environ.get("TEST_DATABASE_URL"):
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import select, text  # noqa: E402
 
-from app.db import SessionLocal, engine, session_scope  # noqa: E402
+from app.db import SessionLocal  # noqa: E402
+from app.db import session_scope as session_scope_raw  # noqa: E402
+from tests.dbkit import company_session as session_scope  # noqa: E402
+from app import tenancy  # noqa: E402
+from tests.dbkit import company_id, engine, in_company, member  # noqa: E402
 from app.models import (  # noqa: E402
     AppSetting, Candidate, CandidateDocument, JobDescription, MailConnection, Notification, SearchDocument, User,
 )
@@ -25,6 +29,7 @@ from app.services import notifications, search  # noqa: E402
 H = {"X-Requested-With": "XMLHttpRequest"}
 PW = "correct-horse-42"
 ADMIN, REC, VIEWER = "head.admin@example.com", "rita.recruiter@example.com", "victor.viewer@example.com"
+DEV = "dana.developer@example.com"
 
 
 @pytest.fixture(scope="module")
@@ -37,8 +42,8 @@ def app():
         pass
     with session_scope() as db:
         for email, role, name in ((ADMIN, "super_admin", "Head Admin"), (REC, "recruiter", "Rita Recruiter"),
-                                  (VIEWER, "viewer", "Victor Viewer")):
-            db.add(User(email=email, full_name=name, role=role, is_active=True, password_hash=hash_password(PW)))
+                                  (VIEWER, "employee", "Victor Viewer"), (DEV, "developer", "Dana Developer")):
+            db.add(member(email=email, full_name=name, role=role, is_active=True, password_hash=hash_password(PW)))
     return fastapi_app
 
 
@@ -82,7 +87,7 @@ def add_job(title, status="ready", department=None):
 
 
 def doc(module, ref):
-    with session_scope() as db:
+    with tenancy.use(tenancy.SYSTEM), session_scope_raw() as db:  # every company's index rows
         return db.execute(select(SearchDocument).where(SearchDocument.module == module, SearchDocument.ref_id == ref)).scalar_one_or_none()
 
 
@@ -107,7 +112,7 @@ def test_the_index_follows_every_write(app):
     d = doc("candidates", f"#{cid}")
     assert d.title == "José F. Fernández" and d.status == "Archived"
     # A rolled-back write never reaches the index
-    with SessionLocal() as db:
+    with tenancy.use(tenancy.company(company_id())), SessionLocal() as db:
         db.get(Candidate, cid).full_name = "Never saved"
         db.flush()
         db.rollback()
@@ -127,12 +132,16 @@ def test_jobs_link_to_scores_when_ready(app):
 
 def test_accounts_are_indexed_for_the_super_admin_only(app):
     d = doc("people", f"#{uid(REC)}")
-    assert d is not None and d.roles == ["super_admin"] and d.sub == f"{REC} · Recruiter"
+    assert d is not None and d.roles == ["developer", "super_admin"] and d.sub == f"{REC} · Recruiter"
+    assert d.company_id == company_id() and d.platform_visible
+    sup = doc("people", f"#{uid(ADMIN)}")
+    assert sup.company_id is None and sup.platform_visible
 
 
 def test_backfill_and_reconcile(app):
     # Records written around the ORM (as an old installation would have them) are found after the backfill
     with engine.begin() as conn:
+        in_company(conn)
         cid = conn.execute(text("INSERT INTO candidates (full_name) VALUES ('Backfilled Person') RETURNING id")).scalar_one()
         conn.execute(text("DELETE FROM app_settings WHERE key = :k"), {"k": search.VERSIONS_KEY})
     assert doc("candidates", f"#{cid}") is None
@@ -202,20 +211,29 @@ def test_hidden_records_are_never_rows_or_facet_counts(app):
     add_candidate("Admin Assistant", "Office admin")
     as_rec = signed_in(app, REC).get("/api/search", params={"q": "admin"}).json()
     assert [i["title"] for i in as_rec["items"]] == ["Admin Assistant"]
-    assert as_rec["total"] == 1 and as_rec["withheld"] == 1  # the super admin's account matches "admin"
+    assert as_rec["total"] == 1 and as_rec["withheld"] == 0  # the super admin's account is not even counted
     assert [f["value"] for f in as_rec["facets"]["module"]] == ["candidates"]
     assert all(f["value"] != "Account" for f in as_rec["facets"]["type"])
     # Asking for the hidden module by name changes nothing
     forced = signed_in(app, REC).get("/api/search", params={"q": "admin", "module": "people"}).json()
-    assert forced["total"] == 1 and forced["applied"]["module"] == [] and forced["withheld"] == 1
+    assert forced["total"] == 1 and forced["applied"]["module"] == [] and forced["withheld"] == 0
+    # A colleague's account (developers only) is withheld from the recruiter, and counted as such
+    dana = signed_in(app, REC).get("/api/search", params={"q": "dana"}).json()
+    assert dana["total"] == 0 and dana["withheld"] == 1
+    as_dev = signed_in(app, DEV).get("/api/search", params={"q": "admin"}).json()
+    assert [i["title"] for i in as_dev["items"]] == ["Admin Assistant"]  # the super admin's account is not theirs
+    # The super admin finds accounts, never a company's candidates
     as_admin = signed_in(app, ADMIN).get("/api/search", params={"q": "admin"}).json()
-    assert as_admin["total"] == 2 and as_admin["withheld"] == 0
-    assert {f["value"] for f in as_admin["facets"]["module"]} == {"candidates", "people"}
+    assert [i["title"] for i in as_admin["items"]] == ["Head Admin"]
+    assert {f["value"] for f in as_admin["facets"]["module"]} == {"people"}
+    forced = signed_in(app, ADMIN).get("/api/search", params={"q": "admin", "module": "candidates"}).json()
+    assert forced["items"] == [] or all(i["module"] == "people" for i in forced["items"])
     # The palette and the modules list hide the module too
     pal = signed_in(app, VIEWER).get("/api/search/palette", params={"q": "admin"}).json()
     assert {g["module"] for g in pal["groups"]} == {"candidates"} and pal["total"] == 1
     assert [m["module"] for m in signed_in(app, VIEWER).get("/api/search/modules").json()] == ["candidates", "jobs"]
-    assert [m["module"] for m in signed_in(app, ADMIN).get("/api/search/modules").json()] == ["candidates", "jobs", "people"]
+    assert [m["module"] for m in signed_in(app, DEV).get("/api/search/modules").json()] == ["candidates", "jobs", "people"]
+    assert [m["module"] for m in signed_in(app, ADMIN).get("/api/search/modules").json()] == ["people"]
 
 
 def test_a_facet_ignores_its_own_selection(app):
@@ -329,7 +347,7 @@ def test_notification_endpoints(app):
     assert c.post("/api/notifications/read-all").status_code == 403  # the CSRF header is still required
 
 
-def test_a_failed_cv_notifies_its_uploader_or_the_super_admin(app):
+def test_a_failed_cv_notifies_its_uploader_or_the_developers(app):
     from app.worker.runner import _on_final_failure
 
     with session_scope() as db:
@@ -340,11 +358,12 @@ def test_a_failed_cv_notifies_its_uploader_or_the_super_admin(app):
         db.add_all([mine, mailed])
         db.flush()
         ids = mine.id, mailed.id
-    for d in ids:
-        _on_final_failure({"job_type": "cv_process", "document_id": d, "job_description_id": None}, "Could not read it")
+    with tenancy.use(tenancy.company(company_id())):  # as the worker runs it: inside the job's company
+        for d in ids:
+            _on_final_failure({"job_type": "cv_process", "document_id": d, "job_description_id": None}, "Could not read it")
     with session_scope() as db:
         rows = db.execute(select(Notification.user_id, Notification.kind, Notification.parts, Notification.href)).all()
-    assert sorted((r.user_id, r.parts[0]["text"]) for r in rows) == sorted([(uid(REC), "asha-rao.pdf"), (uid(ADMIN), "from-inbox.pdf")])
+    assert sorted((r.user_id, r.parts[0]["text"]) for r in rows) == sorted([(uid(REC), "asha-rao.pdf"), (uid(DEV), "from-inbox.pdf")])
     assert all(r.kind == "cv_failed" and r.href == "/processing" for r in rows)
 
 
@@ -352,11 +371,12 @@ def test_a_failed_job_updates_the_index(app):
     from app.worker.runner import _on_final_failure
 
     jid = add_job("Broken job", status="processing")
-    _on_final_failure({"job_type": "jd_extract", "document_id": None, "job_description_id": jid}, "boom")
+    with tenancy.use(tenancy.company(company_id())):
+        _on_final_failure({"job_type": "jd_extract", "document_id": None, "job_description_id": jid}, "boom")
     assert doc("jobs", f"#{jid}").status == "Failed"
 
 
-def test_a_disconnected_inbox_notifies_the_super_admin_once(app):
+def test_a_disconnected_inbox_notifies_the_developers_and_the_super_admin_once(app):
     from app.mail.poller import _set_status
 
     with session_scope() as db:
@@ -365,21 +385,24 @@ def test_a_disconnected_inbox_notifies_the_super_admin_once(app):
         db.flush()
         cid = conn.id
     try:
-        _set_status(cid, "reauth_required", "Google sign-in expired")
-        _set_status(cid, "reauth_required", "Still expired")  # every later check: no second notification
-        _set_status(cid, "error", "Gmail timed out")             # transient errors do not notify
+        with tenancy.use(tenancy.company(company_id())):  # as the poller runs it: inside the mailbox's company
+            _set_status(cid, "reauth_required", "Google sign-in expired")
+            _set_status(cid, "reauth_required", "Still expired")  # every later check: no second notification
+            _set_status(cid, "error", "Gmail timed out")             # transient errors do not notify
         with session_scope() as db:
             rows = db.execute(select(Notification.user_id, Notification.kind, Notification.parts)).all()
-        assert [(r.user_id, r.kind) for r in rows] == [(uid(ADMIN), "inbox_attention")]
-        assert rows[0].parts[1] == {"text": "hr@example.com", "bold": True}
+        assert sorted((r.user_id, r.kind) for r in rows) == sorted([(uid(ADMIN), "inbox_attention"),
+                                                                     (uid(DEV), "inbox_attention")])
+        assert all({"text": "hr@example.com", "bold": True} in r.parts for r in rows)
     finally:
         with engine.begin() as c:
             c.execute(text("DELETE FROM mail_connections WHERE id = :i"), {"i": cid})
 
 
-def test_new_cvs_and_duplicates_notify_recruiters_and_the_super_admin(app):
+def test_new_cvs_and_duplicates_notify_recruiters_and_developers(app):
     with session_scope() as db:
         staff = notifications.staff_ids(db)
-    assert sorted(staff) == sorted([uid(ADMIN), uid(REC)])  # never the read-only user
+    assert sorted(staff) == sorted([uid(DEV), uid(REC)])  # never the read-only user, never the super admin
     with session_scope() as db:
-        assert sorted(notifications.admin_ids(db)) == [uid(ADMIN)]
+        assert sorted(notifications.admin_ids(db)) == [uid(DEV)]
+        assert sorted(notifications.admin_ids(db, include_super_admin=True)) == sorted([uid(DEV), uid(ADMIN)])

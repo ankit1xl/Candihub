@@ -14,13 +14,14 @@ from app.models import (
     CandidateSkill,
     IdentityMatch,
     JobDescription,
+    JobRequirement,
     MatchResult,
     MatchRun,
     Skill,
 )
 from app.processing.cv_schema import digits
 from app.processing.skills import canonical_name, comparison_key
-from app.security import DB, CurrentUser, Recruiter, client_ip
+from app.security import DB, Member, Recruiter, client_ip
 from app.services.audit import audit
 from app.services.deletion import delete_candidate
 from app.services.identity import merge_candidates
@@ -41,7 +42,7 @@ def candidate_row(c: Candidate, skills: list[str], doc: CandidateDocument | None
 
 @router.get("/candidates")
 def list_candidates(
-    _: CurrentUser, db: DB, q: str | None = Query(None, max_length=200), skill: str | None = Query(None, max_length=400),
+    _: Member, db: DB, q: str | None = Query(None, max_length=200), skill: str | None = Query(None, max_length=400),
     min_experience_months: int | None = Query(None, ge=0), status: str = "active",
     sort: str = Query("recent", pattern="^(recent|name|experience)$"),
     limit: int = Query(25, ge=1, le=200), offset: int = Query(0, ge=0),
@@ -83,7 +84,7 @@ def list_candidates(
 
 
 @router.get("/candidates/{cid}")
-def get_candidate(cid: int, request: Request, user: CurrentUser, db: DB):
+def get_candidate(cid: int, request: Request, user: Member, db: DB):
     c = db.get(Candidate, cid)
     if c is None:
         raise HTTPException(404, "Candidate not found")
@@ -184,7 +185,7 @@ def _summary_out(state: dict) -> dict:
 
 
 @router.get("/candidates/{cid}/ai-summary")
-def get_ai_summary(cid: int, _: CurrentUser, db: DB):
+def get_ai_summary(cid: int, _: Member, db: DB):
     """The saved AI summary (or null), whether it still matches the profile, and whether one can be written."""
     try:
         return _summary_out(ai_summary.state(db, cid))
@@ -223,7 +224,7 @@ def remove_candidate(cid: int, admin: Recruiter, db: DB):
 
 # ---------------------------------------------------------------- identity suggestions
 @router.get("/identity-matches")
-def list_identity_matches(_: CurrentUser, db: DB, status: str = Query("pending", pattern="^(pending|merged|dismissed)$"),
+def list_identity_matches(_: Member, db: DB, status: str = Query("pending", pattern="^(pending|merged|dismissed)$"),
                           limit: int = Query(10, ge=1, le=100), offset: int = Query(0, ge=0)):
     stmt = select(IdentityMatch).where(IdentityMatch.status == status)
     total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
@@ -276,6 +277,14 @@ def dismiss_identity(mid: int, user: Recruiter, db: DB):
 
 
 @router.get("/skills/suggest")
-def suggest_skills(_: CurrentUser, db: DB, q: str = Query(..., min_length=1, max_length=80)):
-    rows = db.execute(select(Skill.name).where(Skill.name.ilike(f"%{q}%")).order_by(func.length(Skill.name), Skill.name).limit(15))
+def suggest_skills(_: Member, db: DB, q: str = Query(..., min_length=1, max_length=80)):
+    """Skill names already used by this company's candidates or jobs (the skill list itself is shared by every
+    company, so it is filtered through the company's own rows, which row-level security limits to the caller's)."""
+    term = search_text(q)
+    if not term:
+        return []
+    used = or_(exists().where(CandidateSkill.skill_id == Skill.id),
+               exists().where(JobRequirement.skill_id == Skill.id))
+    rows = db.execute(select(Skill.name).where(Skill.name.ilike(like(term), escape=LIKE_ESCAPE), used)
+                      .order_by(func.length(Skill.name), Skill.name).limit(15))
     return [r[0] for r in rows]

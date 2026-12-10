@@ -42,12 +42,14 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
+from app import tenancy
 from app.db import engine, session_scope
 from app.mail import gmail
 from app.mail import poller
 from app.matching import config as C
 from app.models import (
-    AppSetting,
+    Company,
+    CompanySetting,
     Candidate,
     CandidateDocument,
     CandidateJobScore,
@@ -128,11 +130,22 @@ def now() -> datetime:
 
 
 # ---------------------------------------------------------------- settings
+def _company_id(db: Session) -> int:
+    cid = tenancy.company_id(db)
+    if cid is None:
+        raise RuntimeError("Rejection e-mails are set up per company")
+    return cid
+
+
 def load(db: Session) -> dict[str, Any]:
-    row = db.get(AppSetting, ROW)
+    """The company's settings. The company name in the template defaults to the company's own name."""
+    cid = _company_id(db)
+    row = db.get(CompanySetting, (cid, ROW))
     out = dict(DEFAULTS)
     if row is not None and isinstance(row.value, dict):
         out.update({k: v for k, v in row.value.items() if k in DEFAULTS})
+    if not out.get("company"):
+        out["company"] = db.execute(select(Company.name).where(Company.id == cid)).scalar_one_or_none() or ""
     return out
 
 
@@ -203,9 +216,9 @@ def save(db: Session, raw: dict[str, Any], user_id: int | None) -> tuple[dict[st
     current = load(db)
     value = clean(raw, current)
     changed = [k for k in DEFAULTS if value.get(k) != current.get(k) and k != "enabled_since"]
-    stmt = insert(AppSetting).values(key=ROW, value=value, updated_by=user_id)
-    db.execute(stmt.on_conflict_do_update(index_elements=["key"], set_={"value": value, "updated_by": user_id,
-                                                                        "updated_at": func.now()}))
+    stmt = insert(CompanySetting).values(company_id=_company_id(db), key=ROW, value=value, updated_by=user_id)
+    db.execute(stmt.on_conflict_do_update(index_elements=["company_id", "key"],
+                                          set_={"value": value, "updated_by": user_id, "updated_at": func.now()}))
     return value, changed
 
 
@@ -559,13 +572,24 @@ def run_due(force: bool = False) -> bool:
         if not got:
             return False
         try:
-            busy = _pass()
+            busy = False
+            for company_id in _active_companies():
+                with tenancy.use(tenancy.company(company_id)):  # each company's e-mails, settings and inboxes
+                    try:
+                        busy = _pass() or busy
+                    except Exception:  # noqa: BLE001 - one company's problem must not hold up the others
+                        log.exception("rejection e-mails of company %s failed", company_id)
         finally:
             lock_conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": LOCK_KEY})
             lock_conn.commit()
     if busy:
         _last_pass = 0.0
     return busy
+
+
+def _active_companies() -> list[int]:
+    with session_scope() as db:
+        return list(db.execute(select(Company.id).where(Company.is_active.is_(True)).order_by(Company.id)).scalars())
 
 
 def _recover_stale() -> None:
@@ -768,10 +792,11 @@ def _not_allowed(connection_id: int, message: str) -> None:
         if conn is None:
             return
         if conn.can_send:  # once, when it is found out
-            notifications.notify(db, notifications.admin_ids(db), "inbox_attention", [
+            notifications.notify(db, notifications.admin_ids(db, include_super_admin=True), "inbox_attention", [
                 notifications.part("The inbox "), notifications.part(conn.email or "for CVs", bold=True),
-                notifications.part(" cannot send rejection e-mails. Reconnect it in Settings → Gmail and allow sending"),
-            ], "/settings?tab=gmail")
+                notifications.part(f" of {notifications.company_name(db) or 'your company'} cannot send rejection "
+                                   "e-mails. Reconnect it in Settings → Gmail and allow sending"),
+            ], f"/settings?tab=gmail&company={conn.company_id}")
         conn.can_send = False
         log.warning("inbox %s: %s", conn.email, message)
 

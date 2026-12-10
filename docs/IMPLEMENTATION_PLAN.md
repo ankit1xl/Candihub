@@ -36,12 +36,52 @@ AI-powered ATS. The guiding principle is unchanged from the brief:
 | Backend | **Python 3 + FastAPI**, SQLAlchemy 2 + psycopg 3 | Best ecosystem for PDF/DOCX/OCR and AI; typed request/response models. |
 | Background processing | **PostgreSQL-backed job queue** (`processing_jobs`, `SELECT … FOR UPDATE SKIP LOCKED`) consumed by worker threads | No Redis/Celery to operate. Jobs survive restarts, support retries with exponential back-off and stale-lock recovery. Workers can run inside the API process (default) or as a separate process (`python -m app.worker`). |
 | Schema management | Plain, numbered SQL migrations applied at start-up (`schema_migrations` table) | pgvector, HNSW partial indexes and `tsvector` DDL are expressed directly; no hidden magic. |
-| Auth | Email + password (bcrypt), signed JWT in an **httpOnly, SameSite=Lax cookie**, plus a required `X-Requested-With` header on mutating requests (CSRF defence). Roles: one `super_admin` (platform settings and accounts; a partial unique index allows only one), `recruiter` (day-to-day work incl. deletions) and `viewer` (shown as "User", read-only). Every mutating endpoint requires recruiter or super admin; settings, users, audit log, Gmail setup and the platform overview require super admin (`tests/test_roles_integration.py` walks every route). | Keeps tokens out of JavaScript; simple RBAC. |
+| Auth | Email + password (bcrypt), signed JWT in an **httpOnly, SameSite=Lax cookie** carrying the role and company (a mismatch with the account answers 401, so a role change applies at once), plus a required `X-Requested-With` header on mutating requests (CSRF defence). Roles: one `super_admin` (no company: companies, platform settings, accounts; a partial unique index allows only one), and inside a company `developer` (runs the company: accounts, inboxes, audit log), `recruiter` (day-to-day work incl. deletions) and `employee` (read-only; was `viewer`). `tests/test_roles_integration.py` walks every route for all four roles. | Keeps tokens out of JavaScript; simple RBAC. |
+| Multi-company | One installation hosts several companies (section 1a). | Each company's hiring data must stay its own, also from the platform operator. |
 | AI provider | OpenAI-compatible client with configurable `base_url` and models | Works with OpenAI, Azure-compatible gateways or local OpenAI-compatible servers. One provider interface (`extract_structured`, `embed`, `ocr_image`). |
 | Embeddings | `text-embedding-3-small`, 1536 dimensions (configurable before first migration) | Model + dimensions stored on every embedding row; searches only compare vectors of the active model. |
 | OCR | `auto`: Tesseract (via PyMuPDF) if installed, otherwise a vision-capable model transcribes rendered page images | Works on a machine without Tesseract. |
 | File storage | Private directory outside any web root, content-addressed by SHA-256 | Files are served only through authenticated endpoints; PDFs are previewed as server-rendered page images. |
 | Frontend | Vite + React + TypeScript + Tailwind CSS v4, TanStack Query, React Router, shadcn-style components written in-repo | Avoids heavy UI dependencies while matching the shadcn look. |
+
+---
+
+## 1a. Companies and isolation (migration 015)
+
+**Model.** `companies` (name unique case-insensitively, slug, `is_active`). Every company table (candidates and all
+their children, documents, identity matches, jobs and requirements, embeddings, match runs and results, shortlists,
+processing jobs, scores, mail connections/messages/attachments/fetches/rejections, search documents, company
+settings) has `company_id BIGINT NOT NULL` with `DEFAULT app_company_id()` and an `ON DELETE CASCADE` foreign key.
+Child tables reference their parent with a composite key `(company_id, parent_id)`, so a row can never point into
+another company. `users.company_id` is NULL only for the super admin (or a former super admin, switched off);
+`audit_logs.company_id` NULL is a platform event; `export_artefacts` carry their owner's company. These three are
+scoped in the API because sign-in looks a user up before any company is known.
+
+**Row-level security.** Each company table has `ENABLE` + `FORCE ROW LEVEL SECURITY` and one policy,
+`company_id = app_company_id() OR app_scope() = 'system'`, for reading and writing. The functions read the
+transaction-local settings `app.company_id` and `app.scope`; with neither set a table shows no rows and accepts no
+inserts (fail closed). The API runs as `candihub_app` (`NOLOGIN NOBYPASSRLS`, `SET ROLE` on every pooled connection),
+so the policies hold even when the login user is a superuser. Migrations and tests use the owner's connection.
+
+**Tenancy in code** (`app/tenancy.py`). A session carries its tenant in `session.info`: a company, `PLATFORM` (the
+super admin: sees no company rows) or `SYSTEM` (narrow cross-company work). The settings are re-applied after every
+`BEGIN`, so commits inside a request keep the scope. Request dependencies set the caller's company; the worker,
+the Gmail poller, fetching older CVs, rejection e-mails and nightly maintenance list due work under `SYSTEM` and
+then handle each item under its own company, so de-duplication, identity matching and automatic scoring are
+company-local by construction (the same CV sent to two companies is processed in both). Stored files live under
+`{kind}/c{company_id}/...`. The super admin's company totals (`app/services/companies.counts`) are aggregate
+queries grouped by company and never return a row.
+
+**Life cycle.** Switching a company off makes its users' next request answer 401 and their sign-in 403, and its
+inboxes stop polling. Deleting it (the super admin types the name) cascades through every company table, removes its
+accounts and its stored files after the commit, and is recorded in the platform audit log with the totals removed.
+
+**Existing data.** Migration 015 creates **1XL Infra**, moves every existing row and every account except the super
+admin into it, renames `viewer` to `employee`, and moves the rejection-e-mail settings into the company's settings.
+
+**Tests.** `tests/test_companies_integration.py` (RLS as `candihub_app`, cross-company 404s, search, exports, skill
+suggestions, artefacts, the same CV in two companies, totals without records, switching off, deleting) and the
+four-role route walk in `tests/test_roles_integration.py`.
 
 ---
 

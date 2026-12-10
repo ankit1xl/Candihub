@@ -238,7 +238,7 @@ export default function SearchPage() {
             <div role="status" className="mb-3 flex items-start gap-2.5 rounded-xl bg-sunken px-3.5 py-2.5 text-[0.8125rem] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
               <Lock className="mt-0.5 h-4 w-4 shrink-0 text-faint" />
               <span>
-                {first.withheld} more record{first.withheld === 1 ? " matches" : "s match"} but {first.withheld === 1 ? "is" : "are"} hidden by your role ({roleLabel(user?.role)}). Ask your super admin if you need {first.withheld === 1 ? "it" : "them"}.
+                {first.withheld} more record{first.withheld === 1 ? " matches" : "s match"} but {first.withheld === 1 ? "is" : "are"} hidden by your role ({roleLabel(user?.role)}). Ask your company's developer if you need {first.withheld === 1 ? "it" : "them"}.
               </span>
             </div>
           )}

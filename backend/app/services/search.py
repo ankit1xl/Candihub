@@ -7,9 +7,11 @@
 * **Fixed ranking**, not a tuned score: 1000 the reference or title equals the query, 500 starts with it, 200 the
   title contains it, 100 the context line contains it, 80 several words that all appear. Ties go to the newest.
   Queries and fields are normalised (trimmed, lower-cased, accents removed), so "jose" finds "José".
-* **Permission on the index, not on the screen.** A document is visible when the caller's role is in ``roles``
-  (empty = everyone), and, when ``owner_id`` is set, the caller owns it or is the super admin. Hidden documents are
-  never returned, never counted in a facet or a total; only ``withheld`` reveals them, as a bare number.
+* **Permission on the index, not on the screen.** Every document belongs to a company (row-level security: other
+  companies' documents do not exist for the caller, not even as a count). Within it, a document is visible when the
+  caller's role is in ``roles`` (empty = everyone) and, when ``owner_id`` is set, the caller owns it. Account entries
+  are also ``platform_visible``: the super admin, who sees no company's records, finds every account. Hidden documents
+  are never returned, never counted in a facet or a total; only ``withheld`` reveals them, as a bare number.
 * **Fresh.** After any commit that created, changed or deleted a tracked record, its document is rewritten (or
   removed) from the committed data, so a rolled-back write never appears. On start-up the index is filled for
   modules that are empty or whose provider changed (``backfill_if_needed``), and every night at 02:00
@@ -30,6 +32,7 @@ from sqlalchemy import and_, any_, case, delete, event, false, func, literal, or
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app import tenancy
 from app.db import SessionLocal
 from app.models import AppSetting, Candidate, JobDescription, SearchDocument, User
 
@@ -121,17 +124,29 @@ def _match_clause(q_norm: str):
 
 
 def _visible_expr(user: User):
-    is_admin = user.role == "super_admin"
     role_ok = or_(func.cardinality(D.roles) == 0, literal(user.role) == any_(D.roles))
-    owner_ok = or_(D.owner_id.is_(None), D.owner_id == user.id, true() if is_admin else false())
-    return and_(role_ok, owner_ok)
+    owner_ok = or_(D.owner_id.is_(None), D.owner_id == user.id)
+    # Row-level security already hides other companies; the same rule is stated here so it holds on its own.
+    if user.role == "super_admin":
+        company_ok = D.platform_visible.is_(True)
+    elif user.company_id is not None:
+        company_ok = D.company_id == user.company_id
+    else:
+        company_ok = false()
+    return and_(role_ok, owner_ok, company_ok)
 
 
-def can_open(user: User, doc_roles: list[str], owner_id: int | None) -> bool:
+def can_open(user: User, doc_roles: list[str], owner_id: int | None, company_id: int | None = None,
+             platform_visible: bool = False) -> bool:
     """The visibility rule in Python (tests use it to check the SQL)."""
     if doc_roles and user.role not in doc_roles:
         return False
-    return owner_id is None or owner_id == user.id or user.role == "super_admin"
+    if user.role == "super_admin":
+        if not platform_visible:
+            return False
+    elif user.company_id is None or company_id != user.company_id:
+        return False
+    return owner_id is None or owner_id == user.id
 
 
 # ---------------------------------------------------------------- providers
@@ -175,6 +190,7 @@ def _candidate_doc(c: Candidate) -> dict:
         "type": "Candidate", "ref_id": _ref(c.id), "title": (c.full_name or "").strip() or f"Candidate #{c.id}",
         "sub": _join(c.current_title, c.location, c.email), "status": "Archived" if c.status == "archived" else "Active",
         "date": c.updated_at or c.created_at, "href": f"/candidates/{c.id}", "owner_id": None, "roles": [],
+        "company_id": c.company_id,
     }
 
 
@@ -187,11 +203,12 @@ def _job_doc(j: JobDescription) -> dict:
         "type": "Job", "ref_id": _ref(j.id), "title": (j.title or "").strip() or f"Job #{j.id}",
         "sub": _join(j.department, j.location), "status": JOB_STATUS.get(j.status, j.status.replace("_", " ").capitalize()),
         "date": j.updated_at or j.created_at, "href": f"/jobs/{j.id}/match" if j.status == "ready" else f"/jobs/{j.id}",
-        "owner_id": None, "roles": [],
+        "owner_id": None, "roles": [], "company_id": j.company_id,
     }
 
 
-ROLE_LABEL = {"super_admin": "Super admin", "recruiter": "Recruiter", "viewer": "User"}
+ROLE_LABEL = {"super_admin": "Super admin", "developer": "Developer", "recruiter": "Recruiter", "employee": "Employee"}
+COMPANY_ROLES = ("employee", "recruiter", "developer")
 
 
 def _user_doc(u: User) -> dict:
@@ -199,25 +216,27 @@ def _user_doc(u: User) -> dict:
         "type": "Account", "ref_id": _ref(u.id), "title": (u.full_name or "").strip() or u.email,
         "sub": _join(u.email, ROLE_LABEL.get(u.role, u.role)), "status": "Active" if u.is_active else "Deactivated",
         "date": u.last_login_at or u.created_at, "href": "/settings?tab=users", "owner_id": None,
-        "roles": ["super_admin"],  # accounts are managed by the super admin; everyone else sees only a count
+        # Accounts are managed by the company's developers (their own company's) and the super admin (all of them);
+        # everyone else sees only a count.
+        "roles": ["developer", "super_admin"], "company_id": u.company_id, "platform_visible": True,
     }
 
 
 register_search_provider(Provider(
-    module="candidates", label="Candidates", icon="users", types=("Candidate",), version=1, model=Candidate,
-    to_document=_candidate_doc, order=1,
+    module="candidates", label="Candidates", icon="users", types=("Candidate",), version=2, model=Candidate,
+    to_document=_candidate_doc, can_view=lambda u: u.role in COMPANY_ROLES, order=1,
     changed_since=lambda db, at: db.execute(select(Candidate).where(
         or_(Candidate.updated_at >= at, Candidate.last_activity_at >= at, Candidate.created_at >= at))).scalars(),
 ))
 register_search_provider(Provider(
-    module="jobs", label="Jobs", icon="briefcase", types=("Job",), version=1, model=JobDescription,
-    to_document=_job_doc, order=2,
+    module="jobs", label="Jobs", icon="briefcase", types=("Job",), version=2, model=JobDescription,
+    to_document=_job_doc, can_view=lambda u: u.role in COMPANY_ROLES, order=2,
     changed_since=lambda db, at: db.execute(select(JobDescription).where(
         or_(JobDescription.updated_at >= at, JobDescription.created_at >= at))).scalars(),
 ))
 register_search_provider(Provider(
-    module="people", label="People", icon="user-cog", types=("Account",), version=1, model=User,
-    to_document=_user_doc, can_view=lambda u: u.role == "super_admin", order=3,
+    module="people", label="People", icon="user-cog", types=("Account",), version=2, model=User,
+    to_document=_user_doc, can_view=lambda u: u.role in ("developer", "super_admin"), order=3,
     changed_since=lambda db, at: db.execute(select(User)).scalars(),  # few rows and no updated_at: all of them
 ))
 
@@ -228,7 +247,8 @@ def _row(module: str, doc: dict) -> dict:
         "module": module, "type": doc["type"], "ref_id": doc["ref_id"], "title": doc["title"][:500],
         "sub": (doc.get("sub") or "")[:500], "status": doc.get("status") or "",
         "date": doc.get("date") or datetime.now(timezone.utc), "href": doc["href"], "owner_id": doc.get("owner_id"),
-        "roles": list(doc.get("roles") or []), "title_norm": normalize(doc["title"])[:500],
+        "roles": list(doc.get("roles") or []), "company_id": doc.get("company_id"),
+        "platform_visible": bool(doc.get("platform_visible")), "title_norm": normalize(doc["title"])[:500],
         "sub_norm": normalize(doc.get("sub"))[:500], "ref_norm": normalize(ref_query(doc["ref_id"])),
     }
 
@@ -242,7 +262,8 @@ def upsert(db: Session, module: str, docs: Iterable[dict]) -> int:
         db.execute(stmt.on_conflict_do_update(
             index_elements=[D.module, D.ref_id],
             set_={c: stmt.excluded[c] for c in ("type", "title", "sub", "status", "date", "href", "owner_id", "roles",
-                                                 "title_norm", "sub_norm", "ref_norm")} | {"updated_at": func.now()},
+                                                 "company_id", "platform_visible", "title_norm", "sub_norm",
+                                                 "ref_norm")} | {"updated_at": func.now()},
         ))
     return len(rows)
 
@@ -262,7 +283,9 @@ def refresh(pending: Iterable[tuple[str, int]]) -> None:
     if not by_module:
         return
     try:
+        # The ids come from the committing session's own writes; each document is rewritten with its record's company.
         with SessionLocal() as db:
+            tenancy.bind(db, tenancy.SYSTEM)
             for module, ids in by_module.items():
                 p = PROVIDERS[module]
                 found = db.execute(select(p.model).where(p.model.id.in_(ids))).scalars().all()
@@ -326,7 +349,14 @@ def _rebuild_module(db: Session, p: Provider) -> int:
 
 
 def backfill_if_needed(db: Session) -> dict[str, int]:
-    """search-backfill: fill every module whose index is empty while it has records, or whose provider changed."""
+    """search-backfill: fill every module whose index is empty while it has records, or whose provider changed.
+
+    Runs across every company (``SYSTEM`` scope), whatever the session's own tenant is."""
+    with tenancy.scoped(db, tenancy.SYSTEM):
+        return _backfill(db)
+
+
+def _backfill(db: Session) -> dict[str, int]:
     setting = db.get(AppSetting, VERSIONS_KEY)
     versions = dict(setting.value) if setting and isinstance(setting.value, dict) else {}
     done: dict[str, int] = {}
@@ -346,7 +376,14 @@ def backfill_if_needed(db: Session) -> dict[str, int]:
 
 
 def reconcile(db: Session, now: datetime | None = None) -> dict[str, int]:
-    """search-reconcile: re-write records changed in the last 25 hours and drop documents whose record is gone."""
+    """search-reconcile: re-write records changed in the last 25 hours and drop documents whose record is gone.
+
+    Runs across every company (``SYSTEM`` scope), whatever the session's own tenant is."""
+    with tenancy.scoped(db, tenancy.SYSTEM):
+        return _reconcile(db, now)
+
+
+def _reconcile(db: Session, now: datetime | None = None) -> dict[str, int]:
     since = (now or datetime.now(timezone.utc)) - timedelta(hours=25)
     out: dict[str, int] = {}
     for p in PROVIDERS.values():
@@ -371,6 +408,7 @@ def reconcile_nightly(now_local: datetime | None = None) -> bool:
     if _reconciled_on == today and now_local is None:
         return False
     with SessionLocal() as db:
+        tenancy.bind(db, tenancy.SYSTEM)  # every company's index rows are rewritten from their own records
         got = db.execute(text("SELECT pg_try_advisory_xact_lock(:a, :b)"),
                          {"a": RECONCILE_LOCK[0], "b": RECONCILE_LOCK[1]}).scalar()
         if not got:

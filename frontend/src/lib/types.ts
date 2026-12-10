@@ -1,16 +1,40 @@
-/** "viewer" is shown as "User" (read-only). There is exactly one super admin. */
-export type Role = "super_admin" | "recruiter" | "viewer";
+/**
+ * The super admin runs the platform (exactly one, in no company, sees counts only). Inside a company: developers run
+ * it (accounts, inboxes, AI status), recruiters work the candidates and employees read along.
+ */
+export type Role = "super_admin" | "developer" | "recruiter" | "employee";
+export type CompanyRole = Exclude<Role, "super_admin">;
+
+export interface CompanyRef {
+  id: number;
+  name: string;
+  /** Changes with every new logo; null when the company has none. */
+  logo_url: string | null;
+}
 
 export interface User {
   id: number;
   email: string;
   full_name: string;
   role: Role;
+  /** The company the account belongs to; null for the super admin. */
+  company_id: number | null;
+  company: CompanyRef | null;
   is_active: boolean;
   created_at: string;
   last_login_at: string | null;
   /** The super admin's sign-in comes from SUPER_ADMIN_* in the server's environment (.env). */
   managed_by_env?: boolean;
+  /** Who the account really is: differs from `role` only in the super admin's read-only company view. */
+  real_role?: Role;
+  /** The super admin's read-only company view: the account then acts as that company's employee (read-only). */
+  viewing?: CompanyView | null;
+}
+
+export interface CompanyView {
+  company: { id: number; name: string; logo_url: string | null; is_active: boolean };
+  /** When the view started (ISO time). */
+  since: string | null;
 }
 
 export type DocStatus =
@@ -312,7 +336,7 @@ export interface Mailbox {
   label: string | null;
   /** Signs in with its own Google app (Client ID) instead of the shared one. */
   own_app: boolean;
-  /** Its own Client ID; only for the super admin. */
+  /** Its own Client ID; only for those who manage the inboxes (the developer, the super admin). */
   client_id: string | null;
   status: GmailStatus;
   /** Has a working sign-in (not waiting to be reconnected). */
@@ -340,6 +364,10 @@ export interface GmailState {
   redirect_uri: string;
   poll_interval_seconds: number;
   max_mailboxes: number;
+  /** The caller connects, edits and removes these mailboxes (the company's developers, the super admin). */
+  can_manage: boolean;
+  /** Whose mailboxes these are; null for the super admin until a company is picked. */
+  company: CompanyRef | null;
   mailboxes: Mailbox[];
 }
 
@@ -462,4 +490,49 @@ export interface AISummaryState {
   available: boolean;
   /** Why a summary cannot be written, when it cannot. */
   reason: string | null;
+}
+
+/** Numbers only: the super admin sees how much a company holds, never what. */
+export interface CompanyCounts {
+  documents: { received: number; evaluated: number; evaluated_upload: number; evaluated_email: number; duplicates: number;
+    failed: number; pending: number; not_cv: number; evaluated_last_30_days: number };
+  candidates: { active: number; archived: number };
+  jobs: { open: number; total: number; archived: number };
+  scores: { computed: number; strong: number };
+  users: Record<CompanyRole, { active: number; inactive: number }>;
+  mailboxes: { total: number; connected: number; emails_checked: number; last_success_at: string | null };
+}
+
+/** A company's profile: everything but the region is optional. */
+export interface CompanyProfile {
+  /** ISO country code, e.g. "AE"; the currency follows from it. */
+  region: string;
+  legal_name: string | null;
+  website: string | null;
+  support_email: string | null;
+  support_phone: string | null;
+  office_address: string | null;
+  vat_number: string | null;
+  /** "#1a3330" */
+  brand_color: string | null;
+  tagline: string | null;
+}
+
+export interface Company extends CompanyProfile {
+  id: number;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  country: string;
+  currency: string;
+  logo_url: string | null;
+  counts: CompanyCounts;
+}
+
+export interface Region {
+  code: string;
+  country: string;
+  currency: string;
 }

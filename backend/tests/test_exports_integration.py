@@ -15,7 +15,8 @@ if not os.environ.get("TEST_DATABASE_URL"):
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import select, text  # noqa: E402
 
-from app.db import engine, session_scope  # noqa: E402
+from tests.dbkit import company_session as session_scope  # noqa: E402
+from tests.dbkit import engine, member  # noqa: E402
 from app.models import AuditLog, Candidate, CandidateSkill, ExportArtefact, Notification, Skill, User  # noqa: E402
 from app.security import hash_password  # noqa: E402
 from app.services import exports, storage  # noqa: E402
@@ -23,6 +24,7 @@ from app.services import exports, storage  # noqa: E402
 H = {"X-Requested-With": "XMLHttpRequest"}
 PW = "correct-horse-42"
 ADMIN, REC, VIEWER = "ada.admin@example.com", "rex.recruiter@example.com", "val.viewer@example.com"
+DEV = "dev.developer@example.com"
 ALL_COLS = ["id", "name", "email", "phone", "location", "current_title", "experience_years", "skills", "status", "cv_status",
             "uploaded_at", "updated_at"]
 
@@ -37,8 +39,8 @@ def app():
         pass
     with session_scope() as db:
         for email, role, name in ((ADMIN, "super_admin", "Ada Admin"), (REC, "recruiter", "Rex Recruiter"),
-                                  (VIEWER, "viewer", "Val Viewer")):
-            db.add(User(email=email, full_name=name, role=role, is_active=True, password_hash=hash_password(PW)))
+                                  (VIEWER, "employee", "Val Viewer"), (DEV, "developer", "Dee Developer")):
+            db.add(member(email=email, full_name=name, role=role, is_active=True, password_hash=hash_password(PW)))
         skills = [Skill(name=f"Skill {i:02d}", normalized_key=f"skill-{i:02d}", slug=f"skill-{i:02d}") for i in range(15)]
         db.add_all(skills)
         db.flush()
@@ -82,10 +84,17 @@ def test_sources_follow_the_role(app):
     assert [c["key"] for c in meta["columns"]] == ALL_COLS and not any(c["locked"] for c in meta["columns"])
     for key in ("users", "audit-log", "nope"):
         assert v.get(f"/api/exports/sources/{key}").status_code == 404  # not "forbidden": nothing to see here
-    a = signed_in(app, ADMIN)
+    d = signed_in(app, DEV)
     for key in ("candidates", "jobs", "pipeline", "documents", "processing", "users", "audit-log"):
+        assert d.get(f"/api/exports/sources/{key}").status_code == 200, key
+    assert d.get("/api/exports/sources/candidates", params={"status": "sideways"}).status_code == 422
+    # The super admin exports accounts and the platform's audit log, never a company's records.
+    a = signed_in(app, ADMIN)
+    for key in ("users", "audit-log"):
         assert a.get(f"/api/exports/sources/{key}").status_code == 200, key
-    assert a.get("/api/exports/sources/candidates", params={"status": "sideways"}).status_code == 422
+    for key in ("candidates", "job-scores", "jobs", "pipeline", "documents", "processing"):
+        assert a.get(f"/api/exports/sources/{key}").status_code == 404, key
+        assert rows(a, source=key, columns=["id"]).status_code == 404, key
     assert TestClient(app).get("/api/exports/sources/candidates").status_code == 401
 
 
@@ -173,11 +182,16 @@ def test_exports_are_rate_limited(app):
 
 
 def test_admin_sources(app):
-    a = signed_in(app, ADMIN)
-    users = rows(a, source="users", columns=["name", "role", "active"], params={"role": "viewer"}).json()
-    assert users["rows"] == [["Val Viewer", "User", True]]
-    log = rows(a, source="audit-log", scope="all", columns=["action", "details"]).json()
+    d = signed_in(app, DEV)
+    users = rows(d, source="users", columns=["name", "role", "company", "active"], params={"role": "employee"}).json()
+    assert users["rows"] == [["Val Viewer", "Employee", "1XL Infra", True]]
+    assert rows(d, source="users", columns=["name"], params={"role": "super_admin"}).json()["rows"] == []
+    log = rows(d, source="audit-log", scope="all", columns=["action", "details"]).json()
     assert log["rows"] and all(isinstance(r[0], str) for r in log["rows"])
+    a = signed_in(app, ADMIN)
+    every = rows(a, source="users", scope="all", columns=["name", "role"]).json()["rows"]
+    assert ["Ada Admin", "Super admin"] in every and ["Rex Recruiter", "Recruiter"] in every
+    assert rows(a, source="users", columns=["name"], params={"company_id": "999"}).status_code == 404
 
 
 # ---------------------------------------------------------------- large exports, kept for 24 hours

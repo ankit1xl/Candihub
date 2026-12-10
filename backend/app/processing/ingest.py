@@ -13,10 +13,18 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import tenancy
 from app.models import CandidateDocument
 from app.processing.file_validation import FileRejected, safe_filename, validate_upload
 from app.services import settings_service, storage
 from app.worker.queue import enqueue
+
+
+def _company(db: Session) -> int:
+    cid = tenancy.company_id(db)
+    if cid is None:
+        raise RuntimeError("A CV can only be added inside a company")
+    return cid
 
 
 @dataclass
@@ -51,7 +59,7 @@ def ingest_cv_bytes(
         if source == "email":
             return IngestResult(name, original.id, "not_cv", "This file was already identified as not being a CV")
         # HR uploaded it deliberately: process it as a CV (extracted again without the e-mail check).
-        original.storage_path = storage.save_bytes(data, digest, vf.extension, "cv")
+        original.storage_path = storage.save_bytes(data, digest, vf.extension, "cv", company_id=_company(db))
         original.source, original.status, original.error_message = "upload", "queued", None
         original.extracted_json = None
         original.uploaded_by = user_id
@@ -61,7 +69,7 @@ def ingest_cv_bytes(
     if original is not None:
         return _record_duplicate(db, name, vf.mime_type, data, digest, original, user_id, batch_id, source)
 
-    path = storage.save_bytes(data, digest, vf.extension, "cv")
+    path = storage.save_bytes(data, digest, vf.extension, "cv", company_id=_company(db))
     doc = CandidateDocument(
         upload_batch_id=batch_id, original_filename=name, mime_type=vf.mime_type, file_size=len(data), sha256=digest,
         storage_path=path, status="queued", security_flags=vf.flags, uploaded_by=user_id, source=source,

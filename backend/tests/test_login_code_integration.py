@@ -21,7 +21,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
-from app.db import engine, session_scope  # noqa: E402
+from tests.dbkit import company_session as session_scope  # noqa: E402
+from tests.dbkit import engine, member  # noqa: E402
 from app.models import User  # noqa: E402
 from app.security import hash_password  # noqa: E402
 from app.services import login_code, mailer  # noqa: E402
@@ -74,7 +75,7 @@ class Outbox:
 
 def _add_user(email, role, active=True):
     with session_scope() as db:
-        db.add(User(email=email, full_name=email.split("@")[0].replace(".", " ").title(), role=role, is_active=active,
+        db.add(member(email=email, full_name=email.split("@")[0].replace(".", " ").title(), role=role, is_active=active,
                     password_hash=hash_password(PW)))
 
 
@@ -89,7 +90,7 @@ def app():
     _add_user(ADMIN, "super_admin")
     _add_user(ALEX, "recruiter")
     _add_user(SAM, "recruiter")
-    _add_user(VIEWER, "viewer")
+    _add_user(VIEWER, "employee")
     _add_user(OFF, "recruiter", active=False)
     return fastapi_app
 

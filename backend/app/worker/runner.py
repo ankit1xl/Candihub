@@ -19,7 +19,8 @@ from sqlalchemy import func, select, update
 from app.ai.provider import AIError
 from app.config import get_settings
 from app.db import session_scope
-from app.models import Candidate, CandidateDocument, JobDescription, ProcessingJob
+from app import tenancy
+from app.models import Candidate, CandidateDocument, Company, JobDescription, ProcessingJob
 from app.processing.cv_pipeline import PipelineError, process_cv_document, reembed_candidate
 from app.processing.jd_pipeline import embed_job, extract_job
 from app.processing.text_extraction import ExtractionError
@@ -59,7 +60,7 @@ def _on_final_failure(job, message: str) -> None:
 
 
 def _notify_cv_failed(db, document_id: int) -> None:
-    """Bell: the person who uploaded the CV hears that it failed; CVs from the HR inbox go to the super admin."""
+    """Bell: the person who uploaded the CV hears that it failed; CVs from the HR inbox go to the company's developers."""
     doc = db.get(CandidateDocument, document_id)
     if doc is None:
         return
@@ -114,6 +115,14 @@ def work_once(worker_id: str) -> bool:
         job = dict(job) if job else None
     if job is None:
         return False
+    # Everything the job reads and writes stays inside its company (row-level security): a CV is compared, matched
+    # and scored only against that company's candidates and jobs.
+    with tenancy.use(tenancy.company(job["company_id"])):
+        _work(job)
+    return True
+
+
+def _work(job: dict) -> None:
     log.info("job %s (%s) attempt %s/%s", job["id"], job["job_type"], job["attempts"], job["max_attempts"])
     try:
         run_job(job)
@@ -126,14 +135,38 @@ def work_once(worker_id: str) -> bool:
             _on_retry(job, message)
         else:
             _on_final_failure(job, message)
-        return True
+        return
     with session_scope() as db:
         queue.mark_completed(db, job["id"])
-    return True
+
+
+def company_ids(active_only: bool = True) -> list[int]:
+    with session_scope() as db:
+        q = select(Company.id).order_by(Company.id)
+        if active_only:
+            q = q.where(Company.is_active.is_(True))
+        return list(db.execute(q).scalars())
+
+
+def for_each_company(fn, active_only: bool = True) -> int:
+    """Run ``fn()`` once inside every company. Returns the sum of what it returned."""
+    total = 0
+    for company_id in company_ids(active_only):
+        with tenancy.use(tenancy.company(company_id)):
+            try:
+                total += fn() or 0
+            except Exception:  # noqa: BLE001 - one company's problem must not hold up the others
+                log.exception("maintenance for company %s failed", company_id)
+    return total
 
 
 def apply_retention() -> int:
-    """Delete candidates inactive for longer than the retention period (if enabled)."""
+    """Delete candidates inactive for longer than the retention period (if enabled), in every company. The policy is
+    a platform setting; a switched-off company's data is kept under the same rule."""
+    return for_each_company(_apply_retention, active_only=False)
+
+
+def _apply_retention() -> int:
     from app.services import settings_service
     from app.services.deletion import delete_candidate
 
@@ -229,7 +262,8 @@ class Worker:
         last_retention = last_rescore = 0.0
         while not self._stop.is_set():
             try:
-                search.reconcile_nightly()  # search-reconcile: once a night from 02:00, in one process
+                with tenancy.use(tenancy.SYSTEM):  # rebuilds index entries of every company from their records
+                    search.reconcile_nightly()  # search-reconcile: once a night from 02:00, in one process
                 with session_scope() as db:
                     gone = exports.remove_expired(db)  # large exports are kept for 24 hours
                 if gone:
@@ -239,7 +273,7 @@ class Worker:
                 if n:
                     log.warning("recovered %s stale jobs", n)
                 if time.time() - last_rescore > 3600:
-                    queued = refresh_stale_jobs()
+                    queued = for_each_company(refresh_stale_jobs)
                     if queued:
                         log.info("queued automatic re-scoring for %s jobs", queued)
                     last_rescore = time.time()

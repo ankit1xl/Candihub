@@ -129,8 +129,9 @@ function ChooseStep({ codeAvailable, onCode, onPassword }: { codeAvailable: bool
           />
           {resetOpen && (
             <p id="aw-reset" className="aw-note mt-2 rounded-xl bg-sunken px-4 py-2.5 text-[13px] leading-5 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
-              Your Candihub <span className="text-foreground">super admin</span> can set a new password for you in Settings, under Users.
-              The super admin's own password is set in the server's environment.
+              Your company's <span className="text-foreground">developer</span> can set a new password for you in Settings, under Users,
+              and so can the Candihub <span className="text-foreground">super admin</span>. The super admin's own password is set in the
+              server's environment.
             </p>
           )}
         </li>

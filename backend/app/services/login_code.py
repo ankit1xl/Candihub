@@ -50,7 +50,7 @@ DEV_TAG = "auth.login-code.DEVELOPMENT_ONLY_no_mail_server"
 
 INVALID = "That code is not right, or it has expired. Check the latest email or request a new code."
 EXHAUSTED = "Too many incorrect codes. Request a new one."
-HOURLY = "Too many codes have been sent to this address. Try again in an hour, or ask your super admin to reset your password."
+HOURLY = "Too many codes have been sent to this address. Try again in an hour, or ask your administrator to reset your password."
 UNAVAILABLE = "Signing in with an email code is not available. Sign in with your password."
 BAD_CODE = "Enter the 6-digit code from your email."
 BAD_EMAIL = "Enter a valid email address."
@@ -115,8 +115,14 @@ def validate_code(code: str) -> str:
 
 
 def _active_user(db: Session, email: str) -> User | None:
+    """The account that may sign in with this address: active, and (unless it is the super admin) in a company that
+    is switched on. Anything else gets no code and the same answer as an unknown address."""
+    from app.security import company_switched_off
+
     user = db.execute(select(User).where(func.lower(User.email) == email)).scalar_one_or_none()
-    return user if user is not None and user.is_active else None
+    if user is None or not user.is_active or company_switched_off(db, user):
+        return None
+    return user
 
 
 # ---------------------------------------------------------------- send
@@ -250,7 +256,7 @@ def send_receipt(to: str, ip: str | None) -> None:
         f"Somebody signed in to your {product} account with a code sent to this address, instead of the password.\n\n"
         f"When: {when}\nFrom: {origin}\n\n"
         "If this was you, there is nothing to do. If it was not, somebody can read this mailbox. Change your email "
-        f"password first, then ask your {product} super admin to reset your {product} password.\n"
+        f"password first, then ask your {product} administrator to reset your {product} password.\n"
     )
     row = "padding:6px 0;border-top:1px solid #e6e6e8"
     html = mailer.layout(
@@ -262,7 +268,7 @@ def send_receipt(to: str, ip: str | None) -> None:
         f"<tr><td style=\"{row};color:#56565e\">From</td><td style=\"{row}\">{mailer.escape(origin)}</td></tr></table>"
         "<p style=\"margin:0;color:#56565e\"><b style=\"color:#0c0c0e\">If this was you, there is nothing to do.</b> "
         "If it was not, somebody can read this mailbox. Change your email password first, then ask your "
-        f"{product} super admin to reset your {product} password.</p>",
+        f"{product} administrator to reset your {product} password.</p>",
         f"Sent because your {product} account was signed in to with an email code.",
         preheader=f"Signed in at {when}",
     )

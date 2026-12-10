@@ -67,25 +67,44 @@ def strip_personal(features: dict) -> dict:
     return features
 
 
+def _in_1xl_infra():
+    """The calibration data lives in the default company (every record belongs to one; see app/tenancy.py)."""
+    from sqlalchemy import text
+
+    from app import tenancy
+    from app.db import owner_engine
+
+    with owner_engine.connect() as conn:
+        cid = conn.execute(text("SELECT id FROM companies WHERE slug = '1xl-infra'")).scalar_one()
+    return tenancy.use(tenancy.company(cid))
+
+
 def main(reuse: bool = False) -> None:
     spec_file = json.loads((HERE / "expected.json").read_text(encoding="utf-8"))
     from app.db import session_scope
 
     if reuse:
         meta = json.loads((HERE / "features.json").read_text(encoding="utf-8"))["meta"]
-        compute_and_write(meta["documents"], meta["jobs"])
+        with _in_1xl_infra():
+            compute_and_write(meta["documents"], meta["jobs"])
         return
-    from app.db import engine
+    from app.db import owner_engine
 
-    with engine.begin() as conn:
+    with owner_engine.begin() as conn:
         conn.exec_driver_sql("DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;")
     from app.migrate import run_migrations
+
+    run_migrations()
+    with _in_1xl_infra():
+        _build(spec_file, session_scope)
+
+
+def _build(spec_file: dict, session_scope) -> None:
     from app.models import JobDescription
     from app.processing.ingest import ingest_cv_bytes
     from app.processing.jd_pipeline import embed_job, extract_job
     from app.worker.runner import work_once
 
-    run_migrations()
     doc_ids: dict[str, int] = {}
     with session_scope() as db:
         for key, meta in spec_file["cvs"].items():

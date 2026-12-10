@@ -529,7 +529,7 @@ export function Progress({ value, className, tone = "primary" }: { value: number
 }
 
 /* ---------------------------------------------------------------- Dialog */
-export function Dialog({ open, onClose, title, description, children, footer, wide }: {
+export function Dialog({ open, onClose, title, description, children, footer, wide, medium }: {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
@@ -537,22 +537,34 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** Between the default and `wide`: room for a two-column form. */
+  medium?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  // The latest onClose, so a parent passing a new function on each render doesn't re-run the effect below (which
+  // would move focus back to the panel while someone types).
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
+  // What had focus as the dialog opened (the button that opened it), noted before a field inside can take focus.
+  const opener = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current) opener.current = document.activeElement as HTMLElement | null;
+  wasOpen.current = open;
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const restore = document.activeElement as HTMLElement | null;
-    panel.current?.focus({ preventScroll: true });
+    // A field marked autoFocus already has focus; otherwise the panel takes it.
+    if (!panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true });
+    const back = opener.current;
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
-      restore?.focus?.({ preventScroll: true });
+      back?.focus?.({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -562,7 +574,7 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        className={cn("anim-enter relative flex max-h-[90vh] w-full flex-col rounded-2xl bg-panel shadow-pop outline-none", wide ? "max-w-5xl" : "max-w-lg")}
+        className={cn("anim-enter relative flex max-h-[90vh] w-full flex-col rounded-2xl bg-panel shadow-pop outline-none", wide ? "max-w-5xl" : medium ? "max-w-2xl" : "max-w-lg")}
       >
         <div className="flex items-start justify-between gap-4 px-4 pb-2 pt-5 sm:px-6">
           <div className="min-w-0">

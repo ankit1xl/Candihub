@@ -21,13 +21,16 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import select, update  # noqa: E402
 
 from app.ai.provider import set_provider_override  # noqa: E402
-from app.db import engine, session_scope  # noqa: E402
+from tests.dbkit import company_session as session_scope  # noqa: E402
+from app import tenancy  # noqa: E402
+from tests.dbkit import company_id, engine, member  # noqa: E402
 from app.mail import gmail, poller  # noqa: E402
 from app.mail import rejections as R  # noqa: E402
 from app.matching import auto  # noqa: E402
 from app.matching import config as C  # noqa: E402
 from app.models import (  # noqa: E402
     AppSetting,
+    CompanySetting,
     AuditLog,
     Candidate,
     CandidateJobScore,
@@ -93,13 +96,16 @@ def ctx():
 
     with TestClient(app) as admin:
         with session_scope() as db:
-            for address, role, name in (("admin@example.com", "super_admin", "Test Admin"),
+            # "admin" is the company's developer; the super admin only sets the shared Google app (a platform setting).
+            for address, role, name in (("root@example.com", "super_admin", "Root Admin"),
+                                        ("admin@example.com", "developer", "Test Admin"),
                                         ("rita@example.com", "recruiter", "Rita Recruiter"),
-                                        ("viewer@example.com", "viewer", "Victor Viewer")):
-                db.add(User(email=address, full_name=name, role=role, password_hash=hash_password(PW)))
+                                        ("viewer@example.com", "employee", "Victor Viewer")):
+                db.add(member(email=address, full_name=name, role=role, password_hash=hash_password(PW)))
         assert admin.post("/api/auth/login", json={"email": "admin@example.com", "password": PW}, headers=H).status_code == 200
-        assert admin.put("/api/pipeline/gmail/credentials", json={"client_id": CLIENT_ID, "client_secret": CLIENT_SECRET},
-                         headers=H).status_code == 200
+        assert login(app, "root@example.com").put("/api/pipeline/gmail/credentials",
+                                                  json={"client_id": CLIENT_ID, "client_secret": CLIENT_SECRET},
+                                                  headers=H).status_code == 200
         yield {"app": app, "admin": admin, "rita": login(app, "rita@example.com"),
                "viewer": login(app, "viewer@example.com"), "google": google}
     rate_limit.POLICIES["rejection_test"] = original
@@ -128,7 +134,8 @@ def deliver(google: FakeGoogle, inbox: str, msgs: list[tuple[EmailMessage, datet
         conn = db.execute(select(MailConnection).where(MailConnection.email == inbox)).scalar_one()
         conn.check_requested = True
         cid = conn.id
-    poller.poll_mailbox(cid)
+    with tenancy.use(tenancy.company(company_id())):  # as the poller runs it: inside the inbox's company
+        poller.poll_mailbox(cid)
     drain_queue()
 
 
@@ -170,7 +177,7 @@ def switch_on(c: TestClient, since_days: float = 45, **kw) -> dict:
     r = c.put("/api/rejections/settings", json={"enabled": True, "company": "Acme", **kw}, headers=H)
     assert r.status_code == 200, r.text
     with session_scope() as db:  # as if it had been on for a while
-        row = db.get(AppSetting, R.ROW)
+        row = db.get(CompanySetting, (company_id(), R.ROW))
         row.value = {**row.value, "enabled_since": ago(since_days).isoformat()}
     return r.json()
 
@@ -207,7 +214,7 @@ def test_settings_and_template(ctx):
     rita, viewer, admin = ctx["rita"], ctx["viewer"], ctx["admin"]
     assert viewer.get("/api/rejections/settings").status_code == 403
     s = rita.get("/api/rejections/settings").json()
-    assert (s["enabled"], s["days"], s["bands"], s["company"]) == (False, 14, ["weak"], "")
+    assert (s["enabled"], s["days"], s["bands"], s["company"]) == (False, 14, ["weak"], "1XL Infra")  # its own name
     assert s["subject"] == R.DEFAULT_SUBJECT and s["body"] == R.DEFAULT_BODY and s["test_to"] == "rita@example.com"
     assert [b["key"] for b in s["band_options"]] == ["weak", "partial", "good"]  # Strong is never offered
     for text_ in (s["subject"], s["body"]):
@@ -220,7 +227,7 @@ def test_settings_and_template(ctx):
     for bad, words in (({"days": 0}, "1 to 90"), ({"days": 91}, "1 to 90"), ({"bands": []}, "at least one"),
                        ({"bands": ["strong"]}, "at least one"), ({"subject": "  "}, "subject"),
                        ({"body": "\n\n"}, "message"), ({"subject": "Hi {name}"}, "{name} is not a fill-in"),
-                       ({"enabled": True}, "company name"), ({"subject": "x" * 201, "company": "Acme"}, "200")):
+                       ({"enabled": True, "company": "   "}, "company name"), ({"subject": "x" * 201, "company": "Acme"}, "200")):
         r = put(**bad)
         assert r.status_code == 400 and words in r.json()["detail"], (bad, r.text)
     assert viewer.put("/api/rejections/settings", json={"days": 5}, headers=H).status_code == 403
@@ -239,7 +246,9 @@ def test_settings_and_template(ctx):
         logged = db.execute(select(AuditLog).where(AuditLog.action == "rejection.settings_updated")
                             .order_by(AuditLog.id)).scalars().all()
         assert len(logged) == 3 and logged[0].details["enabled"] is True and "bands" in logged[0].details["changed"]
-    assert admin.get("/api/rejections/settings").status_code == 200  # the super admin too
+    assert admin.get("/api/rejections/settings").status_code == 200  # the developer too
+    root = login(ctx["app"], "root@example.com")
+    assert root.get("/api/rejections/settings").status_code == 403  # never the super admin: it is company data
     assert put(subject=R.DEFAULT_SUBJECT, body=R.DEFAULT_BODY, days=14, bands=["weak"]).status_code == 200
 
 
@@ -540,7 +549,7 @@ def test_errors_retries_and_never_twice(ctx):
     assert len(hana_mails) == 1 and hana_mails[0]["Message-ID"] == "<stopped@echo.example.com>"
     assert row(hana).status == "sent" and row(hana).attempts == 2
 
-    # Permission to send taken away: the inbox is marked, the super admin is told, the e-mail waits.
+    # Permission to send taken away: the inbox is marked, the developers are told, the e-mail waits.
     deliver(google, inbox, [(cv_mail("Amir Khan", "Office Manager", sender="Amir <amir.k@applicants.example.org>",
                                      inbox=inbox), ago(20))])
     amir = message_id(inbox, "amir.k@applicants.example.org")

@@ -5,15 +5,21 @@ Modules call :func:`notify` inside the transaction that makes the change, so a r
 anybody. It writes one row per recipient and never notifies the person who caused the event (``actor_id``).
 ``parts`` is structured text, never HTML: the browser renders bold parts as ``<b>`` and escapes everything.
 
-Kinds in Candihub (the recipients are worked out by the caller, with :func:`staff_ids` / :func:`admin_ids`):
+Kinds in Candihub (the recipients are worked out by the caller, with :func:`staff_ids` / :func:`admin_ids`, always
+inside one company):
 
-* ``cvs_received``        new CVs arrived from a connected Gmail inbox (recruiters and the super admin)
-* ``cv_failed``           a CV could not be processed (whoever uploaded it; the super admin for e-mailed CVs)
-* ``possible_duplicate``  a new CV looks like a candidate already on file (recruiters and the super admin)
-* ``inbox_attention``     a Gmail inbox was disconnected and needs signing in again (the super admin)
+* ``cvs_received``        new CVs arrived from a connected Gmail inbox (the company's recruiters and developers)
+* ``cv_failed``           a CV could not be processed (whoever uploaded it; the company's developers for e-mailed CVs)
+* ``possible_duplicate``  a new CV looks like a candidate already on file (the company's recruiters and developers)
+* ``inbox_attention``     a Gmail inbox was disconnected and needs signing in again (the company's developers and the
+                          super admin, who manages every company's inboxes)
 * ``export_ready``        a large export finished in the background (the person who started it)
 * ``inbox_fetch``         a "Fetch older CVs" request finished or stopped (the person who started it)
-* ``rejection_failed``    rejection e-mails could not be sent (recruiters and the super admin)
+* ``rejection_failed``    rejection e-mails could not be sent (the company's recruiters and developers)
+
+A notification about a company's records only ever reaches that company's members: :func:`notify` drops any other
+recipient, whatever the caller passed. Only ``inbox_attention`` (which names an inbox, not a candidate) may also reach
+the super admin.
 """
 
 from __future__ import annotations
@@ -24,7 +30,8 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Notification, User
+from app import tenancy
+from app.models import Company, Notification, User
 
 KINDS = ("cvs_received", "cv_failed", "possible_duplicate", "inbox_attention", "export_ready", "inbox_fetch",
          "rejection_failed")
@@ -85,16 +92,48 @@ def notify(db: Session, user_ids: Iterable[int], kind: str, parts: Iterable[dict
         raise ValueError("Notification links stay inside the app")
     clean = _clean_parts(parts)
     recipients = [u for u in dict.fromkeys(int(i) for i in user_ids if i is not None) if u != actor_id]
+    recipients = _allowed(db, recipients, kind)
     for uid in recipients:
         db.add(Notification(user_id=uid, kind=kind, parts=clean, href=href))
     return len(recipients)
 
 
+PLATFORM_KINDS = ("inbox_attention", "export_ready")  # may reach the super admin (no candidate data)
+
+
+def _allowed(db: Session, user_ids: list[int], kind: str) -> list[int]:
+    """Keep only recipients who may read this notification: members of the session's company, and the super admin for
+    platform kinds. Outside a company (the super admin's own exports) only the super admin."""
+    if not user_ids:
+        return []
+    cid = tenancy.company_id(db)
+    rows = db.execute(select(User.id, User.role, User.company_id).where(User.id.in_(user_ids))).all()
+    ok = {uid for uid, role, ucid in rows
+          if (cid is not None and ucid == cid) or (role == "super_admin" and kind in PLATFORM_KINDS)}
+    return [u for u in user_ids if u in ok]
+
+
+def _company_users(db: Session, roles: tuple[str, ...]) -> list[int]:
+    cid = tenancy.company_id(db)
+    if cid is None:
+        return []
+    return list(db.execute(select(User.id).where(User.is_active.is_(True), User.company_id == cid,
+                                                 User.role.in_(roles))).scalars())
+
+
 def staff_ids(db: Session) -> list[int]:
-    """Active recruiters and the super admin: the people who work with CVs."""
-    return list(db.execute(select(User.id).where(User.is_active.is_(True),
-                                                 User.role.in_(("recruiter", "super_admin")))).scalars())
+    """The company's active recruiters and developers: the people who work with its CVs."""
+    return _company_users(db, ("recruiter", "developer"))
 
 
-def admin_ids(db: Session) -> list[int]:
-    return list(db.execute(select(User.id).where(User.is_active.is_(True), User.role == "super_admin")).scalars())
+def admin_ids(db: Session, include_super_admin: bool = False) -> list[int]:
+    """The company's active developers (who run its settings), and the super admin when asked for."""
+    ids = _company_users(db, ("developer",))
+    if include_super_admin:
+        ids += list(db.execute(select(User.id).where(User.is_active.is_(True), User.role == "super_admin")).scalars())
+    return ids
+
+
+def company_name(db: Session) -> str | None:
+    cid = tenancy.company_id(db)
+    return db.execute(select(Company.name).where(Company.id == cid)).scalar_one_or_none() if cid else None

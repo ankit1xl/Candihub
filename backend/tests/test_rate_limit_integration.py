@@ -18,7 +18,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
-from app.db import engine, session_scope  # noqa: E402
+from tests.dbkit import company_session as session_scope  # noqa: E402
+from tests.dbkit import engine, member  # noqa: E402
 from app.models import User  # noqa: E402
 from app.security import hash_password  # noqa: E402
 from app.services import rate_limit  # noqa: E402
@@ -35,7 +36,7 @@ JD_TEXT = "We are hiring a backend engineer to design and run REST APIs in Pytho
 
 def _add_user(email, role):
     with session_scope() as db:
-        db.add(User(email=email, full_name=email.split("@")[0].title(), role=role, is_active=True,
+        db.add(member(email=email, full_name=email.split("@")[0].title(), role=role, is_active=True,
                     password_hash=hash_password(PW)))
 
 
@@ -50,7 +51,7 @@ def app():
     _add_user(ADMIN, "super_admin")
     for email in (RECRUITER, OTHER_RECRUITER, "pw.change@example.com"):
         _add_user(email, "recruiter")
-    _add_user(VIEWER, "viewer")
+    _add_user(VIEWER, "employee")
     return fastapi_app
 
 

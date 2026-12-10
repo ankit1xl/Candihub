@@ -15,7 +15,7 @@ from sqlalchemy import text  # noqa: E402
 from sqlalchemy.exc import IntegrityError  # noqa: E402
 
 import app.migrate as migrate  # noqa: E402
-from app.db import engine  # noqa: E402
+from tests.dbkit import engine, in_company  # noqa: E402
 
 
 def run_until(monkeypatch, last: str) -> None:
@@ -57,13 +57,16 @@ def test_single_connection_becomes_mailbox_one(fresh, monkeypatch):
         msgs = conn.execute(text("SELECT mailbox, connection_id FROM mail_messages ORDER BY gmail_id")).all()
         assert msgs == [("hr@company.example.com", 1), ("hr@company.example.com", 1)]
         # New mailboxes get new ids; e-mail ids are unique per mailbox, not globally.
+        in_company(conn)
         new_id = conn.execute(text("INSERT INTO mail_connections (email) VALUES ('careers@company.example.com') RETURNING id")).scalar()
         assert new_id == 2
         conn.execute(text("INSERT INTO mail_messages (gmail_id, mailbox, connection_id, status) "
                           "VALUES ('msg001', 'careers@company.example.com', 2, 'processed')"))
     with pytest.raises(IntegrityError), engine.begin() as conn:
+        in_company(conn)
         conn.execute(text("INSERT INTO mail_messages (gmail_id, mailbox, status) VALUES ('msg001', 'hr@company.example.com', 'processed')"))
     with pytest.raises(IntegrityError), engine.begin() as conn:
+        in_company(conn)
         conn.execute(text("INSERT INTO mail_connections (email) VALUES ('hr@company.example.com')"))  # one row per address
 
 
@@ -77,6 +80,7 @@ def test_credentials_only_and_empty_databases(fresh, monkeypatch):
         assert conn.execute(text("SELECT client_id FROM mail_oauth_client")).scalar() == "cid.apps.googleusercontent.com"
         assert conn.execute(text("SELECT COUNT(*) FROM mail_connections")).scalar() == 0
         # Adding the first mailbox works (ids only identify rows; the removed empty row had used id 1).
+        in_company(conn)
         assert conn.execute(text("INSERT INTO mail_connections (email) VALUES ('x@example.com') RETURNING id")).scalar() >= 1
 
     with engine.begin() as conn:
@@ -84,4 +88,5 @@ def test_credentials_only_and_empty_databases(fresh, monkeypatch):
     migrate.run_migrations()  # a new installation runs every migration from scratch
     with engine.begin() as conn:
         assert conn.execute(text("SELECT COUNT(*) FROM mail_oauth_client")).scalar() == 0
+        in_company(conn)
         assert conn.execute(text("INSERT INTO mail_connections (email) VALUES ('x@example.com') RETURNING id")).scalar() == 1

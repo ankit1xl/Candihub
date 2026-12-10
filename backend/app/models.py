@@ -8,14 +8,16 @@ from datetime import date, datetime
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Integer, Text, func
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, Text, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
 
 from app.config import get_settings
 from app.db import Base
 
 DIM = get_settings().embedding_dimensions
+# Rows of a company's hiring data take the company of the current transaction when none is given (migration 015).
+COMPANY_DEFAULT = text("app_company_id()")
 
 
 class User(Base):
@@ -25,9 +27,51 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(Text)
     password_hash: Mapped[str] = mapped_column(Text)
     role: Mapped[str] = mapped_column(Text)
+    # None only for the super admin (and deactivated accounts that lost their company).
+    company_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Company(Base):
+    """A customer of the platform. Every hiring record belongs to exactly one company."""
+
+    __tablename__ = "companies"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    slug: Mapped[str] = mapped_column(Text, unique=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    # Profile (migration 016): everything but the region is optional.
+    region: Mapped[str] = mapped_column(Text, default="AE")
+    currency: Mapped[str] = mapped_column(Text, default="AED")
+    legal_name: Mapped[str | None] = mapped_column(Text)
+    website: Mapped[str | None] = mapped_column(Text)
+    support_email: Mapped[str | None] = mapped_column(Text)
+    support_phone: Mapped[str | None] = mapped_column(Text)
+    office_address: Mapped[str | None] = mapped_column(Text)
+    vat_number: Mapped[str | None] = mapped_column(Text)
+    brand_color: Mapped[str | None] = mapped_column(Text)
+    tagline: Mapped[str | None] = mapped_column(Text)
+    # The logo's bytes are only loaded when the logo itself is served.
+    logo: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
+    logo_type: Mapped[str | None] = mapped_column(Text)
+    logo_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CompanySetting(Base):
+    """A company's own settings (for example its rejection e-mails); platform settings stay in app_settings."""
+
+    __tablename__ = "company_settings"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True,
+                                            server_default=COMPANY_DEFAULT)
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[Any] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id"))
 
 
 class AppSetting(Base):
@@ -42,6 +86,7 @@ class AuditLog(Base):
     __tablename__ = "audit_logs"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id"))
+    company_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"))  # None: platform
     action: Mapped[str] = mapped_column(Text)
     entity_type: Mapped[str | None] = mapped_column(Text)
     entity_id: Mapped[str | None] = mapped_column(Text)
@@ -68,6 +113,7 @@ class SkillAlias(Base):
 
 class Candidate(Base):
     __tablename__ = "candidates"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     full_name: Mapped[str | None] = mapped_column(Text)
     email: Mapped[str | None] = mapped_column(Text)
@@ -105,6 +151,7 @@ class Candidate(Base):
 
 class CandidateDocument(Base):
     __tablename__ = "candidate_documents"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     candidate_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
     upload_batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
@@ -136,6 +183,7 @@ class CandidateDocument(Base):
 
 class CandidateExperience(Base):
     __tablename__ = "candidate_experiences"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
     document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
@@ -156,6 +204,7 @@ class CandidateExperience(Base):
 
 class CandidateSkill(Base):
     __tablename__ = "candidate_skills"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
     skill_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("skills.id", ondelete="CASCADE"))
@@ -169,6 +218,7 @@ class CandidateSkill(Base):
 
 class CandidateProject(Base):
     __tablename__ = "candidate_projects"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
     document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
@@ -181,6 +231,7 @@ class CandidateProject(Base):
 
 class CandidateEducation(Base):
     __tablename__ = "candidate_education"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
     document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
@@ -194,6 +245,7 @@ class CandidateEducation(Base):
 
 class CandidateCertification(Base):
     __tablename__ = "candidate_certifications"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
     document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
@@ -204,6 +256,7 @@ class CandidateCertification(Base):
 
 class CandidateEvidence(Base):
     __tablename__ = "candidate_evidence"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
     document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
@@ -216,6 +269,7 @@ class CandidateEvidence(Base):
 
 class CandidateEmbedding(Base):
     __tablename__ = "candidate_embeddings"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
     document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
@@ -235,6 +289,7 @@ class CandidateAISummary(Base):
     """AI summary of a candidate (see app/services/ai_summary.py)."""
 
     __tablename__ = "candidate_ai_summaries"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True)
     document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="SET NULL"))
     input_hash: Mapped[str] = mapped_column(Text)
@@ -247,6 +302,7 @@ class CandidateAISummary(Base):
 
 class IdentityMatch(Base):
     __tablename__ = "identity_matches"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
     possible_match_candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
@@ -259,6 +315,7 @@ class IdentityMatch(Base):
 
 class JobDescription(Base):
     __tablename__ = "job_descriptions"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     title: Mapped[str] = mapped_column(Text)
     department: Mapped[str | None] = mapped_column(Text)
@@ -289,6 +346,7 @@ class JobDescription(Base):
 
 class JobRequirement(Base):
     __tablename__ = "job_requirements"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("job_descriptions.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(Text)
@@ -303,6 +361,7 @@ class JobRequirement(Base):
 
 class JobEmbedding(Base):
     __tablename__ = "job_embeddings"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("job_descriptions.id", ondelete="CASCADE"))
     requirement_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("job_requirements.id", ondelete="CASCADE"))
@@ -317,6 +376,7 @@ class JobEmbedding(Base):
 
 class MatchRun(Base):
     __tablename__ = "match_runs"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("job_descriptions.id", ondelete="CASCADE"))
     mode: Mapped[str] = mapped_column(Text, default="hybrid_fitness")
@@ -330,6 +390,7 @@ class MatchRun(Base):
 
 class MatchResult(Base):
     __tablename__ = "match_results"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     run_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("match_runs.id", ondelete="CASCADE"))
     candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
@@ -346,6 +407,7 @@ class MatchResult(Base):
 
 class Shortlist(Base):
     __tablename__ = "shortlists"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("job_descriptions.id", ondelete="CASCADE"), unique=True)
     name: Mapped[str] = mapped_column(Text)
@@ -355,6 +417,7 @@ class Shortlist(Base):
 
 class ShortlistCandidate(Base):
     __tablename__ = "shortlist_candidates"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     shortlist_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("shortlists.id", ondelete="CASCADE"), primary_key=True)
     candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True)
     note: Mapped[str | None] = mapped_column(Text)
@@ -365,6 +428,7 @@ class ShortlistCandidate(Base):
 
 class ProcessingJob(Base):
     __tablename__ = "processing_jobs"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     job_type: Mapped[str] = mapped_column(Text)
     document_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidate_documents.id", ondelete="CASCADE"))
@@ -387,6 +451,7 @@ class CandidateJobScore(Base):
     """Current automatic score of one candidate against one confirmed job."""
 
     __tablename__ = "candidate_job_scores"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     candidate_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
     job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("job_descriptions.id", ondelete="CASCADE"))
@@ -417,6 +482,7 @@ class MailConnection(Base):
     """One connected Gmail mailbox."""
 
     __tablename__ = "mail_connections"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     provider: Mapped[str] = mapped_column(Text, default="gmail")
     label: Mapped[str | None] = mapped_column(Text)
@@ -445,6 +511,7 @@ class MailConnection(Base):
 
 class MailMessage(Base):
     __tablename__ = "mail_messages"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     gmail_id: Mapped[str] = mapped_column(Text)
     mailbox: Mapped[str] = mapped_column(Text)  # the address it was read from; with gmail_id, unique
@@ -465,6 +532,7 @@ class MailFetch(Base):
     """A request to check a number of older e-mails of one inbox for CVs ("Fetch older CVs")."""
 
     __tablename__ = "mail_fetches"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     connection_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("mail_connections.id", ondelete="CASCADE"))
     mailbox: Mapped[str] = mapped_column(Text)
@@ -490,6 +558,7 @@ class MailFetch(Base):
 
 class MailAttachment(Base):
     __tablename__ = "mail_attachments"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     message_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("mail_messages.id", ondelete="CASCADE"))
     filename: Mapped[str] = mapped_column(Text)
@@ -509,6 +578,7 @@ class MailRejection(Base):
     """The rejection e-mail of one application e-mail: a recruiter's choices before the due day, the outcome after."""
 
     __tablename__ = "mail_rejections"
+    company_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), server_default=COMPANY_DEFAULT)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     message_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("mail_messages.id", ondelete="CASCADE"), unique=True)
     candidate_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("candidates.id", ondelete="CASCADE"))
@@ -564,6 +634,8 @@ class SearchDocument(Base):
     href: Mapped[str] = mapped_column(Text)
     owner_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
     roles: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    company_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"))
+    platform_visible: Mapped[bool] = mapped_column(Boolean, default=False)  # also listed to the super admin (accounts)
     title_norm: Mapped[str] = mapped_column(Text)
     sub_norm: Mapped[str] = mapped_column(Text, default="")
     ref_norm: Mapped[str] = mapped_column(Text)
@@ -576,6 +648,7 @@ class ExportArtefact(Base):
     __tablename__ = "export_artefacts"
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    company_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("companies.id", ondelete="CASCADE"))
     source: Mapped[str] = mapped_column(Text)
     filename: Mapped[str] = mapped_column(Text)
     mime_type: Mapped[str] = mapped_column(Text)

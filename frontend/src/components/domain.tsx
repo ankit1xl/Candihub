@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock, Copy, Download, HelpCircle, Loader2, XCircle } from "lucide-react";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import type { DocStatus, MandatoryStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCountUp, useMountedFlag } from "@/lib/motion";
@@ -178,6 +179,8 @@ export function DocumentPreview({ documentId, open, onClose, initialPage = 1, hi
 }) {
   const [page, setPage] = useState(initialPage);
   const [view, setView] = useState<"page" | "text">(highlight ? "text" : "page");
+  // The original file is for recruiters and developers (the server refuses everyone else, the read-only view too).
+  const canDownload = useAuth().can("recruiter");
   useEffect(() => {
     if (open) {
       setPage(initialPage);
@@ -224,7 +227,7 @@ export function DocumentPreview({ documentId, open, onClose, initialPage = 1, hi
                 <Button variant={view === "text" ? "secondary" : "ghost"} size="sm" onClick={() => setView("text")}>Extracted text</Button>
               </>
             )}
-            {documentId && (
+            {documentId && canDownload && (
               <a href={`/api/documents/${documentId}/file`} className="inline-flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors hover:bg-hover">
                 <Download className="h-3.5 w-3.5" /> Download
               </a>

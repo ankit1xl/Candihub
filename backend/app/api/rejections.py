@@ -15,7 +15,7 @@ from app.mail import gmail
 from app.mail import rejections as R
 from app.mail.poller import mailboxes
 from app.models import JobDescription, MailMessage, MailRejection
-from app.security import DB, CurrentUser, Recruiter
+from app.security import DB, Member, Recruiter
 from app.services import rate_limit
 from app.services.audit import audit
 
@@ -160,7 +160,7 @@ def _message(db, message_id: int) -> MailMessage:
 def _message_out(db, m: MailMessage, user) -> dict[str, Any]:
     a = R.assess_one(db, m)
     users = R.user_names(db, {a.chosen_by, a.held_by})
-    manage = user.role in ("recruiter", "super_admin")
+    manage = user.role in ("recruiter", "developer")
     s = R.load(db)
     return R.assessment_out(a, users) | {
         "can_manage": manage,
@@ -170,7 +170,7 @@ def _message_out(db, m: MailMessage, user) -> dict[str, Any]:
 
 
 @router.get("/messages/{message_id}")
-def get_message(message_id: int, user: CurrentUser, db: DB):
+def get_message(message_id: int, user: Member, db: DB):
     return _message_out(db, _message(db, message_id), user)
 
 

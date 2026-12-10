@@ -761,6 +761,11 @@ mark.gh-mark {
 .gh-aside[data-dragging="true"] {
   transition: none;
 }
+/* A long menu (Settings open, a short window) scrolls inside the sidebar, with a thin bar only while it does. */
+.gh-aside-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--faint) 40%, transparent) transparent;
+}
 /* The sidebar's edge: drag to resize (below 144px it folds into the icon rail), double-click for the default width,
    or focus it and use the arrow keys. */
 .gh-resize {

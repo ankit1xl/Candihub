@@ -73,6 +73,8 @@ export function useExport() {
 /** Any Export button: opens the one dialog, configured for this screen. */
 export function ExportButton({ request, label = "Export", className, size = "sm" }: { request: ExportRequest; label?: string; className?: string; size?: "sm" | "md" }) {
   const { open } = useExport();
+  const { viewing } = useAuth();
+  if (viewing) return null; // the super admin's read-only company view: nothing leaves the company
   return (
     <Button variant="outline" size={size} className={className} data-export={request.source} aria-haspopup="dialog" aria-controls="export-dialog"
       onClick={(e) => open(request, e.currentTarget)}>

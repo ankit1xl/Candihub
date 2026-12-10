@@ -26,7 +26,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from app.ai.provider import set_provider_override  # noqa: E402
-from app.db import engine, session_scope  # noqa: E402
+from tests.dbkit import company_session as session_scope  # noqa: E402
+from tests.dbkit import company_id, engine, member  # noqa: E402
 from app.mail import gmail, poller  # noqa: E402
 from app.models import MailConnection, MailOAuthClient, User  # noqa: E402
 from app.security import hash_password  # noqa: E402
@@ -271,12 +272,18 @@ def ctx():
 
     with TestClient(app) as c:
         with session_scope() as db:
-            db.add(User(email="admin@example.com", full_name="Test Admin", role="super_admin",
+            db.add(member(email="admin@example.com", full_name="Test Admin", role="super_admin",
                         password_hash=hash_password("correct-horse-42")))
-            db.add(User(email="viewer@example.com", full_name="Viewer", role="viewer",
+            db.add(member(email="dev@example.com", full_name="Dee Developer", role="developer",
                         password_hash=hash_password("correct-horse-42")))
-        assert c.post("/api/auth/login", json={"email": "admin@example.com", "password": "correct-horse-42"},
+            db.add(member(email="viewer@example.com", full_name="Viewer", role="employee",
+                        password_hash=hash_password("correct-horse-42")))
+        # The company's developer works the pipeline; the super admin owns the shared Google app (a platform setting).
+        assert c.post("/api/auth/login", json={"email": "dev@example.com", "password": "correct-horse-42"},
                       headers=H).status_code == 200
+        c.sup = TestClient(app)  # type: ignore[attr-defined]
+        assert c.sup.post("/api/auth/login", json={"email": "admin@example.com", "password": "correct-horse-42"},
+                          headers=H).status_code == 200
         yield c, provider, google
     gmail.set_transport(None)
     set_provider_override(None)
@@ -315,9 +322,9 @@ def test_gmail_settings_and_oauth_connect(ctx):
     assert g["redirect_uri"].endswith("/api/pipeline/gmail/callback") and g["poll_interval_seconds"] == 120
     assert c.post("/api/pipeline/gmail/connect", headers=H).status_code == 400  # no credentials yet
 
-    bad = c.put("/api/pipeline/gmail/credentials", json={"client_id": "not-a-client-id", "client_secret": CLIENT_SECRET}, headers=H)
+    bad = c.sup.put("/api/pipeline/gmail/credentials", json={"client_id": "not-a-client-id", "client_secret": CLIENT_SECRET}, headers=H)
     assert bad.status_code == 400
-    r = c.put("/api/pipeline/gmail/credentials", json={"client_id": CLIENT_ID, "client_secret": CLIENT_SECRET}, headers=H)
+    r = c.sup.put("/api/pipeline/gmail/credentials", json={"client_id": CLIENT_ID, "client_secret": CLIENT_SECRET}, headers=H)
     assert r.status_code == 200, r.text
     assert r.json()["configured"] and CLIENT_SECRET not in r.text
     with engine.connect() as conn:
@@ -325,7 +332,7 @@ def test_gmail_settings_and_oauth_connect(ctx):
     assert stored and CLIENT_SECRET not in stored  # encrypted at rest
 
     # Updating only the Client ID keeps the stored secret.
-    assert c.put("/api/pipeline/gmail/credentials", json={"client_id": CLIENT_ID}, headers=H).status_code == 200
+    assert c.sup.put("/api/pipeline/gmail/credentials", json={"client_id": CLIENT_ID}, headers=H).status_code == 200
 
     auth = c.post("/api/pipeline/gmail/connect", headers=H)
     q = parse_qs(urlparse(auth.json()["auth_url"]).query)
@@ -472,8 +479,11 @@ def test_scores_are_automatic_for_new_jobs_and_new_cvs(ctx):
 
     # Scores are deterministic: re-scoring gives identical results.
     before = {x["candidate_id"]: x["documented_match_score"] for x in page["results"]}
+    from app import tenancy
     from app.matching.auto import score_job
-    assert score_job(job_id) == 3
+    assert score_job(job_id) == 0  # outside a company (no tenant) nothing is visible: fail closed
+    with tenancy.use(tenancy.company(company_id())):  # as the worker runs it
+        assert score_job(job_id) == 3
     after = {x["candidate_id"]: x["documented_match_score"] for x in c.get(f"/api/jobs/{job_id}/scores").json()["results"]}
     assert before == after
 
@@ -807,9 +817,11 @@ def test_multiple_mailboxes(ctx):
 
     # A different Google app (Client ID) cannot use the existing tokens: every mailbox must reconnect.
     other = "9876543210-otherclient.apps.googleusercontent.com"
-    g = c.put("/api/pipeline/gmail/credentials", json={"client_id": other}, headers=H).json()
+    assert c.sup.put("/api/pipeline/gmail/credentials", json={"client_id": other}, headers=H).status_code == 200
+    assert c.put("/api/pipeline/gmail/credentials", json={"client_id": other}, headers=H).status_code == 403
+    g = c.get("/api/pipeline/gmail").json()
     assert all(not m["connected"] and m["status"] == "not_connected" for m in g["mailboxes"])
-    assert c.put("/api/pipeline/gmail/credentials", json={"client_id": CLIENT_ID}, headers=H).status_code == 200
+    assert c.sup.put("/api/pipeline/gmail/credentials", json={"client_id": CLIENT_ID}, headers=H).status_code == 200
     assert "gmail=reconnected" in callback(c, connect(c, hr["id"]))
     assert mailbox(c)["connected"] and not mailbox(c, CAREERS)["connected"]
 
@@ -865,9 +877,10 @@ def test_mailbox_with_its_own_google_app(ctx):
 
     # A different shared Client ID disconnects only the mailboxes that use the shared app.
     other = "9876543210-otherclient.apps.googleusercontent.com"
-    g = {m["email"]: m for m in c.put("/api/pipeline/gmail/credentials", json={"client_id": other}, headers=H).json()["mailboxes"]}
+    assert c.sup.put("/api/pipeline/gmail/credentials", json={"client_id": other}, headers=H).status_code == 200
+    g = {m["email"]: m for m in c.get("/api/pipeline/gmail").json()["mailboxes"]}
     assert not g[HR]["connected"] and g[INFRA]["connected"]
-    assert c.put("/api/pipeline/gmail/credentials", json={"client_id": CLIENT_ID}, headers=H).status_code == 200
+    assert c.sup.put("/api/pipeline/gmail/credentials", json={"client_id": CLIENT_ID}, headers=H).status_code == 200
     assert "gmail=reconnected" in callback(c, connect(c, hr["id"]))
 
     # A cancelled or failed sign-in leaves nothing behind.
