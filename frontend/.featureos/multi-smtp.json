@@ -1,0 +1,113 @@
+{
+  "feature": "multi-smtp",
+  "version": "1.0.0",
+  "marker": "featureos:multi-smtp@1.0.0",
+  "files": [
+    "frontend/src/components/outgoing-mail/Activity.tsx",
+    "frontend/src/components/outgoing-mail/CheckAndTest.tsx",
+    "frontend/src/components/outgoing-mail/Lifecycle.tsx",
+    "frontend/src/components/outgoing-mail/OutgoingEmail.tsx",
+    "frontend/src/components/outgoing-mail/SendingOrder.tsx",
+    "frontend/src/components/outgoing-mail/ServerFormDialog.tsx",
+    "frontend/src/components/outgoing-mail/ServersTab.tsx",
+    "frontend/src/components/outgoing-mail/Simulator.tsx",
+    "frontend/src/components/outgoing-mail/mail.css",
+    "frontend/src/components/outgoing-mail/parts.tsx",
+    "frontend/src/components/ui.tsx",
+    "frontend/src/lib/api.ts",
+    "frontend/src/lib/outgoingMail.test.ts",
+    "frontend/src/lib/outgoingMail.ts",
+    "frontend/src/pages/SettingsPage.tsx"
+  ],
+  "implementedAt": "2026-12-09",
+  "notes": {
+    "project": "React 19 + Vite, React Router 7, TanStack Query 5, Tailwind 4 design tokens, lucide icons, sonner toasts",
+    "hashedWith": "git hash-object",
+    "places": [
+      {
+        "place": "/settings?tab=email (super admin only), loaded on demand",
+        "file": "frontend/src/pages/SettingsPage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "sub-tab: Servers",
+        "file": "frontend/src/components/outgoing-mail/ServersTab.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "sub-tab: Sending order",
+        "file": "frontend/src/components/outgoing-mail/SendingOrder.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "sub-tab: Failover simulator",
+        "file": "frontend/src/components/outgoing-mail/Simulator.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "sub-tab: Activity",
+        "file": "frontend/src/components/outgoing-mail/Activity.tsx",
+        "status": "FULL"
+      }
+    ],
+    "parts": [
+      {
+        "part": "panel, summary tiles and mutations",
+        "at": "frontend/src/components/outgoing-mail/OutgoingEmail.tsx:41"
+      },
+      {
+        "part": "add and edit form",
+        "at": "frontend/src/components/outgoing-mail/ServerFormDialog.tsx:17"
+      },
+      {
+        "part": "connection check and test email dialogs",
+        "at": "frontend/src/components/outgoing-mail/CheckAndTest.tsx:26"
+      },
+      {
+        "part": "choose a new primary, deactivate and delete dialogs",
+        "at": "frontend/src/components/outgoing-mail/Lifecycle.tsx:12"
+      },
+      {
+        "part": "shared pills, tiles and result boxes",
+        "at": "frontend/src/components/outgoing-mail/parts.tsx:24"
+      },
+      {
+        "part": "flash and stacked activity rows",
+        "at": "frontend/src/components/outgoing-mail/mail.css:4"
+      },
+      {
+        "part": "types, words, form rules and requests",
+        "at": "frontend/src/lib/outgoingMail.ts:402"
+      },
+      {
+        "part": "API errors carry their body",
+        "at": "frontend/src/lib/api.ts:9"
+      },
+      {
+        "part": "dialog stack, focus trap and keyboard tabs",
+        "at": "frontend/src/components/ui.tsx:536"
+      },
+      {
+        "part": "frontend tests",
+        "at": "frontend/src/lib/outgoingMail.test.ts:30"
+      }
+    ],
+    "hashes": {
+      "frontend/src/components/outgoing-mail/Activity.tsx": "534d4db6755d6dc6dddcea86bad2e0667c5e564b",
+      "frontend/src/components/outgoing-mail/CheckAndTest.tsx": "3f995e6b20ff67349e2a802080d113220cab94dd",
+      "frontend/src/components/outgoing-mail/Lifecycle.tsx": "adb623889b6d4e116d2fd754c724906e23a68f58",
+      "frontend/src/components/outgoing-mail/OutgoingEmail.tsx": "a5e3bcacab0c1a7b88390c629ad7b4844be1967f",
+      "frontend/src/components/outgoing-mail/SendingOrder.tsx": "d711c104bc82f841ced31f4fdec44d8d670e79aa",
+      "frontend/src/components/outgoing-mail/ServerFormDialog.tsx": "9d75da85e11f5e6db988af501c6b24b1c27d2c50",
+      "frontend/src/components/outgoing-mail/ServersTab.tsx": "705c5a4479d4dc0550fe1b2d146fa137aab90355",
+      "frontend/src/components/outgoing-mail/Simulator.tsx": "f5605a036f515950cbffc285f1d359dfc5223677",
+      "frontend/src/components/outgoing-mail/mail.css": "60e369cec70293bf67eff5812851600c152c71ae",
+      "frontend/src/components/outgoing-mail/parts.tsx": "e6eface79b44a03dc80db500823663e92ebaabb9",
+      "frontend/src/components/ui.tsx": "925f3a8d9089eb1c283ae642fbf3aa80e08700ab",
+      "frontend/src/lib/api.ts": "45e28595f52fe5ba52c9a7d4069e3ea03a8580d9",
+      "frontend/src/lib/outgoingMail.test.ts": "124b4a824bee69119e995e09dc07fd64e88c482b",
+      "frontend/src/lib/outgoingMail.ts": "d5a7e55835f782cda59a10f7a18a6f96fb6d3b47",
+      "frontend/src/pages/SettingsPage.tsx": "cc834fe7622372b14ed76d6918f0205ceda2b67a"
+    }
+  }
+}

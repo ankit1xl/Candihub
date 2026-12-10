@@ -1,0 +1,195 @@
+{
+  "feature": "multi-smtp",
+  "version": "1.0.0",
+  "marker": "featureos:multi-smtp@1.0.0",
+  "files": [
+    "backend/app/api/admin.py",
+    "backend/app/api/outgoing_mail.py",
+    "backend/app/config.py",
+    "backend/app/main.py",
+    "backend/app/migrations/018_smtp_servers.sql",
+    "backend/app/models.py",
+    "backend/app/services/mail_failover.py",
+    "backend/app/services/mail_servers.py",
+    "backend/app/services/mailer.py",
+    "backend/app/services/rate_limit.py",
+    "backend/app/worker/runner.py",
+    "backend/tests/test_login_code.py",
+    "backend/tests/test_login_code_integration.py",
+    "backend/tests/test_mail_failover.py",
+    "backend/tests/test_multi_smtp_integration.py",
+    "README.md",
+    "docs/multi-smtp-findings.md"
+  ],
+  "implementedAt": "2026-12-09",
+  "notes": {
+    "project": "FastAPI + SQLAlchemy 2 on PostgreSQL, numbered SQL migrations run on start-up, cookie session with roles super_admin/developer/manager/recruiter/employee, PostgreSQL rate limiter, audit log, smtplib mailer, background worker",
+    "mode": "Extend: one SMTP server was stored in app_settings and managed in Settings -> Outgoing email",
+    "role": "super_admin: the only role that administers the whole deployment",
+    "hashedWith": "git hash-object",
+    "decisions": [
+      "The section keeps its name, Outgoing email, and the old /api/settings/email routes keep working on the Primary",
+      "Passwords use the existing Fernet helper in crypto.py; no new environment variable",
+      "A server is saved only after a connection check passes",
+      "The username is optional; a password is required only with a username",
+      "A new duplicate host + port + username is refused with 409 SMTP_SERVER_DUPLICATE",
+      "Test endpoints answer 200 with the sent email's details instead of 204",
+      "Audit actions use the project's settings.* style",
+      "A refused sender address moves on to the next server",
+      "Private hosts are allowed only in development; no encryption only to loopback, only in development",
+      "Rejection emails keep going through each company's own Gmail inbox, outside the pool"
+    ],
+    "places": [
+      {
+        "place": "GET /api/settings/email/servers",
+        "file": "backend/app/api/outgoing_mail.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/settings/email/providers",
+        "file": "backend/app/api/outgoing_mail.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/settings/email/capabilities",
+        "file": "backend/app/api/outgoing_mail.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/settings/email/servers",
+        "file": "backend/app/api/outgoing_mail.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/settings/email/servers/test",
+        "file": "backend/app/api/outgoing_mail.py",
+        "status": "FULL"
+      },
+      {
+        "place": "PUT /api/settings/email/servers/order",
+        "file": "backend/app/api/outgoing_mail.py",
+        "status": "FULL"
+      },
+      {
+        "place": "PATCH /api/settings/email/servers/{server_id}",
+        "file": "backend/app/api/outgoing_mail.py",
+        "status": "FULL"
+      },
+      {
+        "place": "DELETE /api/settings/email/servers/{server_id}",
+        "file": "backend/app/api/outgoing_mail.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/settings/email/servers/{server_id}/check",
+        "file": "backend/app/api/outgoing_mail.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/settings/email/servers/{server_id}/test",
+        "file": "backend/app/api/outgoing_mail.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/settings/email/simulate",
+        "file": "backend/app/api/outgoing_mail.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/settings/email/events",
+        "file": "backend/app/api/outgoing_mail.py",
+        "status": "FULL"
+      },
+      {
+        "place": "PUT/DELETE /api/settings/email (kept, acts on the Primary)",
+        "file": "backend/app/api/admin.py",
+        "status": "FULL"
+      }
+    ],
+    "parts": [
+      {
+        "part": "smtp_servers and smtp_events tables, copy of the old server",
+        "at": "backend/app/migrations/018_smtp_servers.sql:15"
+      },
+      {
+        "part": "ORM models",
+        "at": "backend/app/models.py:764"
+      },
+      {
+        "part": "failure classes and the delivery plan",
+        "at": "backend/app/services/mail_failover.py:52"
+      },
+      {
+        "part": "redaction of reasons",
+        "at": "backend/app/services/mail_failover.py:217"
+      },
+      {
+        "part": "the pool: each active server once, in order",
+        "at": "backend/app/services/mailer.py:513"
+      },
+      {
+        "part": "host policy",
+        "at": "backend/app/services/mailer.py:187"
+      },
+      {
+        "part": "provider presets",
+        "at": "backend/app/services/mail_servers.py:39"
+      },
+      {
+        "part": "validation and password rules",
+        "at": "backend/app/services/mail_servers.py:277"
+      },
+      {
+        "part": "sending order with stale-list check",
+        "at": "backend/app/services/mail_servers.py:498"
+      },
+      {
+        "part": "simulator",
+        "at": "backend/app/services/mail_servers.py:630"
+      },
+      {
+        "part": "health check and clean-up job",
+        "at": "backend/app/services/mail_servers.py:735"
+      },
+      {
+        "part": "worker thread",
+        "at": "backend/app/worker/runner.py:327"
+      },
+      {
+        "part": "rate limits",
+        "at": "backend/app/services/rate_limit.py:75"
+      },
+      {
+        "part": "health check switch",
+        "at": "backend/app/config.py:50"
+      },
+      {
+        "part": "backend unit tests",
+        "at": "backend/tests/test_mail_failover.py:46"
+      },
+      {
+        "part": "backend integration tests",
+        "at": "backend/tests/test_multi_smtp_integration.py:138"
+      }
+    ],
+    "hashes": {
+      "backend/app/api/admin.py": "0efd996ced67c0415dfd17536c1e03142d7aa496",
+      "backend/app/api/outgoing_mail.py": "41b5efb19af3f11c63ff774bc4f8ecfa6af72a4f",
+      "backend/app/config.py": "ff8a7f3770addb5e442d98207cb55dab28fa6454",
+      "backend/app/main.py": "856895d7c3b5c6124b00689e66282dba82b97ae4",
+      "backend/app/migrations/018_smtp_servers.sql": "7c1021b4d67676e91bc03494233e7049f32098ee",
+      "backend/app/models.py": "6d5518540fe7d0af3ca7495c08a65a892656686e",
+      "backend/app/services/mail_failover.py": "8f05dcfc17b2fb8493c0d839188ed886404a71bf",
+      "backend/app/services/mail_servers.py": "0673c232051c7a136039a35ba0a2a0e833146ab6",
+      "backend/app/services/mailer.py": "9aede229f6a9118afd512683392f56a297776105",
+      "backend/app/services/rate_limit.py": "b45769b7b98da9b61fa73844c3ea8e7f7a3d1221",
+      "backend/app/worker/runner.py": "bacff8bb230c6de33b908c8003e986359d77d140",
+      "backend/tests/test_login_code.py": "47752f8e0c84f168bf9b2808a63838a83332c66e",
+      "backend/tests/test_login_code_integration.py": "4ee8c726b4173260605ca48d6d4c8921f049f024",
+      "backend/tests/test_mail_failover.py": "1915672f006e2c7cc1d67841f0d55e6374b9021e",
+      "backend/tests/test_multi_smtp_integration.py": "f1dabefc9615bde83348fd0ae4e6db34fc8979c6",
+      "README.md": "289316635632e03c80331cba329e45f83e82b50b",
+      "docs/multi-smtp-findings.md": "5f247aad446d0884f6d2608a848229bc7c7ed6c1"
+    }
+  }
+}

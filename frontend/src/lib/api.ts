@@ -1,14 +1,17 @@
-/* featureos:sign-in-code@1.0.0 featureos:page-performance@1.2.0 */
+/* featureos:sign-in-code@1.0.0 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 */
 import { tracker } from "@/lib/perfTracker";
 
 export class ApiError extends Error {
   status: number;
   /** A machine-readable reason when the server gives one (for example INVALID_LOGIN_CODE). */
   code?: string;
-  constructor(status: number, message: string, code?: string) {
+  /** The whole answer, for errors that carry more than a message (field errors, a failed check's details). */
+  data?: unknown;
+  constructor(status: number, message: string, code?: string, data?: unknown) {
     super(message);
     this.status = status;
     this.code = code;
+    this.data = data;
   }
 }
 
@@ -73,7 +76,7 @@ async function request<T>(method: string, url: string, body?: unknown, isForm = 
       data = text;
     }
   }
-  if (!res.ok) throw new ApiError(res.status, detailMessage(data, `Request failed (${res.status})`), errorCode(data));
+  if (!res.ok) throw new ApiError(res.status, detailMessage(data, `Request failed (${res.status})`), errorCode(data), data);
   return data as T;
 }
 

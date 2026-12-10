@@ -1,4 +1,4 @@
-/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:multi-smtp@1.0.0 */
 import {
   forwardRef,
   useCallback,
@@ -529,6 +529,10 @@ export function Progress({ value, className, tone = "primary" }: { value: number
 }
 
 /* ---------------------------------------------------------------- Dialog */
+// Dialogs open over one another (a confirmation over a form): only the topmost answers Escape and keeps the focus.
+const dialogStack: symbol[] = [];
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
 export function Dialog({ open, onClose, title, description, children, footer, wide, medium }: {
   open: boolean;
   onClose: () => void;
@@ -550,9 +554,32 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
   const wasOpen = useRef(false);
   if (open && !wasOpen.current) opener.current = document.activeElement as HTMLElement | null;
   wasOpen.current = open;
+  const titleId = useId();
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
+    const me = Symbol("dialog");
+    dialogStack.push(me);
+    const onKey = (e: KeyboardEvent) => {
+      if (dialogStack[dialogStack.length - 1] !== me) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close.current();
+        return;
+      }
+      // Tab and Shift+Tab stay inside the dialog.
+      if (e.key !== "Tab" || !panel.current) return;
+      const items = Array.from(panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      const at = document.activeElement;
+      if (e.shiftKey && (at === first || at === panel.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (at === last || !panel.current.contains(at))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -560,6 +587,8 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
     if (!panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true });
     const back = opener.current;
     return () => {
+      const i = dialogStack.indexOf(me);
+      if (i >= 0) dialogStack.splice(i, 1);
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
       back?.focus?.({ preventScroll: true });
@@ -574,11 +603,12 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
         className={cn("anim-enter relative flex max-h-[90vh] w-full flex-col rounded-2xl bg-panel shadow-pop outline-none", wide ? "max-w-5xl" : medium ? "max-w-2xl" : "max-w-lg")}
       >
         <div className="flex items-start justify-between gap-4 px-4 pb-2 pt-5 sm:px-6">
           <div className="min-w-0">
-            <h2 className="text-[1.0625rem] font-medium leading-6">{title}</h2>
+            <h2 id={titleId} className="text-[1.0625rem] font-medium leading-6">{title}</h2>
             {description && <p className="mt-1 text-[0.8125rem] leading-5 text-muted-foreground">{description}</p>}
           </div>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close" className="-mr-2 -mt-1 text-faint hover:text-foreground">
@@ -598,7 +628,16 @@ export function Tabs<T extends string>({ value, onChange, items, className }: { 
   const ref = useRef<HTMLDivElement>(null);
   const box = useActiveIndicator(ref, `${value}|${items.length}`);
   return (
-    <div ref={ref} role="tablist" className={cn("relative inline-flex max-w-full items-center overflow-x-auto rounded-[10px] bg-sunken p-0.75 shadow-[inset_0_0_0_1px_var(--border)]", className)}>
+    <div ref={ref} role="tablist" onKeyDown={(e) => {
+      // Left/Right move between tabs, Home/End jump to the ends; focus follows the selection.
+      const i = items.findIndex((it) => it.value === value);
+      const to = e.key === "ArrowRight" ? (i + 1) % items.length : e.key === "ArrowLeft" ? (i - 1 + items.length) % items.length
+        : e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : -1;
+      if (to < 0 || i < 0) return;
+      e.preventDefault();
+      onChange(items[to].value);
+      requestAnimationFrame(() => ref.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[to]?.focus());
+    }} className={cn("relative inline-flex max-w-full items-center overflow-x-auto rounded-[10px] bg-sunken p-0.75 shadow-[inset_0_0_0_1px_var(--border)]", className)}>
       <span
         aria-hidden
         className={cn("absolute left-0 top-0 rounded-[7px] bg-panel shadow-raise transition-[transform,width,opacity] duration-300 ease-drawer dark:bg-muted", !box.ready && "opacity-0")}
@@ -611,6 +650,7 @@ export function Tabs<T extends string>({ value, onChange, items, className }: { 
           role="tab"
           data-active={value === it.value}
           aria-selected={value === it.value}
+          tabIndex={value === it.value ? 0 : -1}
           onClick={() => onChange(it.value)}
           className={cn(
             "relative z-[1] h-7 shrink-0 whitespace-nowrap rounded-[7px] px-2 text-[0.8125rem] min-[400px]:px-2.5 sm:px-3 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

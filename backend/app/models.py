@@ -1,4 +1,4 @@
-# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0
+# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0
 """ORM mappings. The SQL migrations in app/migrations are the schema source of truth."""
 
 from __future__ import annotations
@@ -758,3 +758,46 @@ class PerfRestart(Base):
     __tablename__ = "perf_restarts"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ---------------------------------------------------------------- outgoing mail servers (featureos:multi-smtp@1.0.0)
+class SmtpServer(Base):
+    """One outgoing mail server of the pool (migration 018). The password is encrypted and never returned."""
+
+    __tablename__ = "smtp_servers"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    priority: Mapped[int] = mapped_column(Integer, default=100)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    provider: Mapped[str] = mapped_column(Text, default="CUSTOM")
+    host: Mapped[str] = mapped_column(Text)
+    port: Mapped[int] = mapped_column(Integer)
+    security: Mapped[str] = mapped_column(Text, default="starttls")
+    username: Mapped[str | None] = mapped_column(Text)
+    password_enc: Mapped[str | None] = mapped_column(Text)
+    from_email: Mapped[str] = mapped_column(Text)
+    from_name: Mapped[str] = mapped_column(Text)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_failure_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class SmtpEvent(Base):
+    """The outgoing mail history: checks, tests, failovers, simulations and settings changes. Real product mail never
+    stores a recipient here."""
+
+    __tablename__ = "smtp_events"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    type: Mapped[str] = mapped_column(Text)
+    server_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("smtp_servers.id", ondelete="SET NULL"))
+    server_name: Mapped[str] = mapped_column(Text)
+    ok: Mapped[bool | None] = mapped_column(Boolean)
+    classification: Mapped[str | None] = mapped_column(Text)
+    position: Mapped[int | None] = mapped_column(Integer)
+    detail: Mapped[str] = mapped_column(Text)
+    recipient: Mapped[str | None] = mapped_column(Text)
+    actor_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

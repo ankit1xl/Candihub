@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:multi-smtp@1.0.0
 """Sign in with an email code ("Try another way"), end to end against PostgreSQL, and the outgoing-email settings.
 
 Email goes to a capturing stand-in for the SMTP server (mailer.set_transport); the background sends are awaited by
@@ -417,8 +417,8 @@ def test_the_password_is_never_returned_and_is_stored_encrypted(app, outbox):
     assert r.status_code == 200 and r.json()["configured"] is True and r.json()["has_password"] is True
     assert "app-password" not in r.text
     with engine.connect() as conn:
-        raw = conn.execute(text("SELECT value::text FROM app_settings WHERE key = 'smtp_settings'")).scalar_one()
-    assert "app-password" not in raw
+        raw = conn.execute(text("SELECT row_to_json(s)::text FROM smtp_servers s")).scalars().all()
+    assert raw and not any("app-password" in r for r in raw)  # featureos:multi-smtp@1.0.0: one row per server
 
 
 def test_saving_checks_the_server_first(app, outbox):

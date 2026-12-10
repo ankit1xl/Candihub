@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0
+# featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0
 """Rate limiting for sign-in and for requests that start AI work.
 
 * Sliding windows: a policy allows ``limit`` units in any ``window`` seconds. Each counted request is one row in
@@ -72,6 +72,8 @@ POLICIES: dict[str, Policy] = {p.name: p for p in (
     _p("rejection_test", 10, 60 * MINUTES, "test e-mails"),
     _p("ai_key", 10, 10 * MINUTES, "API key checks"),
     _p("mail_check", 10, 10 * MINUTES, "mail server checks"),
+    _p("smtp_check", 30, 60 * MINUTES, "mail server checks"),  # featureos:multi-smtp@1.0.0
+    _p("smtp_test", 10, 60 * MINUTES, "test emails"),
     _p("reembed", 3, 60 * MINUTES, "re-embedding requests"),
     # Global search (palette and results page), per user. The palette waits 150 ms after typing, so normal typing
     # stays well under it.

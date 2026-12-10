@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:multi-smtp@1.0.0
 """Environment-level configuration (secrets and infrastructure).
 
 Runtime-tunable operational options (models, limits, retention) live in the database
@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     # "Try another way": sign in with a 6-digit code sent by email (app/services/login_code.py). On by default; it is
     # offered once an outgoing mail server is set up in Settings (always in development). false switches it off.
     sign_in_code_enabled: bool = True
+    # Outgoing mail (featureos:multi-smtp@1.0.0): every 15 minutes the worker checks the active mail servers that have
+    # not been used for a while, so a dead server is noticed before a real email waits out its timeout. false = off.
+    smtp_health_check_enabled: bool = True
 
     # The super admin (exactly one). When both are set, the account is kept in line with these values on
     # every start: created if missing, password updated when it changes here, and a different email

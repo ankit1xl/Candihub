@@ -1,0 +1,59 @@
+/* featureos:multi-smtp@1.0.0 — Settings → Outgoing email */
+
+/* A card flashes its outline briefly after it changes. */
+.smtp-flash {
+  animation: smtp-flash 1.2s ease-out;
+}
+@keyframes smtp-flash {
+  0%,
+  35% {
+    box-shadow: 0 0 0 2px var(--primary), var(--sh-card);
+  }
+}
+
+/* Activity: below 900px each event is a stack of label / value pairs. */
+@media (max-width: 899.98px) {
+  .smtp-activity thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .smtp-activity,
+  .smtp-activity tbody,
+  .smtp-activity tr {
+    display: block;
+    width: 100%;
+  }
+  .smtp-activity tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .smtp-activity tr:last-child {
+    border-bottom: 0;
+  }
+  .smtp-activity td {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 12px;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 3px 0 !important;
+    border: 0 !important;
+    white-space: normal !important;
+  }
+  .smtp-activity td::before {
+    content: attr(data-label);
+    color: var(--faint);
+    font-size: 0.78125rem;
+    font-weight: 400;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smtp-flash {
+    animation: none;
+  }
+}

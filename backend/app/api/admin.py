@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:multi-smtp@1.0.0
 """Dashboard, processing centre, settings and audit log endpoints."""
 
 from datetime import datetime, timedelta, timezone
@@ -378,7 +378,9 @@ def delete_ai_credentials(admin: SuperAdmin, db: DB):
     return out
 
 
-# Outgoing email for sign-in codes. Registered before /settings/{section} so that path does not swallow it.
+# Outgoing email, the single-server form (before featureos:multi-smtp@1.0.0): these act on the Primary, the first
+# server in the sending order. The server list itself is in app/api/outgoing_mail.py. Registered before
+# /settings/{section} so that path does not swallow it.
 class MailSettingsIn(BaseModel):
     host: str = Field(max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
@@ -409,6 +411,7 @@ def put_mail_settings(body: MailSettingsIn, admin: SuperAdmin, db: DB):
     audit(db, admin.id, "settings.mail_updated", "settings", "email",
           {"host": out["host"], "port": out["port"], "security": out["security"], "from_email": out["from_email"]})
     db.commit()
+    mailer.invalidate()
     return out
 
 
@@ -432,7 +435,8 @@ def delete_mail_settings(admin: SuperAdmin, db: DB):
     out = mailer.remove(db, admin.id)
     audit(db, admin.id, "settings.mail_removed", "settings", "email")
     db.commit()
-    return out
+    mailer.invalidate()
+    return mailer.status(db)
 
 
 @router.put("/settings/{section}")

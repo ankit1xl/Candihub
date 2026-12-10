@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:multi-smtp@1.0.0
 """Sign in with an email code, and outgoing email: the parts that need no database."""
 
 import re
@@ -109,7 +109,7 @@ def test_background_sends_never_raise(monkeypatch):
 
     done = threading.Event()
     errors = []
-    monkeypatch.setattr(mailer, "current", lambda: None)  # nothing set up
+    monkeypatch.setattr(mailer, "servers", lambda: [])  # nothing set up
 
     def failed(exc):
         errors.append(str(exc))

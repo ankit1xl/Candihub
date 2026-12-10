@@ -1,4 +1,4 @@
-<!-- featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 -->
+<!-- featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 -->
 # Candihub: AI-powered ATS & candidate matching
 
 HR uploads CVs (or they arrive automatically from the HR Gmail inbox) and job descriptions.
@@ -125,10 +125,9 @@ Under the password field, **Try another way** lets anyone with an account sign i
 email, or find out who can reset their password (their company's developer, else the super admin, in Settings →
 Users).
 
-- **Turn it on:** the super admin saves an outgoing mail server in **Settings → Outgoing email** (SMTP host, port,
-  STARTTLS or SSL/TLS, username, app password, sender address). Candihub connects and signs in before saving, stores
-  the password encrypted, and **Send test email** sends one to the super admin. Until a server is saved the option is
-  hidden; on a development machine the code is written to the API log instead (tag
+- **Turn it on:** the super admin adds at least one active mail server in **Settings → Outgoing email** (see
+  [Outgoing email](#outgoing-email-super-admin) below). Until one is active the option is hidden; on a development
+  machine the code is written to the API log instead (tag
   `auth.login-code.DEVELOPMENT_ONLY_no_mail_server`).
 - **The rules:** codes last 10 minutes and work once; 5 wrong tries burn a code; one code a minute and five an hour
   per address; the screens never reveal whether an address has an account; a code signs in through the same path as
@@ -226,6 +225,34 @@ members are measured: the super admin's own pages and the read-only company view
 - Not available on this server: PDF reports attached to the emails (the email holds the figures instead).
 - Code: `backend/app/api/performance.py`, `backend/app/perf/`, migration `017_page_performance.sql`,
   `frontend/src/lib/perfTracker.ts`, `frontend/src/pages/performance/`.
+
+## Outgoing email (super admin)
+
+**Settings → Outgoing email** holds several SMTP servers. Every email Candihub sends (sign-in codes, export links, page
+performance alerts) tries the active servers in order, one at a time, and the first that works sends it, once.
+
+- **Servers**: add one from a preset (Gmail, Outlook / Microsoft 365, Zoho with its regions, Brevo, SendGrid, Mailgun,
+  Amazon SES, SMTP2GO, Mailtrap) or as a custom server. Saving connects and signs in first, so a server that cannot
+  connect is never saved. Passwords are stored encrypted (Fernet, key from `CREDENTIALS_KEY`, else `JWT_SECRET`) and
+  are never shown again; a stored password is only ever sent to the host it was saved for. Each card has **Test
+  connection** (no email sent), **Send test email** and an active switch. The same host, port and username cannot be
+  added twice.
+- **Sending order**: drag a row, use the arrows or **Make primary**, then **Save order**. Switching off or deleting the
+  Primary asks which server takes over.
+- **Failover rules**: a timeout, a refused connection or a temporary 4xx answer moves on to the next server; so does a
+  failed sign-in or TLS error. A refused recipient (5xx on the address) stops at once, because every server would
+  refuse it too. A server that keeps failing stays in its turn and is marked **Failing** on its card.
+- **Failover simulator**: plays out what each server answers, using the real rules. Nothing is sent.
+- **Activity**: failovers, deliveries after a failover, failed deliveries, tests, checks and settings changes, kept 90
+  days. Reasons are stored with any password removed; the recipient of real mail is never stored.
+- **Background job**: every 15 minutes the worker checks the active servers not used in the last 15 minutes
+  (`SMTP_HEALTH_CHECK_ENABLED=false` switches it off), and once a day after 03:15 deletes history older than 90 days.
+- **Security**: no encryption ("None") is only accepted for a server on this machine, and only in development. Outside
+  development a host that resolves to a private or loopback address is refused.
+- Upgrading: migration `018_smtp_servers.sql` copies an existing single server from the old settings as "Main server"
+  (Primary). The old `/api/settings/email` endpoints keep working on the Primary.
+- Code: `backend/app/services/mailer.py` (the pool), `mail_failover.py` (the rules), `mail_servers.py`,
+  `backend/app/api/outgoing_mail.py`, `frontend/src/components/outgoing-mail/`. Details: `docs/multi-smtp-findings.md`.
 
 ## Tests
 
