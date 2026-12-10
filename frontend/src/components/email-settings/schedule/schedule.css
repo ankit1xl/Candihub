@@ -1,0 +1,841 @@
+/* featureos:mail-summary@1.0.0 — the summary schedule dialog, its time zone and test views (spec §6.3–§6.5, Appendix C) */
+
+/* ---------------------------------------------------------------- shell */
+.sd-root {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  /* The top edge stays where a full-height dialog would start, so a value that changes the content's height (a new
+     frequency, fewer search results) only grows or shrinks it at the bottom: nothing moves under the pointer. */
+  align-items: flex-start;
+  justify-content: center;
+  padding: max(20px, calc((100vh - 720px) / 2)) 20px 20px;
+  padding: max(20px, calc((100dvh - 720px) / 2)) 20px 20px;
+}
+.sd-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+  animation: fade 200ms cubic-bezier(0.22, 0.9, 0.28, 1) both;
+}
+.sd-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 820px;
+  max-width: 100%;
+  max-height: min(720px, calc(100vh - 40px));
+  max-height: min(720px, calc(100dvh - 40px));
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--foreground);
+  box-shadow: var(--sh-pop);
+  outline: none;
+  overflow: hidden;
+  animation: enter 200ms cubic-bezier(0.22, 0.9, 0.28, 1) both;
+}
+.sd-panel[data-size="narrow"] {
+  width: 460px;
+}
+/* The test view needs room for the email, and the time zone view keeps its search box still while the list changes:
+   both take the panel's full height. */
+.sd-panel[data-view="test"],
+.sd-panel[data-view="zone"] {
+  height: min(720px, calc(100vh - 40px));
+  height: min(720px, calc(100dvh - 40px));
+}
+
+/* A new view fades in; changing a value inside a view never moves anything. */
+.sd-view {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  animation: fade 150ms ease-out both;
+}
+/* The schedule itself comes with the panel's own opening motion, and comes back without one. */
+.sd-view[data-still] {
+  animation: none;
+}
+
+.sd-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+.sd-tile {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--acc-ink);
+}
+.sd-tile svg {
+  width: 20px;
+  height: 20px;
+}
+.sd-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+}
+.sd-subtitle {
+  margin-top: 1px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  color: var(--muted-foreground);
+}
+.sd-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.sd-icon-btn:hover {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.sd-icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Only the body scrolls; header and footer stay. */
+.sd-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sd-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  min-height: 100%;
+}
+.sd-left {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px;
+  min-width: 0;
+}
+.sd-right {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px;
+  min-width: 0;
+  background: var(--sunken);
+  border-left: 1px solid var(--border);
+}
+
+.sd-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+  flex: none;
+  background: var(--panel);
+}
+.sd-foot-main {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.sd-btn {
+  height: 38px;
+}
+
+/* ---------------------------------------------------------------- parts */
+.sd-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.sd-note {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--muted-foreground);
+}
+.sd-focus:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* How often: four cards in two columns */
+.sd-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.sd-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  text-align: left;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--input);
+  transition: background-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+.sd-card:hover {
+  background: var(--hover);
+}
+.sd-card[aria-checked="true"] {
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.sd-card-icon {
+  margin-top: 1px;
+  color: var(--muted-foreground);
+}
+.sd-card[aria-checked="true"] .sd-card-icon {
+  color: var(--acc-ink);
+}
+.sd-card-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.sd-card-name {
+  display: block;
+  font-size: 0.84375rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+.sd-card-line {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+  color: var(--muted-foreground);
+}
+
+/* Chips (hours apart) */
+.sd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sd-chip {
+  min-width: 48px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--input);
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.sd-chip:hover {
+  background: var(--hover);
+}
+.sd-chip[aria-checked="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: none;
+}
+.sd-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.sd-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+
+/* Days */
+.sd-days-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.sd-days-head .sd-label {
+  margin-bottom: 0;
+}
+.sd-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8125rem;
+}
+.sd-link {
+  min-height: 34px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-weight: 500;
+  color: var(--acc-ink);
+}
+.sd-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sd-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.sd-day {
+  height: 40px;
+  min-width: 0;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--input);
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.sd-day:hover {
+  background: var(--hover);
+}
+.sd-day[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: none;
+}
+.sd-error {
+  margin-top: 8px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--destructive);
+}
+
+/* Time box */
+.sd-time {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--input);
+}
+.sd-time-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sd-time-big {
+  font-size: 1.625rem;
+  font-weight: 680;
+  line-height: 2rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.sd-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--muted);
+}
+.sd-seg-btn {
+  min-width: 52px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.sd-seg-btn[aria-checked="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.sd-time-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: start;
+  gap: 0;
+}
+.sd-time-row > .sd-row-label {
+  padding-top: 8px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.sd-cells {
+  display: grid;
+  gap: 5px;
+}
+.sd-cells[data-cols="6"] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.sd-cells[data-cols="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sd-cell {
+  height: 34px;
+  min-width: 0;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  background: var(--muted);
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.sd-cell:hover {
+  background: var(--accent);
+}
+.sd-cell[aria-checked="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* Right column */
+.sd-zone-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  text-align: left;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--input);
+  transition: background-color 150ms ease-out;
+}
+.sd-zone-btn:hover {
+  background: var(--hover);
+}
+.sd-zone-btn > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.sd-zone-city {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+.sd-zone-meta {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.sd-runs {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sd-run {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.sd-run:first-child {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.sd-dot {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px var(--faint);
+}
+.sd-run:first-child .sd-dot {
+  background: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+/* The 1px line joining the dots */
+.sd-run + .sd-run .sd-dot::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  bottom: 9px;
+  width: 1px;
+  height: 21px;
+  background: var(--input);
+}
+
+.sd-switch-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sd-switch-text {
+  min-width: 0;
+  cursor: pointer;
+}
+.sd-switch-label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+.sd-switch-hint {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+  color: var(--muted-foreground);
+}
+.sd-switch {
+  position: relative;
+  width: 36px;
+  height: 21px;
+  flex: none;
+  margin-top: 1px;
+  border-radius: 999px;
+  background: var(--input);
+  transition: background-color 150ms ease-out;
+}
+.sd-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: transform 150ms ease-out;
+}
+.sd-switch[aria-checked="true"] {
+  background: var(--primary);
+}
+.sd-switch[aria-checked="true"]::after {
+  transform: translateX(15px);
+}
+.sd-divider {
+  height: 1px;
+  background: var(--border);
+}
+
+/* ---------------------------------------------------------------- time zone view */
+.sd-search {
+  position: relative;
+  padding: 14px 20px 10px;
+  flex: none;
+}
+.sd-search > svg {
+  position: absolute;
+  left: 33px;
+  top: 50%;
+  margin-top: 2px;
+  width: 18px;
+  height: 18px;
+  transform: translateY(-50%);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.sd-search input {
+  width: 100%;
+  height: 42px;
+  padding: 0 42px 0 40px;
+  border-radius: 10px;
+  font-size: 0.9375rem;
+  background: var(--panel);
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--input);
+  outline: none;
+  transition: box-shadow 150ms ease-out;
+}
+.sd-search input::placeholder {
+  color: var(--muted-foreground);
+}
+.sd-search input:focus {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.sd-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.sd-search .sd-clear {
+  position: absolute;
+  right: 26px;
+  top: 50%;
+  margin-top: 2px;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+}
+.sd-found {
+  padding: 0 20px 6px;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  flex: none;
+}
+.sd-list {
+  padding: 0 12px 14px;
+}
+.sd-panel[data-size="narrow"] .sd-body {
+  max-height: 520px;
+}
+.sd-group + .sd-group {
+  margin-top: 8px;
+}
+.sd-group-head {
+  padding: 10px 10px 6px;
+  font-size: 0.71875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.sd-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+.sd-option:hover {
+  background: var(--hover);
+}
+.sd-option[data-active="true"] {
+  background: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--input);
+}
+.sd-option-check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--acc-ink);
+}
+.sd-option-city {
+  display: block;
+  font-size: 0.84375rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+.sd-option-place {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+  color: var(--muted-foreground);
+}
+.sd-option-time {
+  margin-left: auto;
+  flex: none;
+  text-align: right;
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.sd-option-time b {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.sd-empty {
+  padding: 28px 20px;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+/* ---------------------------------------------------------------- test view */
+.sd-test-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px 20px;
+  background: var(--sunken);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sd-frame {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 360px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff; /* the email is drawn for a white page in both themes */
+  box-shadow: var(--sh-card);
+}
+.sd-test-status {
+  display: grid;
+  place-items: center;
+  flex: 1 1 auto;
+  min-height: 360px;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--sh-card);
+  text-align: center;
+}
+.sd-test-error {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--destructive);
+}
+
+/* ---------------------------------------------------------------- narrow screens */
+/* ≤ 760 px: a sheet from the bottom, one column, the pickers first. */
+@media (max-width: 760px) {
+  .sd-root {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .sd-panel,
+  .sd-panel[data-size="narrow"] {
+    width: 100%;
+    max-height: 94vh;
+    max-height: 94dvh;
+    /* One height for the sheet whatever it shows, so its top edge never moves. */
+    height: 94vh;
+    height: 94dvh;
+    border-radius: 18px 18px 0 0;
+    animation: sd-sheet 250ms cubic-bezier(0.22, 0.9, 0.28, 1) both;
+  }
+  .sd-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sd-right {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .sd-head {
+    padding: 16px;
+  }
+  .sd-left,
+  .sd-right {
+    padding: 16px;
+  }
+  .sd-foot {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+  .sd-search {
+    padding: 12px 16px 8px;
+  }
+  .sd-search > svg {
+    left: 29px;
+  }
+  .sd-search .sd-clear {
+    right: 22px;
+  }
+  .sd-found {
+    padding: 0 16px 6px;
+  }
+  .sd-list {
+    padding: 0 8px 12px;
+  }
+  .sd-panel[data-size="narrow"] .sd-body {
+    max-height: none;
+  }
+  .sd-test-body {
+    padding: 12px;
+  }
+}
+@keyframes sd-sheet {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+/* ≤ 620 px: Cancel and Set schedule on one line, Send me a test under them. */
+@media (max-width: 620px) {
+  .sd-foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .sd-foot-main {
+    margin-left: 0;
+  }
+  .sd-foot-main > * {
+    flex: 1 1 0;
+  }
+  .sd-foot > .sd-btn {
+    width: 100%;
+  }
+  .sd-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 380px) {
+  .sd-time-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .sd-time-row > .sd-row-label {
+    padding-top: 0;
+  }
+}
+
+/* Touch screens: every target at least 44 px. */
+@media (pointer: coarse) {
+  .sd-btn,
+  .sd-chip,
+  .sd-day,
+  .sd-cell,
+  .sd-link,
+  .sd-option {
+    min-height: 44px;
+    height: auto;
+  }
+  .sd-seg-btn {
+    height: 44px;
+  }
+  .sd-icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .sd-switch-row {
+    min-height: 44px;
+    align-items: center;
+  }
+  .sd-search input {
+    height: 46px;
+    font-size: 1rem; /* 16 px or more: phones do not zoom in */
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-scrim,
+  .sd-panel,
+  .sd-panel[data-size="narrow"],
+  .sd-view {
+    animation: none !important;
+  }
+  .sd-panel *,
+  .sd-panel *::after,
+  .sd-panel *::before {
+    transition: none !important;
+  }
+}

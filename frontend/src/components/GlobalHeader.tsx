@@ -1,8 +1,8 @@
-/* featureos:global-header@1.0.0 */
+/* featureos:global-header@1.0.0 featureos:mail-summary@1.0.0 */
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, ChevronDown, ChevronRight, Eye, LogOut, Menu, PanelLeftClose, Search, ShieldCheck, SlidersVertical, Upload, UserRound } from "lucide-react";
+import { Bell, ChevronDown, ChevronRight, Eye, LogOut, Mail, Menu, PanelLeftClose, Search, ShieldCheck, SlidersVertical, Upload, UserRound } from "lucide-react";
 import { api } from "@/lib/api";
 import { accountRoleLabel, useAuth } from "@/lib/auth";
 import { useExitView } from "./CompanyView";
@@ -127,16 +127,21 @@ function ProfileMenu({ onClose, onSignOut }: { onClose: () => void; onSignOut: (
             <Eye className="h-4 w-4 text-faint" aria-hidden /> Exit company view
           </button>
         ) : (
-          <Link
-            ref={first as RefObject<HTMLAnchorElement>}
-            role="menuitem"
-            to="/settings?tab=account"
-            onClick={onClose}
-            style={{ ["--i" as string]: 0 }}
-            className={item}
-          >
-            <UserRound className="h-4 w-4 text-faint" aria-hidden /> My account
-          </Link>
+          <>
+            <Link
+              ref={first as RefObject<HTMLAnchorElement>}
+              role="menuitem"
+              to="/settings?tab=account"
+              onClick={onClose}
+              style={{ ["--i" as string]: 0 }}
+              className={item}
+            >
+              <UserRound className="h-4 w-4 text-faint" aria-hidden /> My account
+            </Link>
+            <Link role="menuitem" to="/email-settings" onClick={onClose} style={{ ["--i" as string]: 1 }} className={item}>
+              <Mail className="h-4 w-4 text-faint" aria-hidden /> Email settings
+            </Link>
+          </>
         )}
         <hr className="my-1.5 border-border" />
         <button
@@ -144,7 +149,7 @@ function ProfileMenu({ onClose, onSignOut }: { onClose: () => void; onSignOut: (
           role="menuitem"
           aria-controls="signout-confirm"
           onClick={onSignOut}
-          style={{ ["--i" as string]: 1 }}
+          style={{ ["--i" as string]: viewing ? 1 : 2 }}
           className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-destructive outline-none transition-colors hover:bg-destructive-soft focus-visible:bg-destructive-soft"
         >
           <LogOut className="h-4 w-4" aria-hidden /> Sign out

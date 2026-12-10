@@ -1,0 +1,215 @@
+{
+  "feature": "mail-summary",
+  "version": "1.0.0",
+  "marker": "featureos:mail-summary@1.0.0",
+  "files": [
+    "backend/app/api/auth.py",
+    "backend/app/api/email_settings.py",
+    "backend/app/api/exports.py",
+    "backend/app/main.py",
+    "backend/app/migrations/019_email_settings.sql",
+    "backend/app/models.py",
+    "backend/app/perf/monitor.py",
+    "backend/app/services/email_delivery.py",
+    "backend/app/services/email_gate.py",
+    "backend/app/services/email_kinds.py",
+    "backend/app/services/email_prefs.py",
+    "backend/app/services/email_schedule.py",
+    "backend/app/services/email_settings.py",
+    "backend/app/services/email_summary.py",
+    "backend/app/services/login_code.py",
+    "backend/app/services/mailer.py",
+    "backend/app/services/rate_limit.py",
+    "backend/app/worker/runner.py",
+    "backend/requirements.txt",
+    "backend/scripts/gen_email_schedule_vectors.py",
+    "backend/scripts/gen_zone_countries.mjs",
+    "backend/tests/test_email_gate.py",
+    "backend/tests/test_email_schedule.py",
+    "backend/tests/test_email_settings_api_integration.py",
+    "backend/tests/test_email_summary_integration.py",
+    "backend/tests/test_login_code_integration.py",
+    "backend/tests/test_roles_integration.py",
+    "README.md",
+    "docs/email-settings-findings.md"
+  ],
+  "implementedAt": "2026-12-09",
+  "notes": {
+    "project": "FastAPI + SQLAlchemy 2 on PostgreSQL, numbered SQL migrations run on start-up, cookie session with roles super_admin/developer/manager/recruiter/employee, PostgreSQL rate limiter and advisory locks, audit log, smtplib mailer with a server pool, background worker threads",
+    "mode": "New: no email preferences, digests, unsubscribe or mail log existed",
+    "topAdmin": "super_admin",
+    "hashedWith": "git hash-object",
+    "decisions": [
+      "EMAIL_SUMMARY_DEFAULT_MODE keep-current: every email stays Now on the first deploy",
+      "The gate lives in mailer.send_now and mailer.send_detached; deliver stays the raw transport",
+      "Important: auth.sign_in_code, export.ready. Choice: auth.code_sign_in (everyone), perf.alert (super_admin, developer)",
+      "Left out: SMTP tests, perf test alerts, alerts to typed-in addresses with no account, rejection emails to candidates",
+      "No forgot/reset password email exists; mailer.reset_subject is ready for one",
+      "Any error in the gate sends the email now",
+      "A last summary owed goes out on the first run 60 s after flush_at; nothing queued means nothing sent",
+      "Now emails show their times in the person's zone",
+      "Advisory lock 724006, 1; send-me-a-test limited to 5 an hour"
+    ],
+    "places": [
+      {
+        "place": "GET /api/email-settings",
+        "file": "backend/app/api/email_settings.py",
+        "status": "FULL"
+      },
+      {
+        "place": "PUT /api/email-settings",
+        "file": "backend/app/api/email_settings.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/email-settings/recommended",
+        "file": "backend/app/api/email_settings.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/email-settings/default",
+        "file": "backend/app/api/email_settings.py",
+        "status": "FULL"
+      },
+      {
+        "place": "PUT /api/email-settings/default",
+        "file": "backend/app/api/email_settings.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/email-settings/kinds/{key}/test",
+        "file": "backend/app/api/email_settings.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/email-settings/kinds/{key}/preview",
+        "file": "backend/app/api/email_settings.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/email-settings/sent",
+        "file": "backend/app/api/email_settings.py",
+        "status": "FULL"
+      },
+      {
+        "place": "GET /api/email-settings/sent/{delivery_id}",
+        "file": "backend/app/api/email_settings.py",
+        "status": "FULL"
+      },
+      {
+        "place": "POST /api/email-settings/sent/{delivery_id}/retry",
+        "file": "backend/app/api/email_settings.py",
+        "status": "FULL"
+      }
+    ],
+    "parts": [
+      {
+        "part": "tables: people, settings, events, deliveries, queue",
+        "at": "backend/app/migrations/019_email_settings.sql:19"
+      },
+      {
+        "part": "ORM models",
+        "at": "backend/app/models.py:807"
+      },
+      {
+        "part": "kind catalogue (important, choice, left out)",
+        "at": "backend/app/services/email_kinds.py:76"
+      },
+      {
+        "part": "choice resolution: own, default, mode",
+        "at": "backend/app/services/email_prefs.py:65"
+      },
+      {
+        "part": "schedules, zones and DST rules",
+        "at": "backend/app/services/email_schedule.py:101"
+      },
+      {
+        "part": "the gate",
+        "at": "backend/app/services/email_gate.py:114"
+      },
+      {
+        "part": "gate inside the mailer",
+        "at": "backend/app/services/mailer.py:591"
+      },
+      {
+        "part": "delivery, retry ladder and Try again",
+        "at": "backend/app/services/email_delivery.py:90"
+      },
+      {
+        "part": "summary email",
+        "at": "backend/app/services/email_summary.py:159"
+      },
+      {
+        "part": "summary job (lock, due, flush, retries, leases, retention)",
+        "at": "backend/app/services/email_summary.py:387"
+      },
+      {
+        "part": "settings, default and sent emails service",
+        "at": "backend/app/services/email_settings.py:517"
+      },
+      {
+        "part": "worker thread",
+        "at": "backend/app/worker/runner.py:340"
+      },
+      {
+        "part": "test rate limit",
+        "at": "backend/app/services/rate_limit.py:91"
+      },
+      {
+        "part": "sign-in code and receipt kinds",
+        "at": "backend/app/services/login_code.py:290"
+      },
+      {
+        "part": "export ready kind",
+        "at": "backend/app/api/exports.py:127"
+      },
+      {
+        "part": "page speed alert kind",
+        "at": "backend/app/perf/monitor.py:362"
+      },
+      {
+        "part": "shared schedule vectors generator",
+        "at": "backend/scripts/gen_email_schedule_vectors.py:12"
+      },
+      {
+        "part": "backend unit tests",
+        "at": "backend/tests/test_email_gate.py:55"
+      },
+      {
+        "part": "schedule tests",
+        "at": "backend/tests/test_email_schedule.py:33"
+      },
+      {
+        "part": "API integration tests",
+        "at": "backend/tests/test_email_settings_api_integration.py:235"
+      },
+      {
+        "part": "summary integration tests",
+        "at": "backend/tests/test_email_summary_integration.py:194"
+      }
+    ],
+    "hashes": {
+      "backend/app/api/email_settings.py": "afb55b9f1d9cf5f8c9aff618cb61313d8bf1862c",
+      "backend/app/api/exports.py": "814b01583842ac83dae4b2f9c6dec982ccf7cd00",
+      "backend/app/migrations/019_email_settings.sql": "2797e2e433c3ac7390acad53c2533685c6e0262e",
+      "backend/app/models.py": "deba84256b89b9aefd26176bcae0789344ea4b8f",
+      "backend/app/perf/monitor.py": "a4cec67087a88055aca623a860f692bbc397facc",
+      "backend/app/services/email_delivery.py": "516e6d10e34aad18e3ef93eb9554a80683a2a08e",
+      "backend/app/services/email_gate.py": "dcb85cfeae512ed6e0838b39175bdf9998ecb277",
+      "backend/app/services/email_kinds.py": "0eb255efe5ce317d1225fc0c5dd7a33167e09654",
+      "backend/app/services/email_prefs.py": "480ef893eaefff5f5d80a4e52117815b5c54408f",
+      "backend/app/services/email_schedule.py": "659923ecf3fcf652bdd99f4c0b3fdf4db0012d0f",
+      "backend/app/services/email_settings.py": "bd905e6081e2739cf1096bf049b52da490e28319",
+      "backend/app/services/email_summary.py": "063611d80399d9a3eb966af1826d433bb00e216a",
+      "backend/app/services/login_code.py": "41e3f9ee54ff604ca4e418869e51325c8a7b7983",
+      "backend/app/services/mailer.py": "ca1a87e26fe60e7c60efb4f4010d9fe358402a93",
+      "backend/app/services/rate_limit.py": "0ba163c63ae5922ecae8487ec6d30eb92c09fcab",
+      "backend/app/worker/runner.py": "a943eb5449bf6e1c0fc005f1bb82f2d33d79e4b1",
+      "backend/scripts/gen_email_schedule_vectors.py": "01046bae3bc9fa28e33c67dfcd01d16bc20fca67",
+      "backend/tests/test_email_gate.py": "008a45ed2a8e3f5dc12a3f297f6bd8025a61cc54",
+      "backend/tests/test_email_schedule.py": "f886db7bd1b0526cde50acb248bef36b0d007392",
+      "backend/tests/test_email_settings_api_integration.py": "b3f1e4af5ed0ed45797c5beb80db2598540b11ef",
+      "backend/tests/test_email_summary_integration.py": "68cbc1f0dc6ef59ef7318cd2667c7fae35d6c1d0"
+    }
+  }
+}

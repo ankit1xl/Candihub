@@ -1,4 +1,4 @@
-# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0
+# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0
 """Background worker: polls the job queue and runs the CV / JD pipelines.
 
 Run standalone with ``python -m app.worker.runner`` or embedded in the API process
@@ -337,11 +337,24 @@ class Worker:
                 log.exception("outgoing mail health check error")
             self._stop.wait(60)
 
+    def _email_summaries(self) -> None:
+        """Email settings: due summaries, last summaries owed after a change, emails to try again and the daily
+        clean-up (featureos:mail-summary@1.0.0), once a minute across all processes, a couple of seconds into it."""
+        from app.services import email_summary
+
+        while not self._stop.is_set():
+            try:
+                email_summary.run_due(stopping=self._stop.is_set)
+            except Exception:  # noqa: BLE001 - a failed tick is skipped, the next one runs
+                log.exception("email summaries error")
+            self._stop.wait(max(1.0, 62 - time.time() % 60))
+
     def start(self) -> None:
         search.install_index_hooks()  # documents processed here appear in global search at once
         n = self.scale()
         services = [(self._maintenance, "ats-maintenance"), (self._mailbox, "ats-mailbox"),
-                    (self._perf_monitor, "ats-perf-monitor"), (self._mail_health, "ats-mail-health")]
+                    (self._perf_monitor, "ats-perf-monitor"), (self._mail_health, "ats-mail-health"),
+                    (self._email_summaries, "ats-email-summaries")]
         if not self.fixed_threads:
             services.append((self._supervise, "ats-worker-scaler"))
         for target, name in services:

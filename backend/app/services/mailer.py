@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0
 """Outgoing email (SMTP) through a pool of servers, set up by the super admin in Settings → Outgoing email.
 
 * The servers live in ``smtp_servers`` (migration 018). Passwords are encrypted (Fernet, like the AI key and the
@@ -10,7 +10,13 @@
 * A server is checked before it is saved: Candihub connects, starts TLS and signs in, so a typo never reaches a
   person waiting for a sign-in code. No email is sent by the check.
 * :func:`send_detached` sends from a background thread so a slow or unreachable mail server never slows down or fails
-  a request; failures are logged. Real product mail never stores its recipient anywhere.
+  a request; failures are logged. Real product mail never stores its recipient anywhere, except an ordinary email to
+  a person with an account, which Email settings lists (below).
+* Email settings (featureos:mail-summary@1.0.0): :func:`send_now` and :func:`send_detached` are the only ways product
+  mail is sent, and both pass the gate (app/services/email_gate.py) first. Every send states its ``kind`` (the
+  catalogue, app/services/email_kinds.py), the recipient's ``user_id`` and the ``event`` it reports; the person's
+  choice then sends it now, puts it in a summary, or drops it. Important kinds and tests are sent at once without
+  reading anything. :func:`deliver` stays the raw transport.
 * Plain SMTP without TLS is only accepted in development and only to a mail server on this computer; everywhere else
   the connection is encrypted and the server certificate is verified.
 * The functions used before there was more than one server (load, status, save, remove, send_test, current) still
@@ -25,6 +31,7 @@ import re
 import smtplib
 import socket
 import ssl
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -33,7 +40,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.message import EmailMessage
 from email.utils import formataddr, make_msgid
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -44,6 +51,9 @@ from app.models import SmtpEvent, SmtpServer
 from app.services import crypto, rate_limit
 from app.services import mail_failover as failover
 from app.services.mail_failover import Signals
+
+if TYPE_CHECKING:
+    from app.services import email_gate
 
 log = logging.getLogger("ats")
 
@@ -568,25 +578,94 @@ def deliver(to: str, subject: str, text_body: str, html: str) -> SmtpConfig:
 _pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="mail")
 
 
-def send_now(to: str, subject: str, text: str, html: str) -> None:
+def _caller() -> str:
+    """Where a send without a kind key came from (file:line), for its warning line."""
+    try:
+        frame = sys._getframe(2)  # noqa: SLF001 - the caller of send_now / send_detached
+        name = frame.f_code.co_filename.replace("\\", "/")
+        return f"{name.rsplit('/app/', 1)[-1]}:{frame.f_lineno}"
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def send_now(to: str, subject: str, text: str, html: str, *, kind: str | None = None, user_id: int | None = None,
+             event: "email_gate.EventIn | None" = None, test: bool = False) -> None:
     """Send at once from the calling (background) thread; raises MailError with a plain reason. Used where the
-    outcome is recorded, such as page performance alerts (featureos:page-performance@1.2.0)."""
+    outcome is recorded, such as page performance alerts (featureos:page-performance@1.2.0).
+
+    Passes the gate first (featureos:mail-summary@1.0.0): an ordinary email to a person on Summary or Off returns
+    without sending; on Now it is sent once, inline, and recorded in Sent emails (a failure is raised as before and
+    the row is Failed, with Try again)."""
+    from app.services import email_delivery, email_gate
+
+    decision = email_gate.route(kind, to, user_id, event, test, subject=subject, text_body=text, html=html,
+                                where=_caller() if kind is None else "")
+    if decision.action == "handled":
+        return
+    if decision.action == "delivery" and decision.delivery_id is not None:
+        result = email_delivery.send(decision.delivery_id, ladder=False)
+        if result.error is not None:
+            raise result.error
+        return
     deliver(to, subject, text, html)
 
 
-def send_detached(to: str, subject: str, text: str, html: str, on_failure: Callable[[Exception], None] | None = None) -> None:
-    """Send in the background. Never raises; a failure is logged (and handed to ``on_failure``)."""
+def send_detached(to: str, subject: str, text: str, html: str, on_failure: Callable[[Exception], None] | None = None,
+                  *, kind: str | None = None, user_id: int | None = None, event: "email_gate.EventIn | None" = None,
+                  test: bool = False) -> None:
+    """Send in the background. Never raises; a failure is logged (and handed to ``on_failure``).
+
+    The gate runs in the background thread, so after the request's own work is committed (featureos:mail-summary).
+    An ordinary Now email that fails is tried again by the summary job (+1, +5, +15 minutes)."""
+    where = _caller() if kind is None else ""
+
+    def failed(exc: Exception) -> None:
+        if on_failure is not None:
+            on_failure(exc)
+        else:
+            log.error("Email %r could not be sent: %s", subject.split(" ", 1)[-1], exc)
 
     def run() -> None:
+        from app.services import email_delivery, email_gate
+
         try:
+            decision = email_gate.route(kind, to, user_id, event, test, subject=subject, text_body=text, html=html,
+                                        where=where)
+            if decision.action == "handled":
+                return
+            if decision.action == "delivery" and decision.delivery_id is not None:
+                result = email_delivery.send(decision.delivery_id, ladder=True)
+                # RETRYING is already logged as "try n of 4" and goes out again later: only a final failure is one.
+                if result.error is not None and result.status != "RETRYING":
+                    failed(result.error)
+                return
             deliver(to, subject, text, html)
         except Exception as exc:  # noqa: BLE001 - a background send must never take a request down
-            if on_failure is not None:
-                on_failure(exc)
-            else:
-                log.error("Email %r could not be sent: %s", subject.split(" ", 1)[-1], exc)
+            failed(exc)
 
     _pool.submit(run)
+
+
+# ---------------------------------------------------------------- the forgot / reset password subject (spec §20)
+_NAME_JUNK = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
+
+
+def _clean_name(value: str | None) -> str:
+    """Control characters and line breaks removed, spaces collapsed, cut to 60 characters with "…"."""
+    t = " ".join(_NAME_JUNK.sub(" ", value or "").split())
+    return t if len(t) <= 60 else t[:59] + "…"
+
+
+def reset_subject(existing: str, project: str, name: str | None, email: str) -> str:
+    """``{existing subject} - {project name} - {user name}`` for every forgot / reset password email (spec §20).
+
+    The user name is the account's stored name, else its email address (never from the request). The existing words
+    are kept as they are; when the subject already ends with exactly these parts they are not added again. A date or
+    ticket number the project adds to every subject goes after this. Candihub sends no reset email today (the super
+    admin sets passwords); any future one builds its subject here."""
+    who = _clean_name(name) or _clean_name(email)
+    tail = f" - {_clean_name(project)} - {who}"
+    return existing if existing.endswith(tail) else existing + tail
 
 
 # ---------------------------------------------------------------- the email layout
@@ -594,12 +673,18 @@ def escape(s: str) -> str:
     return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
-def layout(heading: str, body_html: str, reason: str, preheader: str = "") -> str:
+def layout(heading: str, body_html: str, reason: str, preheader: str = "",
+           reason_link: tuple[str, str] | None = None) -> str:
     """Candihub's email frame: one white card on a light grey page, the wordmark, ink-teal accents.
 
     Email clients ignore stylesheets and CSS variables, so the colours here are written out; they are Candihub's
     light-theme values (index.css: --foreground, --muted-foreground, --primary, --border).
+    ``reason_link`` (words, url) turns those words of the footer into a link (featureos:mail-summary@1.0.0).
     """
+    footer = escape(reason)
+    if reason_link is not None and escape(reason_link[0]) in footer:
+        words = escape(reason_link[0])
+        footer = footer.replace(words, f'<a href="{escape(reason_link[1])}" style="color:#56565e">{words}</a>', 1)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><title>{escape(heading)}</title></head>
@@ -613,7 +698,7 @@ def layout(heading: str, body_html: str, reason: str, preheader: str = "") -> st
 <h1 style="margin:0 0 16px;font-size:20px;line-height:28px;font-weight:600">{escape(heading)}</h1>
 {body_html}
 </td></tr>
-<tr><td style="padding:16px 4px 0;font-size:12px;line-height:18px;color:#56565e">{escape(reason)}</td></tr>
+<tr><td style="padding:16px 4px 0;font-size:12px;line-height:18px;color:#56565e">{footer}</td></tr>
 </table>
 </td></tr></table>
 </body></html>"""

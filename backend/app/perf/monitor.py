@@ -1,4 +1,4 @@
-# featureos:page-performance@1.2.0
+# featureos:page-performance@1.2.0 featureos:mail-summary@1.0.0
 """The minute check: once a minute, per company x page, is the page over its load-time limit, and for how long?
 
 * Runs from the worker's background loop (:func:`run_due`), at most once per minute across every process: a
@@ -9,15 +9,18 @@
 * Only the page load time (P95 of the window) opens incidents and sends e-mails. Failed requests, TTFB, LCP, API
   and database limits colour the screen; they never e-mail.
 * Retention: raw loads older than 90 days are deleted (every period the console offers is worked out from them).
+* Alerts to a person with an account follow that person's Email settings ("Page speed alerts": now, in a summary, or
+  off; featureos:mail-summary@1.0.0). Typed-in addresses and test alerts are sent at once, as before.
 """
 
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app import tenancy
@@ -37,6 +40,20 @@ RETENTION_EVERY = timedelta(hours=6)
 ALERT_KEEP_DAYS = 400
 ACTIVE = ("open", "investigating")
 LEVEL_WORD = {"warning": "Warning", "slow": "Slow", "critical": "Critical"}
+ALERT_WORD = {**LEVEL_WORD, "escalation": "Still slow", "recovery": "Fast again"}  # the Alert column of a summary
+CONSOLE_PATH = "/performance?tab=incidents"  # where an alert email links to
+
+
+@dataclass(frozen=True)
+class AlertEvent:
+    """What one alert reports, for Email settings (spec §8.3): the values the email shows, never the current time as
+    its key. ``dedupe_key`` is the incident and the alert kind, so the same alert sent twice is one event."""
+
+    dedupe_key: str
+    occurred_at: datetime
+    company_id: int | None
+    route: str
+    details: dict[str, str] = field(default_factory=dict)
 
 
 def _meta(db: Session, key: str) -> str | None:
@@ -305,14 +322,44 @@ def message(kind: str, page: str, route: str, company: str, p95_ms: int, thresho
     return subject, text_body, html
 
 
-def deliver(to: list[str], subject: str, text_body: str, html: str) -> tuple[str, str | None]:
-    """Send one message per recipient. Returns (delivery, error)."""
+def _accounts(addresses: list[str]) -> dict[str, int]:
+    """Active accounts among the recipients, by lower-cased address. A failed look-up sends to every address as
+    before (as typed-in addresses), so an alert is never held back by it."""
+    wanted = sorted({(a or "").strip().lower() for a in addresses if a})
+    if not wanted:
+        return {}
+    try:
+        with session_scope() as db:
+            tenancy.bind(db, tenancy.SYSTEM)
+            rows = db.execute(select(User.id, func.lower(User.email))
+                              .where(func.lower(User.email).in_(wanted), User.is_active.is_(True)))
+            return {email: int(uid) for uid, email in rows}
+    except Exception:  # noqa: BLE001
+        log.exception("could not look up the alert recipients' accounts; every address is sent to at once")
+        return {}
+
+
+def deliver(to: list[str], subject: str, text_body: str, html: str, *, alert: AlertEvent | None = None,
+            test: bool = False) -> tuple[str, str | None]:
+    """Send one message per recipient. Returns (delivery, error).
+
+    A recipient with an account gets the alert as their Email settings say (``alert`` describes it): now, in their
+    "Page speed" summary, or not at all; each counts as delivered. Other addresses, and test alerts, are sent now."""
+    from app.services.email_gate import EventIn
+
     if not to:
         return "skipped", "No recipients: add Email IDs in Settings & Recipients"
+    accounts = _accounts(to) if alert is not None and not test else {}
     errors: list[str] = []
     for addr in to:
+        user_id = accounts.get((addr or "").strip().lower())
+        event = None
+        if user_id is not None and alert is not None:
+            event = EventIn(dedupe_key=alert.dedupe_key, occurred_at=alert.occurred_at, details=dict(alert.details),
+                            company_id=alert.company_id, subject_type="page", subject_id=alert.route[:80],
+                            unique_key=f"{alert.company_id}:{alert.route}", link_path=CONSOLE_PATH)
         try:
-            mailer.send_now(addr, subject, text_body, html)
+            mailer.send_now(addr, subject, text_body, html, kind="perf.alert", user_id=user_id, event=event, test=test)
         except mailer.MailError as exc:
             errors.append(f"{addr}: {exc}")
         except Exception as exc:  # noqa: BLE001 - one bad address never stops the others
@@ -335,7 +382,11 @@ def _alert(db: Session, settings: dict, incident: PerfIncident, kind: str, now: 
     if cooldown and last is not None and now - last < cool:
         delivery, error = "suppressed", "Inside the notification cooldown"
     else:
-        delivery, error = deliver(to, subject, text_body, html)
+        alert = AlertEvent(dedupe_key=f"perf.alert:{incident.id}:{kind}", occurred_at=now, company_id=incident.company_id,
+                           route=incident.route,
+                           details={"alert": ALERT_WORD.get(kind, kind.title()), "page": page, "company": company_name,
+                                    "p95": stats.fmt_ms(incident.peak_p95_ms)})
+        delivery, error = deliver(to, subject, text_body, html, alert=alert)
     db.add(PerfAlert(incident_id=incident.id, company_id=incident.company_id, route=incident.route, kind=kind,
                      delivery=delivery, recipients=to, subject=subject, error=error, created_at=now))
     if kind in cfg.LEVELS:
@@ -351,6 +402,6 @@ def send_test(db: Session, settings: dict, now: datetime | None = None) -> dict[
     subject, text_body, html = message("test", "Candidates", "/candidates", "Example company", 4600, 4000,
                                        now - timedelta(minutes=5), 12, 1200,
                                        "Add an index for candidates.select behind GET /api/candidates", test=True)
-    delivery, error = deliver(to, subject, text_body, html)
+    delivery, error = deliver(to, subject, text_body, html, test=True)
     db.add(PerfAlert(kind="test", delivery=delivery, recipients=to, subject=subject, error=error, created_at=now))
     return {"delivery": delivery, "error": error, "recipients": to}

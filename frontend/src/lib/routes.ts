@@ -1,4 +1,4 @@
-/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 */
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:mail-summary@1.0.0 */
 import type { ComponentType } from "react";
 import { matchPath } from "react-router-dom";
 import { Activity, Bell, Briefcase, Building2, Gauge, LayoutDashboard, Mail, Settings, Upload, UserRound, Users } from "lucide-react";
@@ -38,10 +38,15 @@ export const homeFor = (role: Role | null | undefined) => (role === "super_admin
 export const EXTRA_PAGES: NavItem[] = [
   { to: "/settings?tab=account", label: "My account", icon: UserRound, hint: "Your name, email and password" },
   { to: "/notifications", label: "Notifications", icon: Bell, hint: "Everything the bell has told you" },
+  { to: "/email-settings", label: "Email settings", icon: Mail, hint: "Each email now, in a summary, or not at all" },
 ];
 
-/** Pages the super admin's read-only company view leaves out: its own settings, notifications and exports. */
-export const hiddenInView = (to: string) => /^\/(settings|notifications|exports)(?=[/?#]|$)/.test(to);
+/** Pages the super admin's read-only company view leaves out: its own settings, notifications, exports and email settings. */
+export const hiddenInView = (to: string) => /^\/(settings|notifications|exports|email-settings)(?=[/?#]|$)/.test(to);
+
+/** What the page frame keys its page on: one page with tabs at its own addresses (Email settings) stays mounted, and
+ *  keeps its scroll, while it moves between them. */
+export const pageKeyOf = (pathname: string) => (/^\/email-settings(\/|$)/.test(pathname) ? "/email-settings" : pathname);
 
 /** The pages an account may open; `viewing`: during the super admin's read-only company view. */
 export function visibleNav(role: Role | null | undefined, viewing = false): NavItem[] {
@@ -116,6 +121,7 @@ const ROUTES: { path: string; crumb: (p: Record<string, string | undefined>, sea
   { path: "/search", crumb: () => ({ section: "Workspace", page: "Search results" }) },
   { path: "/notifications", crumb: () => ({ section: "Account", page: "Notifications" }) },
   { path: "/exports/:id", crumb: () => ({ section: "Account", page: "Export" }) },
+  { path: "/email-settings/*", crumb: () => ({ section: "Account", page: "Email settings" }) },
   {
     path: "/settings",
     crumb: (_p, search, role) => {

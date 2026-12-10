@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0
+# featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:mail-summary@1.0.0
 """Account types: one super admin (runs the platform, in no company) and, inside each company, developers,
 recruiters and employees (read-only).
 
@@ -43,13 +43,18 @@ OPEN = {"/api/auth/login", "/api/auth/logout", "/api/auth/change-password", "/ap
         "/api/exports/artefacts", "/api/exports/artefacts/{artefact_id}", "/api/exports/artefacts/{artefact_id}/file",
         "/api/exports/sources/{key}", "/api/search", "/api/search/modules", "/api/search/palette",
         "/api/scoring-model", "/api/health",
-        "/api/companies/{company_id}/logo"}  # a company's logo: its own people and the super admin (others: 404)
+        "/api/companies/{company_id}/logo",  # a company's logo: its own people and the super admin (others: 404)
+        # Email settings: everyone's own choices and sent emails (Default for everyone: SUPER_EXACT below)
+        "/api/email-settings", "/api/email-settings/recommended", "/api/email-settings/kinds/{key}/test",
+        "/api/email-settings/kinds/{key}/preview", "/api/email-settings/sent", "/api/email-settings/sent/{delivery_id}",
+        "/api/email-settings/sent/{delivery_id}/retry"}
 OPEN_EXACT = {("GET", "/api/pipeline/gmail")}  # the inbox list: a platform view for the super admin
 # The platform: the super admin alone.
 SUPER_PREFIXES = ("/api/settings", "/api/platform", "/api/companies", "/api/page-performance")
 # Page performance: every company member's browser reports its own page opens; the super admin is not measured.
 MEMBER_EXACT = {("POST", "/api/page-performance/track")}
-SUPER_EXACT = {("PUT", "/api/pipeline/gmail/credentials")}
+SUPER_EXACT = {("PUT", "/api/pipeline/gmail/credentials"),
+               ("GET", "/api/email-settings/default"), ("PUT", "/api/email-settings/default")}
 # Accounts, the audit log and the inboxes: a company's developer, or the super admin for any company.
 MANAGER_PREFIXES = ("/api/users", "/api/audit-logs")
 MANAGER_EXACT = {("POST", "/api/pipeline/gmail/connect"), ("PUT", "/api/pipeline/gmail/mailboxes/{mailbox_id}"),

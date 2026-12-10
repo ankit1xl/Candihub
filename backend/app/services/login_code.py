@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:mail-summary@1.0.0
 """Sign in with an email code ("Try another way" on the sign-in page).
 
 Send (``POST /auth/login/code``) mails a 6-digit code to an active account; Verify (``POST /auth/login/code/verify``)
@@ -160,6 +160,12 @@ def request_code(db: Session, email: str, ip: str | None) -> dict:
 # ---------------------------------------------------------------- verify
 def verify_code(db: Session, email: str, code: str, ip: str | None) -> User:
     """Check and use the code. Returns the account to start a session for; raises LoginCodeError otherwise."""
+    return verify(db, email, code, ip)[0]
+
+
+def verify(db: Session, email: str, code: str, ip: str | None) -> tuple[User, int]:
+    """:func:`verify_code`, also returning the id of the code that was used: the sign-in's own key, so the "signed in
+    with a code" notice is one event in Email settings however often it is sent (featureos:mail-summary@1.0.0)."""
     if not get_settings().sign_in_code_enabled:
         raise LoginCodeError(503, "LOGIN_CODE_UNAVAILABLE", UNAVAILABLE)
     email = validate_email(email)
@@ -171,6 +177,7 @@ def verify_code(db: Session, email: str, code: str, ip: str | None) -> User:
         raise _from_rate_limit(exc) from None
 
     outcome = "invalid"
+    code_id = 0
     with engine.begin() as conn:
         row = conn.execute(text(
             "SELECT id, code_hash, attempts, expires_at <= now() AS expired FROM login_codes WHERE email = :e FOR UPDATE"),
@@ -188,7 +195,7 @@ def verify_code(db: Session, email: str, code: str, ip: str | None) -> User:
             outcome = "invalid"
         else:
             conn.execute(text("DELETE FROM login_codes WHERE id = :id"), {"id": row.id})  # used: once only
-            outcome = "ok"
+            outcome, code_id = "ok", int(row.id)
 
     if outcome == "exhausted":
         raise LoginCodeError(429, "LOGIN_CODE_ATTEMPTS_EXHAUSTED", EXHAUSTED)
@@ -200,7 +207,7 @@ def verify_code(db: Session, email: str, code: str, ip: str | None) -> User:
     if user is None:
         raise LoginCodeError(401, "INVALID_LOGIN_CODE", INVALID)
     rate_limit.release(held)  # a correct code does not count against the network
-    return user
+    return user, code_id
 
 
 # ---------------------------------------------------------------- emails
@@ -241,15 +248,21 @@ def _send_code_email(to: str, code: str) -> None:
         f"Sent because somebody asked for a sign-in code for this address on the {product} sign-in page.",
         preheader="Enter this code to sign in. It expires in 10 minutes.",
     )
-    mailer.send_detached(to, subject, text_body, html, on_failure=failed)
+    mailer.send_detached(to, subject, text_body, html, on_failure=failed, kind="auth.sign_in_code")  # important
 
 
-def send_receipt(to: str, ip: str | None) -> None:
-    """The "signed in with a code" notice. Not awaited; a slow mail server never fails a sign-in."""
+def send_receipt(to: str, ip: str | None, *, user_id: int | None = None, code_id: int | None = None) -> None:
+    """The "signed in with a code" notice. Not awaited; a slow mail server never fails a sign-in.
+
+    An ordinary email (Email settings: "Sign-ins with an email code"): the person may get it now, in a summary or not
+    at all. The event holds the time only; never the network address or the browser (spec §17)."""
     if not mailer.is_configured():
         return
+    from app.services.email_gate import EventIn
+
     product = mailer.PRODUCT
-    when = datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC")
+    signed_in = datetime.now(timezone.utc)
+    when = signed_in.strftime("%d %b %Y, %H:%M UTC")
     origin = ip or "Unknown network"
     subject = f"You signed in to {product} with an email code"
     text_body = (
@@ -272,4 +285,8 @@ def send_receipt(to: str, ip: str | None) -> None:
         f"Sent because your {product} account was signed in to with an email code.",
         preheader=f"Signed in at {when}",
     )
-    mailer.send_detached(to, subject, text_body, html)
+    event = None
+    if user_id is not None and code_id:
+        event = EventIn(dedupe_key=f"auth.code_sign_in:{code_id}", occurred_at=signed_in, details={},
+                        actor_user_id=user_id, subject_type="user", subject_id=str(user_id), unique_key=f"user:{user_id}")
+    mailer.send_detached(to, subject, text_body, html, kind="auth.code_sign_in", user_id=user_id, event=event)

@@ -1,4 +1,4 @@
-/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 */
+/* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:mail-summary@1.0.0 */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,7 +12,7 @@ import { agoText, clock, inboxSummary, TONE_TEXT } from "@/lib/inbox";
 import { useActiveIndicator, useNow } from "@/lib/motion";
 import { clampSidebarWidth, loadSidebarCollapsed, loadSidebarWidth, saveSidebarCollapsed, saveSidebarWidth, SIDEBAR } from "@/lib/display";
 import { ESC_RANK, useEscape } from "@/lib/escape";
-import { EXTRA_PAGES, hiddenInView, homeFor, isActive, settingsLinks, settingsTab, visibleNav } from "@/lib/routes";
+import { EXTRA_PAGES, hiddenInView, homeFor, isActive, pageKeyOf, settingsLinks, settingsTab, visibleNav } from "@/lib/routes";
 import { SidebarRailContext } from "@/lib/sidebarContext";
 import { takeNotice } from "@/lib/notice";
 import { observeVitals, tracker } from "@/lib/perfTracker";
@@ -178,9 +178,12 @@ export function Layout() {
 
   useEscape(drawerOpen, ESC_RANK.drawer, () => setDrawerOpen(false));
 
-  // New page: back to the top, close the drawer
+  // New page: back to the top, close the drawer. A page with tabs at their own addresses is one page (pageKeyOf).
+  const pageKey = pageKeyOf(location.pathname);
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
+  }, [pageKey]);
+  useEffect(() => {
     setDrawerOpen(false);
   }, [location.pathname]);
 
@@ -344,7 +347,7 @@ export function Layout() {
             onSignOut={askSignOut}
             scrolled={scrolled}
           />
-          <div key={location.pathname} className="page-enter mx-auto max-w-[87.5rem] px-4 pb-14 pt-5 lg:px-7">
+          <div key={pageKey} className="page-enter mx-auto max-w-[87.5rem] px-4 pb-14 pt-5 lg:px-7">
             <Outlet />
           </div>
         </main>

@@ -1,0 +1,151 @@
+{
+  "feature": "mail-summary",
+  "version": "1.0.0",
+  "marker": "featureos:mail-summary@1.0.0",
+  "files": [
+    "frontend/src/components/GlobalHeader.tsx",
+    "frontend/src/components/Layout.tsx",
+    "frontend/src/components/email-settings/EmailForm.tsx",
+    "frontend/src/components/email-settings/SaveBar.tsx",
+    "frontend/src/components/email-settings/SentDetails.tsx",
+    "frontend/src/components/email-settings/SentEmails.tsx",
+    "frontend/src/components/email-settings/email-settings.css",
+    "frontend/src/components/email-settings/parts.tsx",
+    "frontend/src/components/email-settings/schedule/ScheduleDialog.test.tsx",
+    "frontend/src/components/email-settings/schedule/ScheduleDialog.tsx",
+    "frontend/src/components/email-settings/schedule/Shell.tsx",
+    "frontend/src/components/email-settings/schedule/TestView.tsx",
+    "frontend/src/components/email-settings/schedule/TimeBox.tsx",
+    "frontend/src/components/email-settings/schedule/ZoneDialog.tsx",
+    "frontend/src/components/email-settings/schedule/ZoneView.tsx",
+    "frontend/src/components/email-settings/schedule/parts.tsx",
+    "frontend/src/components/email-settings/schedule/schedule.css",
+    "frontend/src/components/email-settings/useEmailForm.ts",
+    "frontend/src/lib/emailSchedule.test.ts",
+    "frontend/src/lib/emailSchedule.ts",
+    "frontend/src/lib/emailSchedule.vectors.json",
+    "frontend/src/lib/emailSettings.ts",
+    "frontend/src/lib/emailSettingsForm.test.ts",
+    "frontend/src/lib/emailSettingsForm.ts",
+    "frontend/src/lib/routes.ts",
+    "frontend/src/main.tsx",
+    "frontend/src/pages/EmailSettingsPage.tsx"
+  ],
+  "implementedAt": "2026-12-09",
+  "notes": {
+    "project": "React 19 + Vite, React Router 7 data router, TanStack Query 5, Tailwind 4 design tokens, light/dark via data-theme, lucide icons, sonner toasts",
+    "hashedWith": "git hash-object",
+    "places": [
+      {
+        "place": "/email-settings (My emails)",
+        "file": "frontend/src/pages/EmailSettingsPage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/email-settings/sent",
+        "file": "frontend/src/components/email-settings/SentEmails.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/email-settings/sent/:id",
+        "file": "frontend/src/components/email-settings/SentDetails.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "/email-settings/default (super admin)",
+        "file": "frontend/src/pages/EmailSettingsPage.tsx",
+        "status": "FULL"
+      },
+      {
+        "place": "user menu: Email settings",
+        "file": "frontend/src/components/GlobalHeader.tsx",
+        "status": "FULL"
+      }
+    ],
+    "parts": [
+      {
+        "part": "page, tabs and leave prompt",
+        "at": "frontend/src/pages/EmailSettingsPage.tsx:41"
+      },
+      {
+        "part": "form: rows, all at once, recommended, important list",
+        "at": "frontend/src/components/email-settings/EmailForm.tsx:23"
+      },
+      {
+        "part": "form state and saving",
+        "at": "frontend/src/components/email-settings/useEmailForm.ts:43"
+      },
+      {
+        "part": "save bar",
+        "at": "frontend/src/components/email-settings/SaveBar.tsx:6"
+      },
+      {
+        "part": "choice group, badges and confirm dialog",
+        "at": "frontend/src/components/email-settings/parts.tsx:18"
+      },
+      {
+        "part": "sent emails list",
+        "at": "frontend/src/components/email-settings/SentEmails.tsx:29"
+      },
+      {
+        "part": "sent email panel and Try again",
+        "at": "frontend/src/components/email-settings/SentDetails.tsx:23"
+      },
+      {
+        "part": "schedule dialog",
+        "at": "frontend/src/components/email-settings/schedule/ScheduleDialog.tsx:48"
+      },
+      {
+        "part": "time zone dialog",
+        "at": "frontend/src/components/email-settings/schedule/ZoneDialog.tsx:17"
+      },
+      {
+        "part": "test preview and send",
+        "at": "frontend/src/components/email-settings/schedule/TestView.tsx:28"
+      },
+      {
+        "part": "schedules in TypeScript",
+        "at": "frontend/src/lib/emailSchedule.ts:127"
+      },
+      {
+        "part": "form logic and words",
+        "at": "frontend/src/lib/emailSettingsForm.ts:217"
+      },
+      {
+        "part": "API types and requests",
+        "at": "frontend/src/lib/emailSettings.ts:171"
+      },
+      {
+        "part": "route and data router",
+        "at": "frontend/src/main.tsx:178"
+      },
+      {
+        "part": "crumb and page key",
+        "at": "frontend/src/lib/routes.ts:49"
+      },
+      {
+        "part": "frontend tests",
+        "at": "frontend/src/lib/emailSettingsForm.test.ts:31"
+      }
+    ],
+    "hashes": {
+      "frontend/src/components/GlobalHeader.tsx": "935e126495677d6c53df057609ed55e73153f635",
+      "frontend/src/components/email-settings/EmailForm.tsx": "1fe16b4d4427b473722b9ea6e07c17953553faed",
+      "frontend/src/components/email-settings/SaveBar.tsx": "44ad1f7a3e0f6bb1cadbe355ac0d878e0f015aa0",
+      "frontend/src/components/email-settings/SentDetails.tsx": "c83d13a899d310edb375b24dbd94ca120de9c760",
+      "frontend/src/components/email-settings/SentEmails.tsx": "6d3e2e91b56ad44f8fdf463dcb6e19c092bb6b43",
+      "frontend/src/components/email-settings/parts.tsx": "79403a4c14a27eee53c6ed1d0eb80e245c4090dc",
+      "frontend/src/components/email-settings/schedule/ScheduleDialog.tsx": "f916ed0a5e6bf742242e1db766d4a7a2f0a1d2cd",
+      "frontend/src/components/email-settings/schedule/TestView.tsx": "dac706bc30ac0d7aa2d0b52678fca61bbf01c136",
+      "frontend/src/components/email-settings/schedule/ZoneDialog.tsx": "4c9301079a807c7c65f4733372b6141c46ebca9a",
+      "frontend/src/components/email-settings/useEmailForm.ts": "8ce30029968a8943fea60f46195a3ea0bd918cca",
+      "frontend/src/lib/emailSchedule.ts": "8bfff6ecd413171ba2cea23682c980551dd93f4b",
+      "frontend/src/lib/emailSettings.ts": "3cf60bab1030e3e4bbf01148a1d2f54f7e2d3f97",
+      "frontend/src/lib/emailSettingsForm.test.ts": "d4de21ab423f1912434d9794a4a26e6450f120a3",
+      "frontend/src/lib/emailSettingsForm.ts": "d7e6d74b6d906d0f2098c73579ec0cd9e35e458b",
+      "frontend/src/lib/routes.ts": "e484e818d28bb9e630124b27dd4e18925d727380",
+      "frontend/src/main.tsx": "9ed5823857f6b7caccfb59fd943617ccb1e26c62",
+      "frontend/src/pages/EmailSettingsPage.tsx": "75f411ffcca82e13cf74ddd985a6f43e4d5c2ede"
+    }
+  }
+}

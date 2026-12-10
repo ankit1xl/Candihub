@@ -1,0 +1,314 @@
+/* featureos:mail-summary@1.0.0 — Email settings (My emails, Sent emails, Default for everyone) */
+
+/* The form measures its own width: the rows rearrange by the room they have, not only by the window. */
+.es-form {
+  container: es-form / inline-size;
+}
+
+/* A row and "All emails at once": name and description · Now/Summary/Off · schedule or note */
+.es-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) auto minmax(12rem, 0.8fr);
+  gap: 12px 16px;
+  align-items: center;
+  padding: 12px 20px;
+}
+.es-row + .es-row {
+  border-top: 1px solid var(--border);
+}
+.es-row > * {
+  min-width: 0;
+}
+.es-name {
+  overflow-wrap: anywhere;
+}
+@container es-form (max-width: 52rem) {
+  .es-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .es-row > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+@container es-form (max-width: 36rem) {
+  .es-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .es-seg {
+    display: flex;
+  }
+  .es-seg-opt {
+    flex: 1;
+    min-width: 0;
+  }
+  .es-when {
+    width: 100%;
+  }
+}
+@media (max-width: 620px) {
+  .es-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px 16px;
+  }
+  .es-row > :nth-child(3) {
+    grid-column: auto;
+  }
+  .es-seg {
+    display: flex;
+  }
+  .es-seg-opt {
+    flex: 1;
+    min-width: 0;
+  }
+  .es-when {
+    width: 100%;
+  }
+}
+
+/* Small uppercase group headings: the one place the page is not in sentence case */
+.es-group {
+  padding: 10px 20px 8px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--sunken);
+  color: var(--muted-foreground);
+  font-size: 0.71875rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.es-groups > :first-child > .es-group {
+  border-top: 0;
+}
+
+/* Now / Summary / Off */
+.es-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.es-seg-opt {
+  min-height: 34px;
+  min-width: 5rem;
+  padding: 0 12px;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.es-seg-opt:hover:not(:disabled):not([aria-checked="true"]) {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.es-seg-opt[aria-checked="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.es-seg-opt:disabled {
+  cursor: not-allowed;
+  color: var(--faint);
+}
+.es-seg-opt:focus-visible,
+.es-when:focus-visible,
+.es-pill:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* The schedule button: clock, the schedule in words, pen */
+.es-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  text-align: left;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+.es-when:hover {
+  border-color: var(--primary);
+  background: var(--acc-soft);
+}
+.es-when:active {
+  transform: scale(0.99);
+}
+
+/* "Times in Kolkata" */
+.es-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 0 14px 0 10px;
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: var(--sh-raise);
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: color 150ms ease-out, background-color 150ms ease-out;
+}
+.es-pill:hover {
+  background: var(--hover);
+  color: var(--foreground);
+}
+
+/* "All emails at once": the one card in the brand tint */
+.es-all {
+  background: var(--acc-soft);
+  box-shadow: inset 0 0 0 1px var(--acc-line);
+}
+
+/* Always sent right away */
+.es-always-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 24px;
+  margin: 0;
+  padding: 0 20px 16px 66px;
+  list-style: none;
+}
+@media (max-width: 620px) {
+  .es-always-list {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 16px;
+  }
+}
+
+/* The save bar sticks to the bottom of the page while there are unsaved changes */
+.es-savebar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 15;
+  animation: es-rise 200ms cubic-bezier(0.22, 0.9, 0.28, 1) both;
+}
+@keyframes es-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Confirm dialogs: about 460px */
+.es-confirm {
+  width: min(460px, calc(100vw - 32px));
+}
+
+/* Details panel: about 540px from the right, the whole screen on phones */
+.es-panel {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  bottom: 8px;
+  width: min(540px, calc(100vw - 16px));
+  animation: es-panel-in 250ms cubic-bezier(0.22, 0.9, 0.28, 1) both;
+  transition: transform 250ms cubic-bezier(0.22, 0.9, 0.28, 1);
+}
+.es-panel.is-leaving {
+  transform: translateX(calc(100% + 16px));
+}
+.es-scrim {
+  transition: opacity 250ms ease-out;
+}
+.es-scrim.is-leaving {
+  opacity: 0;
+}
+@keyframes es-panel-in {
+  from {
+    transform: translateX(calc(100% + 16px));
+  }
+}
+@media (max-width: 620px) {
+  .es-panel {
+    inset: 0;
+    width: 100%;
+    border-radius: 0;
+  }
+}
+
+/* Sent emails and the events inside one: below 620px each row is a card of label / value pairs */
+/* break-word, not anywhere: a column's narrowest width stays its longest word, so no column is squeezed to letters */
+.es-table td,
+.es-table th {
+  overflow-wrap: break-word;
+}
+.es-table tbody tr.es-click {
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+.es-table tbody tr.es-click:hover {
+  background: var(--hover);
+}
+@media (max-width: 620px) {
+  .es-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .es-table,
+  .es-table tbody,
+  .es-table tr {
+    display: block;
+    width: 100%;
+  }
+  .es-table tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .es-table tr:last-child {
+    border-bottom: 0;
+  }
+  .es-table td {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 12px;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 3px 0 !important;
+    border: 0 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  .es-table td::before {
+    content: attr(data-label);
+    color: var(--faint);
+    font-size: 0.78125rem;
+    line-height: 1.25rem;
+  }
+  .es-table td[data-label=""]::before {
+    display: none;
+  }
+}
+
+/* Touch screens: every target at least 44px */
+@media (pointer: coarse) {
+  .es-seg-opt,
+  .es-when,
+  .es-pill,
+  .es-target {
+    min-height: 44px;
+  }
+}
+
+.es-all .es-row {
+  padding-block: 16px;
+}

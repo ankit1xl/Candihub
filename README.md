@@ -1,4 +1,4 @@
-<!-- featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 -->
+<!-- featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0 -->
 # Candihub: AI-powered ATS & candidate matching
 
 HR uploads CVs (or they arrive automatically from the HR Gmail inbox) and job descriptions.
@@ -253,6 +253,30 @@ performance alerts) tries the active servers in order, one at a time, and the fi
   (Primary). The old `/api/settings/email` endpoints keep working on the Primary.
 - Code: `backend/app/services/mailer.py` (the pool), `mail_failover.py` (the rules), `mail_servers.py`,
   `backend/app/api/outgoing_mail.py`, `frontend/src/components/outgoing-mail/`. Details: `docs/multi-smtp-findings.md`.
+
+## Email settings: Now, Summary or Off
+
+Everyone can choose, per email, how it reaches them: from the user menu, **Email settings** (`/email-settings`).
+
+- **My emails**: each email that has a choice (today *Sign-ins with an email code* for everyone, and *Page speed
+  alerts* for the super admin and developers) is **Now** (one email each time), **Summary** (one email on a schedule:
+  every hour, every 2 to 12 hours, daily on the chosen days, or weekly, at a time in the person's own zone) or **Off**. **All emails at once**
+  sets every row; **Use recommended settings** fills the form; nothing is stored until **Save changes**, and leaving
+  with unsaved changes asks first. Each summary row has **Send me a test** (5 an hour).
+- **Always sent right away**: sign-in codes and export links cannot wait, so they never have a choice.
+- **Sent emails**: every Now email and summary sent to the person, with its status (Pending, Sent, Retrying, Failed,
+  Skipped), what it covered and the events in it. A failed one has **Try again**.
+- **Default for everyone** (super admin): the choices for everyone who has not changed their own, with its own zone.
+  The super admin also sees **Sent to everyone**.
+- **On the first deploy nothing changes**: every email stays Now until someone chooses otherwise.
+- **Background job**: once a minute the worker sends due summaries, the last summary owed after leaving Summary,
+  retries (+1, +5, +15 minutes, 4 tries in all) and, once a day, deletes events 90 days after their email and sent
+  emails after a year. One server runs it at a time
+  (PostgreSQL advisory lock `724006, 1`). If anything in the settings fails, the email is sent now: mail is never lost.
+- Code: `backend/app/services/email_gate.py` (the choice for each send), `email_summary.py` (the job),
+  `email_delivery.py`, `email_settings.py`, `email_schedule.py`, `backend/app/api/email_settings.py`,
+  `frontend/src/pages/EmailSettingsPage.tsx`, `frontend/src/components/email-settings/`. Migration
+  `019_email_settings.sql`. Details: `docs/email-settings-findings.md`.
 
 ## Tests
 

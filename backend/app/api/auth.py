@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:mail-summary@1.0.0
 import logging
 import unicodedata
 from datetime import datetime, timezone
@@ -157,14 +157,14 @@ def verify_login_code(body: LoginCodeVerifyIn, request: Request, response: Respo
     """Check the code; when it is right, sign in exactly as the password sign-in does."""
     ip = client_ip(request)
     try:
-        user = login_code.verify_code(db, body.email, body.code, ip)
+        user, code_id = login_code.verify(db, body.email, body.code, ip)
     except login_code.LoginCodeError as exc:
         if exc.code in ("INVALID_LOGIN_CODE", "LOGIN_CODE_ATTEMPTS_EXHAUSTED"):
             audit(db, None, "auth.login_code_failed", "user", None, {"email": login_code.normalise(body.email)[:200]}, ip)
             db.commit()
         return _code_error(exc)
     out = start_session(db, user, response, ip, "email_code")
-    login_code.send_receipt(user.email, ip)
+    login_code.send_receipt(user.email, ip, user_id=user.id, code_id=code_id)  # after the sign-in is committed
     return out
 
 

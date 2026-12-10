@@ -1,7 +1,7 @@
-/* featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 */
+/* featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:mail-summary@1.0.0 */
 import { StrictMode, Suspense, lazy, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import "./index.css";
@@ -47,6 +47,14 @@ const PerformancePage = lazy(() => import("@/pages/performance/PerformancePage")
 const performance = (
   <Suspense fallback={<div className="grid h-40 place-items-center"><Spinner /></div>}>
     <PerformancePage />
+  </Suspense>
+);
+
+// Email settings: every signed-in person's own page, its own chunk
+const EmailSettingsPage = lazy(() => import("@/pages/EmailSettingsPage"));
+const emailSettings = (
+  <Suspense fallback={<div className="grid h-40 place-items-center"><Spinner /></div>}>
+    <EmailSettingsPage />
   </Suspense>
 );
 
@@ -158,22 +166,32 @@ function App() {
         <Route path="search" element={<SearchPage />} />
         <Route path="notifications" element={<NotInView><NotificationsPage /></NotInView>} />
         <Route path="exports/:id" element={<NotInView><ExportDownloadPage /></NotInView>} />
+        <Route path="email-settings/*" element={<NotInView>{emailSettings}</NotInView>} />
         <Route path="*" element={<Fallback />} />
       </Route>
     </Routes>
   );
 }
 
+// A data router (one catch-all route around the app's own <Routes>), so a page can ask before it is left with
+// unsaved changes (useBlocker, Email settings).
+const router = createBrowserRouter([
+  {
+    path: "*",
+    element: (
+      <AuthProvider>
+        <App />
+        <Toaster position="bottom-right" closeButton />
+      </AuthProvider>
+    ),
+  },
+]);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <DisplayProvider>
-        <BrowserRouter>
-          <AuthProvider>
-            <App />
-            <Toaster position="bottom-right" closeButton />
-          </AuthProvider>
-        </BrowserRouter>
+        <RouterProvider router={router} />
       </DisplayProvider>
     </QueryClientProvider>
   </StrictMode>,

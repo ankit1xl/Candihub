@@ -1,4 +1,4 @@
-# featureos:export-anywhere@1.0.1
+# featureos:export-anywhere@1.0.1 featureos:mail-summary@1.0.0
 """Export anywhere: what can be exported, the rows for a file, the audit entry once it is downloaded, and large
 exports kept for 24 hours (app/services/exports.py)."""
 
@@ -145,6 +145,7 @@ async def upload_artefact(request: Request, user: CurrentUser, db: DB, file: Upl
                 f"<p style=\"margin:0 0 8px\"><a href=\"{mailer.escape(link)}\" style=\"display:inline-block;background:#0c8276;"
                 "color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600\">Download the export</a></p>",
                 f"Sent because you started a large export in {product}.", f"{filename} is ready to download"),
+            kind="export.ready",  # important: always sent at once (Email settings)
         )
     return _artefact_out(art)
 

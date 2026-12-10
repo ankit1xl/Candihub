@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0
 """Rate limiting for sign-in and for requests that start AI work.
 
 * Sliding windows: a policy allows ``limit`` units in any ``window`` seconds. Each counted request is one row in
@@ -86,6 +86,9 @@ POLICIES: dict[str, Policy] = {p.name: p for p in (
     _p("perf_track", 120, MINUTES, "page performance reports"),
     _p("perf_test_email", 10, 60 * MINUTES, "test e-mails"),
     _p("perf_prompt", 60, 10 * MINUTES, "fix prompts"),
+    # Email settings (featureos:mail-summary@1.0.0): "Send me a test" of a summary, per person. The API answers
+    # with its own message, "You can send 5 tests an hour." (app/api/email_settings.py)
+    _p("email_summary_test", 5, 60 * MINUTES, "test summaries"),
 )}
 
 

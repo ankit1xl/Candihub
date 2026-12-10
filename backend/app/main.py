@@ -1,4 +1,4 @@
-# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0
+# featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 featureos:page-performance@1.2.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0
 """FastAPI application entry point: ``uvicorn app.main:app``."""
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.api import admin, auth, candidates, companies, documents, exports, jobs, matching, notifications, performance, pipeline, rejections
 from app.api import outgoing_mail
+from app.api import email_settings as email_settings_api
 from app.api import search as search_api
 from app.config import get_settings
 from app import tenancy
@@ -140,7 +141,7 @@ perf_timing.install(engine)
 
 
 for r in (auth.router, companies.router, documents.router, candidates.router, jobs.router, matching.router, outgoing_mail.router, admin.router, pipeline.router,
-          search_api.router, notifications.router, exports.router, rejections.router, performance.router):
+          search_api.router, notifications.router, exports.router, rejections.router, performance.router, email_settings_api.router):
     app.include_router(r, prefix="/api")
 
 

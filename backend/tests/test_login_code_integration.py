@@ -1,4 +1,4 @@
-# featureos:sign-in-code@1.0.0 featureos:multi-smtp@1.0.0
+# featureos:sign-in-code@1.0.0 featureos:multi-smtp@1.0.0 featureos:mail-summary@1.0.0
 """Sign in with an email code ("Try another way"), end to end against PostgreSQL, and the outgoing-email settings.
 
 Email goes to a capturing stand-in for the SMTP server (mailer.set_transport); the background sends are awaited by
@@ -107,8 +107,20 @@ def outbox(app):
         mailer.save(db, SMTP, None)
     box.checks = 0
     yield box
+    drain_background_mail()
     mailer.set_transport(None)
     mailer.invalidate()
+
+
+def drain_background_mail(timeout=10.0):
+    """Wait until every email a test started in the background has been handed over (a sign-in sends its receipt
+    after the answer; through the email-settings gate that takes a moment longer), so none lands in the next test's
+    outbox. The mail pool takes tasks in order: once all of its threads wait here, everything queued before is done."""
+    n = mailer._pool._max_workers
+    barrier = threading.Barrier(n + 1, timeout=timeout)
+    for _ in range(n):
+        mailer._pool.submit(barrier.wait)
+    barrier.wait()
 
 
 def client(app, ip="10.1.0.1"):
