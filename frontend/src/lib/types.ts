@@ -92,6 +92,8 @@ export interface CandidateListItem {
   total_experience_months: number | null;
   experience_known: boolean;
   skills: string[];
+  /** How many skills the candidate has (the list sends only the first 12). Absent on the profile. */
+  skill_count?: number;
   status: string;
   created_at: string;
   uploaded_at: string | null;

@@ -1,4 +1,5 @@
 /* featureos:global-header@1.0.0 featureos:export-anywhere@1.0.1 */
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -8,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { listQuery, useListState } from "@/lib/listState";
 import type { CandidateListItem, Paged } from "@/lib/types";
 import { cn, formatMonths, relativeTime } from "@/lib/utils";
+import { chipsThatFit } from "@/lib/chipFit";
 import { Avatar, Badge, Button, Card, EmptyState, ErrorState, PageHeader, Select, Skeleton, Table, Tabs, Td, Th } from "@/components/ui";
 import { FilterBar, NoMatches, Pagination, SearchInput } from "@/components/ListControls";
 import { DocStatusBadge } from "@/components/domain";
@@ -85,46 +87,118 @@ function CandidateTable() {
         <>
           <Table className={cn("transition-opacity duration-150", res.isPlaceholderData && "opacity-60")}>
             <thead>
-              <tr><Th>Candidate</Th><Th>Current role</Th><Th>Experience</Th><Th>Skills</Th><Th>Uploaded</Th><Th>Status</Th><Th /></tr>
+              {/* Name, role and skills share the room by these shares; the other columns take what their text needs. */}
+              <tr><Th className="w-[27%]">Candidate</Th><Th className="w-[19%]">Current role</Th><Th>Experience</Th><Th className="w-[30%]">Skills</Th><Th>Uploaded</Th><Th>Status</Th><Th /></tr>
             </thead>
             <tbody>
-              {res.data.items.map((c) => (
-                <tr key={c.id} className="transition-colors hover:bg-hover">
-                  <Td>
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Avatar name={c.full_name} />
-                      <div className="min-w-0">
-                        <Link to={`/candidates/${c.id}`} className="font-medium hover:underline">{c.full_name || `Candidate #${c.id}`}</Link>
-                        <p className="max-w-[16.25rem] [overflow-wrap:anywhere] text-[0.78125rem] text-faint">{[c.email, c.location].filter(Boolean).join(" · ") || "No contact details"}</p>
+              {res.data.items.map((c) => {
+                const name = c.full_name || `Candidate #${c.id}`;
+                const contact = [c.email, c.location].filter(Boolean).join(" · ");
+                return (
+                  <tr key={c.id} className="transition-colors hover:bg-hover">
+                    <Td className="py-2">
+                      <Fluid min="min-w-[11rem]" className="flex items-center gap-3">
+                        <Avatar name={c.full_name} />
+                        <div className="min-w-0">
+                          <Link to={`/candidates/${c.id}`} title={name} className="block truncate font-medium hover:underline">{name}</Link>
+                          <p title={contact || undefined} className="truncate text-[0.78125rem] text-faint">{contact || "No contact details"}</p>
+                        </div>
+                      </Fluid>
+                    </Td>
+                    <Td className="py-2">
+                      <Fluid min="min-w-[7.5rem]">
+                        {c.current_title
+                          ? <p title={c.current_title} className="line-clamp-2 [overflow-wrap:anywhere]">{c.current_title}</p>
+                          : <span className="text-muted-foreground">No title</span>}
+                      </Fluid>
+                    </Td>
+                    <Td className="whitespace-nowrap py-2 tabular">{formatMonths(c.total_experience_months)}</Td>
+                    <Td className="py-2"><SkillLine skills={c.skills} total={c.skill_count ?? c.skills.length} /></Td>
+                    <Td className="whitespace-nowrap py-2 text-xs text-muted-foreground">{relativeTime(c.uploaded_at ?? c.created_at)}</Td>
+                    <Td className="py-2">
+                      <div className="flex flex-col items-start gap-1">
+                        {c.processing_status ? <DocStatusBadge status={c.processing_status} /> : <span className="text-xs text-muted-foreground">Not processed</span>}
+                        {c.status === "archived" && <Badge>Archived</Badge>}
                       </div>
-                    </div>
-                  </Td>
-                  <Td className="max-w-[12.5rem] [overflow-wrap:anywhere]">{c.current_title || <span className="text-muted-foreground">No title</span>}</Td>
-                  <Td className="whitespace-nowrap tabular">
-                    {formatMonths(c.total_experience_months)}
-                  </Td>
-                  <Td>
-                    <div className="flex max-w-[20rem] flex-wrap gap-1">
-                      {c.skills.slice(0, 5).map((s) => <Badge key={s}>{s}</Badge>)}
-                      {c.skills.length > 5 && <Badge>+{c.skills.length - 5}</Badge>}
-                    </div>
-                  </Td>
-                  <Td className="whitespace-nowrap text-xs text-muted-foreground">{relativeTime(c.uploaded_at ?? c.created_at)}</Td>
-                  <Td>
-                    <div className="flex flex-col items-start gap-1">
-                      {c.processing_status ? <DocStatusBadge status={c.processing_status} /> : <span className="text-xs text-muted-foreground">Not processed</span>}
-                      {c.status === "archived" && <Badge>Archived</Badge>}
-                    </div>
-                  </Td>
-                  <Td className="text-right"><Link to={`/candidates/${c.id}`}><Button variant="ghost" size="sm">View profile</Button></Link></Td>
-                </tr>
-              ))}
+                    </Td>
+                    <Td className="py-2 pl-0 text-right"><Link to={`/candidates/${c.id}`}><Button variant="ghost" size="sm">View profile</Button></Link></Td>
+                  </tr>
+                );
+              })}
             </tbody>
           </Table>
           <Pagination noun="candidates" page={list.page} pageSize={list.pageSize} total={res.data.total} onPageChange={list.setPage} onPageSizeChange={list.setPageSize} />
         </>
       )}
     </Card>
+  );
+}
+
+/** How many skills a list row shows before "+N". */
+/** A table cell's content that takes the column's width instead of setting it: the column is never narrower than
+ *  `min` and otherwise follows its share of the table, so long text shortens (ellipsis, line clamp) rather than
+ *  widening the table. (The inner box is 0 wide to the table's sizing and stretches to the cell once laid out.) */
+function Fluid({ min, className, children }: { min: string; className?: string; children: ReactNode }) {
+  return (
+    <div className={min}>
+      <div className={cn("w-0 min-w-full", className)}>{children}</div>
+    </div>
+  );
+}
+
+/** A candidate's top skills on one line: as many whole chips as the column has room for, then "+N" for the rest
+ *  (listed on hover). Chips are measured on an invisible ruler, again whenever the column or the text size changes.
+ *  The line is drawn out of flow, so it never widens its column: the column's width decides what is shown. */
+function SkillLine({ skills, total }: { skills: string[]; total: number }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const rulerRef = useRef<HTMLDivElement>(null);
+  const count = Math.max(total, skills.length);
+  const [fit, setFit] = useState(Math.min(3, skills.length));
+  const key = skills.join("\n");
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const ruler = rulerRef.current;
+    if (!box || !ruler) return;
+    const measure = () => {
+      const items = [...ruler.children] as HTMLElement[];
+      const plus = items.pop(); // the ruler ends with the widest "+N"
+      if (!plus) return;
+      const gap = parseFloat(getComputedStyle(ruler).columnGap) || 0;
+      const widths = items.map((el) => el.getBoundingClientRect().width);
+      setFit(chipsThatFit(widths, count, plus.getBoundingClientRect().width, gap, box.clientWidth));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(box); // the column narrows or widens
+    ro.observe(ruler); // the text size or the font changes
+    return () => ro.disconnect();
+  }, [key, count]);
+
+  if (!skills.length) return <span className="text-xs text-muted-foreground">No skills found</span>;
+  const shown = skills.slice(0, fit);
+  const rest = skills.slice(fit);
+  const more = count - shown.length;
+  const unlisted = count - skills.length; // skills beyond the ones the list sent
+  const moreTitle = [rest.join(", "), unlisted > 0 ? `and ${unlisted} more` : ""].filter(Boolean).join(" ");
+  return (
+    <div ref={boxRef} className="relative h-5.5 min-w-[7rem] overflow-hidden">
+      {/* w-max: the ruler is as wide as its chips, never capped by the column, so a font or text size change resizes
+          it and the observer measures again */}
+      <div ref={rulerRef} aria-hidden className="invisible absolute left-0 top-0 flex w-max gap-1">
+        {skills.map((s) => <Badge key={s}>{s}</Badge>)}
+        <Badge className="tabular">+{Math.max(count - 1, 0)}</Badge>
+      </div>
+      <div className="absolute inset-0 flex items-center gap-1">
+        {shown.map((s) => (
+          <Badge key={s} title={s} className="min-w-0 max-w-max shrink"><span className="truncate">{s}</span></Badge>
+        ))}
+        {more > 0 && (
+          <Badge title={moreTitle} className="shrink-0 tabular">+{more}<span className="sr-only"> more skills</span></Badge>
+        )}
+      </div>
+    </div>
   );
 }
 
